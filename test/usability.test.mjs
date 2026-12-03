@@ -1627,7 +1627,11 @@ test("card details open in a centered modal and close with Esc, mask or focus re
   for (const expected of ["t-1", "coder", "pending", "/tmp/hive-usability"]) {
     assert.ok(subline.includes(expected), "card subline is missing " + expected);
   }
-  assert.ok(byClass(harness.root, "hive-card-json")[0], "raw JSON stays available");
+  const runSection = byClass(harness.root, "hive-card-run")[0];
+  assert.ok(runSection, "the card modal shows the last-run section");
+  assert.equal(byClass(harness.root, "hive-card-json").length, 0, "the raw JSON block is gone");
+  assert.ok(collectText(runSection).includes("Last run"), "the last-run heading is rendered");
+  assert.ok(collectText(runSection).includes("No runs yet"), "a card without a record shows the empty line");
   const actionButtons = buttons(dialog).filter((button) => button.className.includes("hive-btn"));
   assert.ok(actionButtons.some((button) => button.textContent === "claim"));
   assert.ok(actionButtons.some((button) => button.className.includes("hive-btn-danger")));
@@ -1651,6 +1655,54 @@ test("card details open in a centered modal and close with Esc, mask or focus re
   assert.equal(byClass(harness.root, "hive-card-dialog").length, 0);
   assert.equal(harness.doc.activeElement, card, "mask click returns focus to the card");
 
+  panel.destroy();
+});
+
+test("a card with a last run shows status, agent, times, short commit and the output", async () => {
+  const harness = createHarness();
+  let copied = "";
+  harness.view.navigator = {
+    clipboard: {
+      writeText(text) {
+        copied = String(text);
+        return Promise.resolve();
+      },
+    },
+  };
+  const snapshot = createSnapshot();
+  snapshot.tasks[0].lastRun = {
+    cardId: "t-1",
+    agent: "dsh",
+    startedAt: "2026-12-04T01:00:00.000Z",
+    endedAt: "2026-12-04T01:05:00.000Z",
+    status: "done",
+    exitCode: 0,
+    commit: "abcdef1234567890",
+    output: "line one\nline two",
+  };
+  const panel = mount(harness.root, {
+    fetch: snapshotFetch(snapshot, async () => response({ ok: true, stdout: "", stderr: "" })),
+    intervalMs: 60000,
+  });
+  await settle();
+
+  byClass(harness.root, "hive-card")[0].dispatch("click");
+  await settle();
+  const section = byClass(harness.root, "hive-card-run")[0];
+  assert.ok(section, "the last-run section renders");
+  const text = collectText(section);
+  for (const expected of ["Last run", "done", "dsh", "2026-12-04", "abcdef1", "line one", "line two"]) {
+    assert.ok(text.includes(expected), "last-run section is missing " + expected);
+  }
+  assert.equal(text.includes("abcdef1234567890"), false, "the commit is shortened");
+  assert.equal(text.includes("No runs yet"), false, "a recorded run hides the empty line");
+  assert.equal(byClass(section, "hive-card-run-output")[0].textContent, "line one\nline two");
+  const copy = buttonByText(section, "Copy output");
+  assert.ok(copy, "the copy button is rendered");
+  assert.equal(copy.attributes["aria-label"], messages.en["drawer.copyOutput"]);
+  copy.dispatch("click");
+  await settle();
+  assert.equal(copied, "line one\nline two", "the copy button copies the output");
   panel.destroy();
 });
 

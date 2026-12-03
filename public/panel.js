@@ -1467,14 +1467,14 @@ const PANEL_STYLES = `.hive { position: relative; }
   overflow: auto;
 }
 
-.hive-card-json {
+.hive-card-run {
   border: 1px solid var(--hive-line);
   border-radius: var(--hive-radius-md);
   background: var(--hive-surface);
   overflow: hidden;
 }
 
-.hive-card-json-summary {
+.hive-card-run-title {
   padding: 8px 10px;
   color: var(--hive-fg-soft);
   font-size: 12px;
@@ -1482,20 +1482,40 @@ const PANEL_STYLES = `.hive { position: relative; }
   letter-spacing: 0.08em;
   line-height: 1.5;
   text-transform: uppercase;
-  cursor: pointer;
-  user-select: none;
 }
 
-.hive-card-json .hive-json {
-  max-height: 300px;
+.hive-card-run-meta {
+  padding: 0 10px 8px;
+  overflow-wrap: anywhere;
+  color: var(--hive-fg-soft);
+  font-family: var(--hive-mono);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.hive-card-run-empty {
+  margin: 0 10px 10px;
+}
+
+.hive-card-run-output {
+  max-height: 360px; /* 20 lines at 12px/1.5; longer output scrolls inside the pre */
   margin: 0;
   padding: 10px;
   overflow: auto;
   border-top: 1px solid var(--hive-line);
+  background: var(--hive-surface);
   font-family: var(--hive-mono);
   font-size: 12px;
   line-height: 1.5;
   white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.hive-card-run-foot {
+  display: flex;
+  justify-content: flex-end;
+  padding: 8px 10px;
+  border-top: 1px solid var(--hive-line);
 }
 
 .hive-card-actions {
@@ -1981,7 +2001,7 @@ export const messages = Object.freeze({
     "board.filterChip": "Show {lane} tasks ({count})",
     "board.emptyFilter": "No tasks in this state.",
     "lane.pending": "pending",
-    "lane.claimed": "claimed",
+    "lane.claimed": "In progress",
     "lane.done": "done",
     "lane.failed": "failed",
     "mode.free": "free",
@@ -2021,6 +2041,9 @@ export const messages = Object.freeze({
     "drawer.readOnly": "Read-only: writable=false.",
     "drawer.removeClaimed": "A claimed task must be released or reopened before it can be deleted.",
     "drawer.rawJson": "raw json",
+    "drawer.lastRun": "Last run",
+    "drawer.noRuns": "No runs yet",
+    "drawer.copyOutput": "Copy output",
     "events.empty": "No events yet.",
     "events.showAll": "Show all events",
     "events.collapse": "Collapse events",
@@ -2217,7 +2240,7 @@ export const messages = Object.freeze({
     "board.filterChip": "只看{lane}任务（{count}）",
     "board.emptyFilter": "该状态没有任务。",
     "lane.pending": "待办",
-    "lane.claimed": "已认领",
+    "lane.claimed": "进行中",
     "lane.done": "已完成",
     "lane.failed": "失败",
     "mode.free": "正常",
@@ -2257,6 +2280,9 @@ export const messages = Object.freeze({
     "drawer.readOnly": "只读：writable=false。",
     "drawer.removeClaimed": "已认领的任务必须先释放或重开才能删除。",
     "drawer.rawJson": "原始 JSON",
+    "drawer.lastRun": "最近一次执行",
+    "drawer.noRuns": "还没有执行记录",
+    "drawer.copyOutput": "复制输出",
     "events.empty": "暂无事件。",
     "events.showAll": "展开全部事件",
     "events.collapse": "收起事件",
@@ -2466,6 +2492,28 @@ function normalizeScope(scope) {
   return [];
 }
 
+/**
+ * Normalize `lastRun` (written by hive-runner to .hive/runs/<cardId>.json).
+ * A missing record is null; a malformed one is dropped instead of leaking
+ * half-parsed values into the drawer.
+ * @param {unknown} value
+ * @returns {null|{agent:string,startedAt:string,endedAt:string,status:string,commit:string,exitCode:number|null,output:string}}
+ */
+function normalizeLastRun(value) {
+  if (!isRecord(value)) return null;
+  const status = asString(value.status);
+  if (status !== "done" && status !== "failed" && status !== "running") return null;
+  return {
+    agent: asString(value.agent),
+    startedAt: asString(value.startedAt),
+    endedAt: asString(value.endedAt),
+    status,
+    commit: asString(value.commit),
+    exitCode: typeof value.exitCode === "number" && Number.isFinite(value.exitCode) ? value.exitCode : null,
+    output: asString(value.output),
+  };
+}
+
 function normalizeCard(task) {
   return {
     id: asString(task.id),
@@ -2474,6 +2522,7 @@ function normalizeCard(task) {
     owner: asString(task.owner),
     scope: normalizeScope(task.scope),
     reason: asString(task.reason),
+    lastRun: normalizeLastRun(task.lastRun),
   };
 }
 
@@ -3022,6 +3071,80 @@ function formatTime(value) {
   } catch {
     return date.toISOString();
   }
+}
+
+/** Local `YYYY-MM-DD HH:MM:SS` for a run timestamp; the raw value on failure. */
+function formatRunStamp(value) {
+  const date = parseDate(value);
+  if (!date) return asString(value);
+  const pad = (number) => String(number).padStart(2, "0");
+  try {
+    return (
+      date.getFullYear() +
+      "-" +
+      pad(date.getMonth() + 1) +
+      "-" +
+      pad(date.getDate()) +
+      " " +
+      pad(date.getHours()) +
+      ":" +
+      pad(date.getMinutes()) +
+      ":" +
+      pad(date.getSeconds())
+    );
+  } catch {
+    return asString(value);
+  }
+}
+
+/** Short display form of a commit sha; anything else is returned unchanged. */
+function shortCommit(value) {
+  const sha = asString(value).trim();
+  return /^[0-9a-f]{7,64}$/i.test(sha) ? sha.slice(0, 7) : sha;
+}
+
+/**
+ * Copy text to the clipboard. Modern async clipboard first, then the legacy
+ * textarea + execCommand path; a refused permission is silent (no new copy).
+ * @param {Document} doc
+ * @param {string} text
+ * @returns {boolean}
+ */
+function copyToClipboard(doc, text) {
+  const value = asString(text);
+  if (value === "") return false;
+  const view = (doc && doc.defaultView) || globalThis;
+  const clipboard = view && view.navigator ? view.navigator.clipboard : null;
+  if (clipboard && typeof clipboard.writeText === "function") {
+    try {
+      const pending = clipboard.writeText(value);
+      if (pending && typeof pending.catch === "function") pending.catch(() => {});
+      return true;
+    } catch {
+      // Fall through to the legacy path.
+    }
+  }
+  const body = doc && doc.body;
+  if (body && typeof body.appendChild === "function" && typeof doc.execCommand === "function") {
+    const area = doc.createElement("textarea");
+    area.value = value;
+    setAttr(area, "readonly", "");
+    setStyle(area, "position", "absolute");
+    setStyle(area, "left", "-9999px");
+    try {
+      body.appendChild(area);
+      if (typeof area.select === "function") area.select();
+      doc.execCommand("copy");
+      return true;
+    } catch {
+      return false;
+    } finally {
+      if (area.parentNode && typeof area.parentNode.removeChild === "function") {
+        area.parentNode.removeChild(area);
+      }
+    }
+  }
+  return false;
 }
 
 function safeClassToken(value) {
@@ -3596,14 +3719,6 @@ export function mount(root, options = {}) {
 
   function emptyState(text) {
     return element(doc, "div", "hive-empty", text);
-  }
-
-  function findRawTask(card) {
-    const tasks = lastSnapshot && Array.isArray(lastSnapshot.tasks) ? lastSnapshot.tasks : [];
-    for (const task of tasks) {
-      if (isRecord(task) && asString(task.id) === card.id) return task;
-    }
-    return null;
   }
 
   function findRawAgent(agent) {
@@ -4940,6 +5055,43 @@ export function mount(root, options = {}) {
     body.appendChild(element(doc, "pre", "hive-json", JSON.stringify(raw, null, 2)));
   }
 
+  /**
+   * The card drawer's "Last run" block. With no record it is one muted line;
+   * with a record it shows status, agent, timestamps and the short commit above
+   * the worker output (monospace, internally scrollable) and a copy button.
+   * @param {object|null} run - normalized `lastRun` (see normalizeLastRun)
+   * @returns {HTMLElement}
+   */
+  function buildRunSection(run) {
+    const section = element(doc, "div", "hive-card-run");
+    section.appendChild(element(doc, "div", "hive-card-run-title", translate("drawer.lastRun")));
+    if (!run) {
+      section.appendChild(element(doc, "div", "hive-note hive-card-run-empty", translate("drawer.noRuns")));
+      return section;
+    }
+    const started = formatRunStamp(run.startedAt);
+    const ended = formatRunStamp(run.endedAt);
+    const metaParts = [run.status, run.agent];
+    if (started || ended) metaParts.push(started + (ended ? " → " + ended : ""));
+    if (run.commit) metaParts.push(shortCommit(run.commit));
+    const metaPartsText = metaParts.filter(Boolean).join(" · ");
+    const meta = element(doc, "div", "hive-card-run-meta", metaPartsText);
+    setAttr(meta, "title", metaPartsText);
+    section.appendChild(meta);
+    section.appendChild(element(doc, "pre", "hive-card-run-output", run.output));
+    const foot = element(doc, "div", "hive-card-run-foot");
+    const copy = element(doc, "button", "hive-btn hive-btn-ghost hive-card-run-copy", translate("drawer.copyOutput"));
+    setAttr(copy, "type", "button");
+    setAttr(copy, "title", translate("drawer.copyOutput"));
+    setAttr(copy, "aria-label", translate("drawer.copyOutput"));
+    copy.addEventListener("click", () => {
+      copyToClipboard(doc, run.output);
+    });
+    foot.appendChild(copy);
+    section.appendChild(foot);
+    return section;
+  }
+
   function openDrawer(card, lane, trigger) {
     closeHelp(false);
     closePlanDialog(false);
@@ -4947,7 +5099,6 @@ export function mount(root, options = {}) {
     closeDrawer(false);
     drawerTrigger = trigger || null;
 
-    const raw = findRawTask(card) || { ...card, state: lane };
     const title = card.title || translate("card.untitled");
     const id = card.id || translate("card.noId");
     const role = asString(card.role) || "—";
@@ -4977,12 +5128,7 @@ export function mount(root, options = {}) {
     dialog.appendChild(head);
 
     const body = element(doc, "div", "hive-dialog-body hive-card-body");
-    const details = element(doc, "details", "hive-card-json");
-    const summary = element(doc, "summary", "hive-card-json-summary", translate("drawer.rawJson"));
-    const pre = element(doc, "pre", "hive-json", JSON.stringify(raw, null, 2));
-    details.appendChild(summary);
-    details.appendChild(pre);
-    body.appendChild(details);
+    body.appendChild(buildRunSection(card.lastRun));
     dialog.appendChild(body);
 
     const actions = actionsForState(lane, lastModel ? lastModel.writable : false);

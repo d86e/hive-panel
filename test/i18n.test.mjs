@@ -148,7 +148,8 @@ test("en and zh dictionaries carry the same keys", () => {
   assert.equal(messages.zh["pane.board"], "任务");
   assert.equal(messages.zh["pane.events"], "事件");
   assert.equal(messages.zh["lane.pending"], "待办");
-  assert.equal(messages.zh["lane.claimed"], "已认领");
+  assert.equal(messages.zh["lane.claimed"], "进行中");
+  assert.equal(messages.en["lane.claimed"], "In progress");
   assert.equal(messages.zh["lane.done"], "已完成");
   assert.equal(messages.zh["lane.failed"], "失败");
   assert.equal(messages.zh["action.add"], "新建任务");
@@ -189,6 +190,12 @@ test("en and zh dictionaries carry the same keys", () => {
   assert.ok(!/worker/i.test(enText), "en copy must not use Worker");
   assert.equal(messages.en["pane.agents"], "agents");
   assert.equal(messages.en["agents.empty"], "No agents yet.");
+  assert.equal(messages.zh["drawer.lastRun"], "最近一次执行");
+  assert.equal(messages.zh["drawer.noRuns"], "还没有执行记录");
+  assert.equal(messages.zh["drawer.copyOutput"], "复制输出");
+  assert.equal(messages.en["drawer.lastRun"], "Last run");
+  assert.equal(messages.en["drawer.noRuns"], "No runs yet");
+  assert.equal(messages.en["drawer.copyOutput"], "Copy output");
 });
 
 test("without a translator the panel stays on the built-in English copy", async () => {
@@ -222,7 +229,7 @@ test("a locale subscription re-renders the whole panel and its drawer", async ()
 
   locale.set("zh");
   const text = collectText(root);
-  for (const phrase of ["智能体", "任务", "事件", "待办", "已完成", "新建任务", "认领"]) {
+  for (const phrase of ["智能体", "任务", "事件", "待办", "进行中", "已完成", "新建任务"]) {
     assert.ok(text.includes(phrase), "zh copy is missing: " + phrase);
   }
 
@@ -230,11 +237,13 @@ test("a locale subscription re-renders the whole panel and its drawer", async ()
   assert.ok(card, "a card should render");
   assert.equal(typeof card.listeners.get("click")?.[0], "function");
   card.listeners.get("click")[0]();
-  assert.ok(collectText(root).includes("原始 JSON"), "drawer copy switches to zh");
+  assert.ok(collectText(root).includes("最近一次执行"), "drawer copy switches to zh");
+  assert.ok(collectText(root).includes("还没有执行记录"), "a card without a run shows the zh empty line");
 
   locale.set("en");
   const back = collectText(root);
-  assert.ok(back.includes("raw json"), "open drawer follows the locale back to en");
+  assert.ok(back.includes("Last run"), "open drawer follows the locale back to en");
+  assert.ok(back.includes("No runs yet"), "a card without a run shows the en empty line");
   const close = findClass(root, "hive-dialog-close");
   assert.ok(close, "card modal has a close button");
   assert.equal(close.attributes["aria-label"], messages.en["dialog.closeAria"]);
