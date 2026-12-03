@@ -1284,7 +1284,10 @@ test("dismissing the queen notice persists per repository", async () => {
   await settle();
   const hint = byClass(harness.root, "hive-queen-hint")[0];
   assert.ok(hint.className.includes("is-visible"));
-  byClass(hint, "hive-queen-dismiss")[0].dispatch("click");
+  const dismiss = byClass(hint, "hive-queen-dismiss")[0];
+  assert.equal(dismiss.attributes.title, messages.en["queen.dismissAria"]);
+  assert.equal(dismiss.attributes["aria-label"], messages.en["queen.dismissAria"]);
+  dismiss.dispatch("click");
   assert.ok(!hint.className.includes("is-visible"));
   assert.ok(byClass(harness.root, "hive-queen-badge")[0].className.includes("is-active"));
   assert.equal(harness.view.localStorage.getItem("hive.queenNoticeDismissed=/repo/a"), "1");
@@ -1316,7 +1319,7 @@ test("settings documents queen exit and notice dismissal", async () => {
   assert.ok(text.includes("Queen mode"));
   assert.ok(text.includes("Type /queen off to exit"));
   assert.ok(text.includes("normal coding mode"));
-  assert.ok(text.includes("does not change Queen mode"));
+  assert.ok(!text.includes("does not change Queen mode"), "the settings description only explains /queen off");
   panel.destroy();
 });
 test("the header inlines supervisor state and keeps the gear after the menu", async () => {
