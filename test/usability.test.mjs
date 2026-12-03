@@ -1506,3 +1506,131 @@ test("roles-add rejects descriptions over 2000 characters", async () => {
 
   panel.destroy();
 });
+
+test("New task opens a real form instead of window.prompt", async () => {
+  const harness = createHarness();
+  let promptCalls = 0;
+  const panel = mount(harness.root, {
+    fetch: snapshotFetch(createSnapshot(), async () => response({ ok: true, stdout: "", stderr: "" })),
+    intervalMs: 60000,
+    prompt: () => {
+      promptCalls += 1;
+      return null;
+    },
+  });
+  await settle();
+
+  buttonByText(harness.root, "New task").dispatch("click");
+  await settle();
+  const dialog = byClass(harness.root, "hive-add-dialog")[0];
+  assert.ok(dialog, "New task should open a dialog");
+  assert.equal(dialog.attributes.role, "dialog");
+  assert.equal(dialog.attributes["aria-modal"], "true");
+  assert.ok(byClass(harness.root, "hive-add-title")[0]);
+  assert.ok(byClass(harness.root, "hive-add-role")[0]);
+  assert.ok(byClass(harness.root, "hive-add-scope")[0]);
+  assert.ok(byClass(harness.root, "hive-add-after")[0]);
+  assert.ok(byClass(harness.root, "hive-add-acceptance")[0]);
+  assert.equal(promptCalls, 0, "the panel must not use window.prompt");
+
+  byClass(harness.root, "hive-add-close")[0].dispatch("click");
+  await settle();
+  assert.equal(byClass(harness.root, "hive-add-dialog").length, 0);
+  panel.destroy();
+});
+
+test("New task submits add with every field and refreshes", async () => {
+  const harness = createHarness();
+  let actionUrl = "";
+  let actionBody = null;
+  let snapshots = 0;
+  const panel = mount(harness.root, {
+    fetch: async (url, init = {}) => {
+      const textUrl = String(url);
+      if (textUrl.endsWith("/snapshot")) {
+        snapshots += 1;
+        return response(createSnapshot());
+      }
+      if (textUrl.includes("name=add")) {
+        actionUrl = textUrl;
+        actionBody = JSON.parse(init.body || "{}");
+        return response({ ok: true, code: 0, stdout: "added", stderr: "" });
+      }
+      throw new Error("unexpected url: " + textUrl);
+    },
+    actionsUrl: "/api/hive?op=action&name={name}&sessionId=s1",
+    intervalMs: 60000,
+  });
+  await settle();
+  const before = snapshots;
+
+  buttonByText(harness.root, "New task").dispatch("click");
+  const dialog = byClass(harness.root, "hive-add-dialog")[0];
+  byClass(harness.root, "hive-add-title")[0].value = "Write docs";
+  byClass(harness.root, "hive-add-role")[0].value = "writer";
+  byClass(harness.root, "hive-add-scope")[0].value = "docs/a.md, docs/b.md";
+  byClass(harness.root, "hive-add-after")[0].value = "t-1";
+  byClass(harness.root, "hive-add-acceptance")[0].value = "Docs build passes";
+  buttonByText(dialog, "Add task").dispatch("click");
+  await settle();
+
+  assert.equal(actionUrl, "/api/hive?op=action&name=add&sessionId=s1");
+  assert.deepEqual(actionBody, {
+    title: "Write docs",
+    role: "writer",
+    scope: ["docs/a.md", "docs/b.md"],
+    after: ["t-1"],
+    acceptance: "Docs build passes",
+  });
+  assert.ok(snapshots > before, "a successful add must refresh the snapshot");
+  assert.equal(byClass(harness.root, "hive-add-dialog").length, 0);
+  panel.destroy();
+});
+
+test("card details open in a centered modal and close with Esc, mask or focus return", async () => {
+  const harness = createHarness();
+  const panel = mount(harness.root, {
+    fetch: snapshotFetch(createSnapshot(), async () => response({ ok: true, stdout: "", stderr: "" })),
+    intervalMs: 60000,
+  });
+  await settle();
+
+  const card = byClass(harness.root, "hive-card")[0];
+  card.dispatch("click");
+  await settle();
+  const dialog = byClass(harness.root, "hive-card-dialog")[0];
+  assert.ok(dialog, "card details should open in a modal");
+  assert.equal(dialog.attributes.role, "dialog");
+  assert.equal(dialog.attributes["aria-modal"], "true");
+  assert.equal(byClass(harness.root, "hive-dialog-title")[0].textContent, "First task");
+  const subline = byClass(harness.root, "hive-card-subline")[0].textContent;
+  for (const expected of ["t-1", "coder", "pending", "/tmp/hive-usability"]) {
+    assert.ok(subline.includes(expected), "card subline is missing " + expected);
+  }
+  assert.ok(byClass(harness.root, "hive-card-json")[0], "raw JSON stays available");
+  const actionButtons = buttons(dialog).filter((button) => button.className.includes("hive-btn"));
+  assert.ok(actionButtons.some((button) => button.textContent === "claim"));
+  assert.ok(actionButtons.some((button) => button.className.includes("hive-btn-danger")));
+  const close = byClass(harness.root, "hive-card-close")[0];
+  assert.equal(harness.doc.activeElement, close, "focus starts on the close button");
+
+  close.dispatch("click");
+  await settle();
+  assert.equal(byClass(harness.root, "hive-card-dialog").length, 0);
+  assert.equal(harness.doc.activeElement, card, "focus returns to the triggering card");
+
+  card.dispatch("click");
+  await settle();
+  dispatchDocument(harness.doc, "keydown", { key: "Escape" });
+  assert.equal(byClass(harness.root, "hive-card-dialog").length, 0);
+  assert.equal(harness.doc.activeElement, card, "Escape returns focus to the card");
+
+  card.dispatch("click");
+  await settle();
+  const scrim = byClass(harness.root, "hive-card-scrim")[0];
+  scrim.dispatch("click", { target: scrim });
+  assert.equal(byClass(harness.root, "hive-card-dialog").length, 0);
+  assert.equal(harness.doc.activeElement, card, "mask click returns focus to the card");
+
+  panel.destroy();
+});

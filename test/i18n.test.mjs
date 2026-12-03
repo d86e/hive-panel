@@ -227,7 +227,9 @@ test("a locale subscription re-renders the whole panel and its drawer", async ()
   locale.set("en");
   const back = collectText(root);
   assert.ok(back.includes("raw json"), "open drawer follows the locale back to en");
-  assert.ok(back.includes("close"), "drawer close button follows the locale");
+  const close = findClass(root, "hive-card-close");
+  assert.ok(close, "card modal has a close button");
+  assert.equal(close.attributes["aria-label"], messages.en["drawer.closeAria"]);
 
   panel.destroy();
   assert.equal(locale.listenerCount, 0, "destroy releases the locale subscription");
