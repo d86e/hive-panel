@@ -400,6 +400,7 @@ test("the Queen goal dialog previews the plan and writes it with apply=true", as
   }
   const apply = buttonByText(harness.root, "Write tasks");
   assert.ok(apply, "write button should exist");
+  assert.ok(apply.className.includes("hive-settings-primary"));
   assert.equal(apply.disabled, false, "write should be enabled after a preview");
 
   apply.dispatch("click");

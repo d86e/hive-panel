@@ -3918,7 +3918,7 @@ export function mount(root, options = {}) {
     });
     foot.appendChild(cancelButton);
 
-    const applyButton = element(doc, "button", "hive-btn", translate("plan.write"));
+    const applyButton = element(doc, "button", "hive-btn hive-settings-primary", translate("plan.write"));
     setAttr(applyButton, "type", "button");
     setButtonCopy(applyButton, translate("plan.write"), translate("plan.writeAria"));
     applyButton.disabled = true;
