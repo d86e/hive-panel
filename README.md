@@ -3,6 +3,7 @@
 **English** · [简体中文](README.zh-CN.md)
 
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+[![npm](https://img.shields.io/npm/v/@d86e/hive-panel?style=flat-square&logo=npm&color=cb3837)](https://www.npmjs.com/package/@d86e/hive-panel)
 
 **A standalone browser board for a Hive swarm: who is online, what each agent is doing, every task lane, and the event tail — served from the refs and files the tools already write.**
 
@@ -11,7 +12,7 @@
 ## Quick start
 
 ```bash
-npx hive-panel --repo ~/Codes/project
+npx @d86e/hive-panel --repo ~/Codes/project
 # → http://127.0.0.1:7717
 ```
 
@@ -21,7 +22,7 @@ server binds `127.0.0.1` only and is read-only without `--write`.
 Ask the OS for a free port and read the real one from the startup output:
 
 ```bash
-npx hive-panel --repo ~/Codes/project --port 0
+npx @d86e/hive-panel --repo ~/Codes/project --port 0
 # hive-panel  http://127.0.0.1:52341
 # port        52341
 ```
@@ -37,7 +38,7 @@ If the Hive CLIs are not on PATH, point at them:
 ```bash
 HIVE_TASKS_BIN=/path/to/hive-tasks/bin/hive-tasks.js \
 HIVE_BIN=/path/to/hive-consensus/bin/hive.js \
-npx hive-panel --repo .
+npx @d86e/hive-panel --repo .
 ```
 
 ## DSH does not need this panel
@@ -75,7 +76,7 @@ initialised" to ready without treating it as an error.
 ## Write mode
 
 ```bash
-npx hive-panel --repo ~/Codes/project --write
+npx @d86e/hive-panel --repo ~/Codes/project --write
 ```
 
 Adds a freeze toggle, `New task` (add), `Give the Queen a goal` (plan),

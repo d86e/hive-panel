@@ -10,6 +10,9 @@
 
 ### Changed
 
+- First public release. The npm package is published as `@d86e/hive-panel`; the
+  unscoped name `hive-panel` is rejected by npm as too similar to `hivepanel`. The
+  binary stays `hive-panel` and the GitHub repository keeps its name.
 - Queen status takeover is reflected in the board banner and the worker legend, and the
   role terminology is aligned with the DSH Hive view.
 

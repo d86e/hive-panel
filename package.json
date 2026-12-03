@@ -1,5 +1,5 @@
 {
-  "name": "hive-panel",
+  "name": "@d86e/hive-panel",
   "version": "0.3.4",
   "description": "A read-only board for a Hive swarm: agents, task lanes and the event tail, served from the refs and files you already have.",
   "type": "module",
@@ -39,5 +39,8 @@
   "bugs": {
     "url": "https://github.com/d86e/hive-panel/issues"
   },
-  "homepage": "https://github.com/d86e/hive-panel#readme"
+  "homepage": "https://github.com/d86e/hive-panel#readme",
+  "publishConfig": {
+    "access": "public"
+  }
 }

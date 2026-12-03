@@ -3,6 +3,7 @@
 [English](README.md) · **简体中文**
 
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+[![npm](https://img.shields.io/npm/v/@d86e/hive-panel?style=flat-square&logo=npm&color=cb3837)](https://www.npmjs.com/package/@d86e/hive-panel)
 
 **独立的 Hive 蜂群浏览器看板：谁在线、每个 agent 在做什么、四列任务泳道、事件尾巴——数据全部来自工具已经写下的 refs 和文件。**
 
@@ -11,7 +12,7 @@
 ## 快速开始
 
 ```bash
-npx hive-panel --repo ~/Codes/project
+npx @d86e/hive-panel --repo ~/Codes/project
 # 打开 http://127.0.0.1:7717
 ```
 
@@ -20,7 +21,7 @@ npx hive-panel --repo ~/Codes/project
 让系统分配一个空闲端口，并从启动输出里读真实端口：
 
 ```bash
-npx hive-panel --repo ~/Codes/project --port 0
+npx @d86e/hive-panel --repo ~/Codes/project --port 0
 # hive-panel  http://127.0.0.1:52341
 # port        52341
 ```
@@ -36,7 +37,7 @@ Hive 的 CLI 不在 PATH 上时，指给它们：
 ```bash
 HIVE_TASKS_BIN=/path/to/hive-tasks/bin/hive-tasks.js \
 HIVE_BIN=/path/to/hive-consensus/bin/hive.js \
-npx hive-panel --repo .
+npx @d86e/hive-panel --repo .
 ```
 
 ## DSH 内不需要它
@@ -63,7 +64,7 @@ DSH Web 界面自带 **Hive / 蜂群** 标签页，由另一个插件 `dsh-hive-
 ## 写模式
 
 ```bash
-npx hive-panel --repo ~/Codes/project --write
+npx @d86e/hive-panel --repo ~/Codes/project --write
 ```
 
 多出冻结开关、新建任务（add）、给女王下目标（plan）、提交（commit），以及卡片动作（认领/完成/失败/重试）；每个动作对应 `/api/actions/*` 里一个固定入口，参数由固定构造函数拼装，别的一概不可调用。页面本身仍然只读——它发 POST，然后靠轮询刷新。
