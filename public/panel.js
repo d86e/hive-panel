@@ -19,12 +19,528 @@ const CARD_ACTIONS = Object.freeze({
   failed: Object.freeze(["retry"]),
 });
 
-const ACTION_LABEL_KEYS = Object.freeze({
-  claim: "action.claim",
-  done: "action.done",
-  fail: "action.fail",
-  retry: "action.retry",
+const ACTION_META = Object.freeze({
+  freeze: { labelKey: "action.freeze", helpKey: "help.action.freeze", paramsKey: "help.params.mode" },
+  unfreeze: { labelKey: "action.unfreeze", helpKey: "help.action.unfreeze", paramsKey: "help.params.mode" },
+  add: { labelKey: "action.add", helpKey: "help.action.add", paramsKey: "help.params.add" },
+  plan: { labelKey: "action.plan", helpKey: "help.action.plan", paramsKey: "help.params.plan" },
+  run: { labelKey: "action.run", helpKey: "help.action.run", paramsKey: "help.params.run" },
+  learn: { labelKey: "action.learn", helpKey: "help.action.learn", paramsKey: "help.params.learn" },
+  recall: { labelKey: "action.recall", helpKey: "help.action.recall", paramsKey: "help.params.recall" },
+  commit: { labelKey: "action.commit", helpKey: "help.action.commit", paramsKey: "help.params.commit" },
+  claim: { labelKey: "action.claim", helpKey: "help.action.claim", paramsKey: "help.params.claim" },
+  done: { labelKey: "action.done", helpKey: "help.action.done", paramsKey: "help.params.done" },
+  fail: { labelKey: "action.fail", helpKey: "help.action.fail", paramsKey: "help.params.fail" },
+  retry: { labelKey: "action.retry", helpKey: "help.action.retry", paramsKey: "help.params.retry" },
 });
+
+const MIN_PLAN_CARDS = 1;
+
+const PANEL_STYLES = `.hive { position: relative; }
+
+.hive-action-group {
+  display: flex;
+  flex: 1 1 auto;
+  flex-wrap: nowrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+  min-width: 0;
+  max-width: 100%;
+  margin-left: auto;
+}
+
+.hive-actions {
+  display: flex;
+  flex: 0 1 auto;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  max-width: 100%;
+  margin-left: 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+  overscroll-behavior-x: contain;
+  scrollbar-color: var(--hive-line, #232b38) transparent;
+  scrollbar-width: thin;
+}
+
+.hive-actions > .hive-btn {
+  flex: 0 0 auto;
+  white-space: nowrap;
+}
+
+.hive-freeze-slot:empty { display: none; }
+
+.hive-freeze-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  padding: 6px 12px;
+  border-bottom: 1px solid color-mix(in srgb, var(--hive-warn) 45%, var(--hive-line, #232b38));
+  background: color-mix(in srgb, var(--hive-warn) 10%, transparent);
+  color: var(--hive-warn);
+  font-size: 11px;
+  line-height: 1.5;
+}
+
+.hive-freeze-text { flex: 1 1 160px; min-width: 0; }
+
+.hive-freeze-banner .hive-btn {
+  flex: 0 0 auto;
+  padding: 3px 8px;
+  border-color: color-mix(in srgb, var(--hive-warn) 45%, var(--hive-line, #232b38));
+  background: color-mix(in srgb, var(--hive-warn) 12%, transparent);
+  color: var(--hive-warn);
+  font-size: 10.5px;
+}
+
+.hive-help-trigger {
+  flex: 0 0 auto;
+  min-width: 28px;
+  padding-inline: 8px;
+  font-weight: 700;
+}
+
+.hive-overlay { position: absolute; inset: 0; z-index: 2147483000; }
+.hive-help-scrim { background: transparent; }
+.hive-dialog-scrim {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 12px;
+  background: rgb(0 0 0 / 45%);
+}
+
+.hive-help {
+  position: absolute;
+  z-index: 2147483001;
+  top: 58px;
+  right: 12px;
+  width: min(360px, calc(100% - 24px));
+  max-height: min(70vh, 560px);
+  overflow: auto;
+  padding: 12px;
+  border: 1px solid var(--hive-line, #232b38);
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--hive-bg, #0b0f17) 97%, var(--hive-fg, #e6edf3) 3%);
+  color: var(--hive-fg, #e6edf3);
+  box-shadow: 0 18px 48px rgb(0 0 0 / 38%);
+  scrollbar-color: var(--hive-line, #232b38) transparent;
+  scrollbar-width: thin;
+  color-scheme: dark;
+}
+
+.hive-help-head, .hive-dialog-head, .hive-toast-head { display: flex; align-items: flex-start; gap: 8px; }
+.hive-help-title, .hive-dialog-title { margin: 0; overflow-wrap: anywhere; font-size: 13px; font-weight: 650; line-height: 1.4; }
+.hive-help-title { padding-top: 3px; }
+.hive-help-head .hive-btn-ghost, .hive-dialog-head .hive-btn-ghost, .hive-toast-head .hive-btn-ghost { flex: 0 0 auto; margin-left: auto; }
+
+.hive-help-section { margin-top: 12px; color: var(--hive-fg-faint); font-size: 9.5px; font-weight: 650; letter-spacing: 0.1em; text-transform: uppercase; }
+.hive-help-action { padding: 7px 0; border-bottom: 1px solid color-mix(in srgb, var(--hive-line, #232b38) 70%, transparent); }
+.hive-help-action:last-of-type { border-bottom: 0; }
+.hive-help-name { color: var(--hive-fg, #e6edf3); font-size: 11.5px; font-weight: 600; }
+.hive-help-desc { margin-top: 2px; color: var(--hive-fg-soft); font-size: 11px; line-height: 1.5; }
+.hive-help-params { margin-top: 3px; overflow-wrap: anywhere; color: var(--hive-fg-faint); font-family: var(--hive-mono); font-size: 10px; line-height: 1.5; }
+.hive-help-actionrow { margin-top: 7px; }
+.hive-help-note {
+  margin-top: 10px;
+  padding: 7px 8px;
+  border: 1px solid color-mix(in srgb, var(--hive-warn) 40%, transparent);
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--hive-warn) 10%, transparent);
+  color: var(--hive-warn);
+  font-size: 11px;
+  line-height: 1.5;
+}
+.hive-help-hint { margin-top: 10px; color: var(--hive-fg-faint); font-size: 10px; line-height: 1.5; }
+
+.hive-dialog {
+  display: flex;
+  flex-direction: column;
+  width: min(560px, 100%);
+  max-height: 100%;
+  overflow: hidden;
+  border: 1px solid var(--hive-line, #232b38);
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--hive-bg, #0b0f17) 97%, var(--hive-fg, #e6edf3) 3%);
+  color: var(--hive-fg, #e6edf3);
+  box-shadow: 0 24px 70px rgb(0 0 0 / 52%);
+  color-scheme: dark;
+}
+.hive-dialog-head { flex: 0 0 auto; padding: 12px 14px; border-bottom: 1px solid var(--hive-line, #232b38); }
+.hive-dialog-head-title { min-width: 0; }
+.hive-dialog-eyebrow { margin-bottom: 2px; color: var(--hive-fg-faint); font-family: var(--hive-mono); font-size: 9.5px; letter-spacing: 0.06em; text-transform: uppercase; }
+.hive-dialog-body { display: flex; flex: 1 1 auto; flex-direction: column; gap: 10px; min-height: 0; padding: 14px; overflow: auto; scrollbar-color: var(--hive-line, #232b38) transparent; scrollbar-width: thin; }
+.hive-dialog-foot { display: flex; flex: 0 0 auto; flex-wrap: wrap; justify-content: flex-end; gap: 6px; padding: 10px 14px; border-top: 1px solid var(--hive-line, #232b38); }
+
+.hive-field { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.hive-field-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-end; }
+.hive-field-row .hive-field { flex: 1 1 220px; }
+.hive-field-row .hive-field.is-narrow { flex: 0 0 110px; }
+.hive-field-label { color: var(--hive-fg-soft); font-size: 10px; font-weight: 600; letter-spacing: 0.04em; }
+.hive-field-hint { color: var(--hive-fg-faint); font-size: 10px; line-height: 1.4; }
+.hive-input, .hive-textarea {
+  width: 100%;
+  padding: 6px 8px;
+  border: 1px solid var(--hive-line, #232b38);
+  border-radius: 7px;
+  background: var(--hive-bg, #0b0f17);
+  color: var(--hive-fg, #e6edf3);
+  font: inherit;
+  font-size: 12px;
+  line-height: 1.45;
+}
+.hive-textarea { min-height: 76px; resize: vertical; }
+.hive-input:focus-visible, .hive-textarea:focus-visible { outline: 2px solid var(--hive-accent, #58c4dc); outline-offset: 1px; }
+
+.hive-plan-preview-head { display: flex; align-items: baseline; gap: 6px; color: var(--hive-fg-soft); font-size: 10px; font-weight: 650; letter-spacing: 0.08em; text-transform: uppercase; }
+.hive-plan-count { color: var(--hive-fg-faint); font-family: var(--hive-mono); font-weight: 400; letter-spacing: 0; }
+.hive-plan-list { display: flex; flex-direction: column; gap: 6px; }
+.hive-plan-item { padding: 8px 9px; border: 1px solid var(--hive-line, #232b38); border-radius: 8px; background: var(--hive-surface); }
+.hive-plan-item-title { overflow-wrap: anywhere; font-size: 12px; font-weight: 600; line-height: 1.35; }
+.hive-plan-key { margin-left: 6px; color: var(--hive-fg-faint); font-family: var(--hive-mono); font-size: 9.5px; font-weight: 400; }
+.hive-plan-meta { margin-top: 3px; overflow-wrap: anywhere; color: var(--hive-fg-soft); font-size: 10.5px; line-height: 1.5; }
+.hive-plan-chips { display: flex; flex-wrap: wrap; gap: 3px; margin-top: 5px; }
+.hive-plan-chip { max-width: 100%; overflow: hidden; padding: 1px 5px; border: 1px solid var(--hive-line, #232b38); border-radius: 4px; background: var(--hive-surface-strong); color: var(--hive-fg-soft); font-family: var(--hive-mono); font-size: 9.5px; text-overflow: ellipsis; white-space: nowrap; }
+.hive-plan-empty, .hive-plan-hint { color: var(--hive-fg-faint); font-size: 10.5px; line-height: 1.5; }
+.hive-plan-error { padding: 8px 9px; border-left: 2px solid var(--hive-danger); border-radius: 0 5px 5px 0; background: color-mix(in srgb, var(--hive-danger) 10%, transparent); color: color-mix(in srgb, var(--hive-danger) 82%, var(--hive-fg, #e6edf3)); font-family: var(--hive-mono); font-size: 10.5px; line-height: 1.5; overflow-wrap: anywhere; white-space: pre-wrap; }
+.hive-plan-error:empty { display: none; }
+.hive-plan-raw { max-height: 180px; margin: 0; padding: 8px; overflow: auto; border: 1px solid var(--hive-line, #232b38); border-radius: 6px; background: var(--hive-surface); color: var(--hive-fg-soft); font-family: var(--hive-mono); font-size: 10px; line-height: 1.5; white-space: pre-wrap; }
+
+.hive-toast {
+  position: absolute;
+  z-index: 2147483002;
+  right: 12px;
+  bottom: 12px;
+  width: min(380px, calc(100% - 24px));
+  max-height: min(42vh, 340px);
+  overflow: auto;
+  padding: 9px 11px;
+  border: 1px solid color-mix(in srgb, var(--hive-danger) 45%, var(--hive-line, #232b38));
+  border-left: 3px solid var(--hive-danger);
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--hive-bg, #0b0f17) 96%, var(--hive-fg, #e6edf3) 4%);
+  color: var(--hive-fg, #e6edf3);
+  box-shadow: 0 16px 40px rgb(0 0 0 / 38%);
+  scrollbar-color: var(--hive-line, #232b38) transparent;
+  scrollbar-width: thin;
+  color-scheme: dark;
+}
+.hive-toast.is-success { border-color: color-mix(in srgb, var(--hive-ok) 45%, var(--hive-line, #232b38)); border-left-color: var(--hive-ok); }
+.hive-toast-title { padding-top: 1px; font-size: 11.5px; font-weight: 650; }
+.hive-toast-title.is-error { color: var(--hive-danger); }
+.hive-toast-title.is-success { color: var(--hive-ok); }
+.hive-toast-detail { margin-top: 3px; overflow-wrap: anywhere; color: var(--hive-fg-soft); font-family: var(--hive-mono); font-size: 10px; line-height: 1.5; white-space: pre-wrap; }
+
+.hive-main {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+
+.hive-board {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 0;
+  container: hiveboard / inline-size;
+}
+
+.hive-stage {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+
+.hive-agents-strip {
+  display: flex;
+  flex: 0 0 auto;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  padding: 7px 12px;
+  border-bottom: 1px solid var(--hive-line, #232b38);
+  background: color-mix(in srgb, var(--hive-fg, #e6edf3) 1.5%, transparent);
+}
+
+.hive-strip-label {
+  color: var(--hive-fg-soft);
+  font-size: 9.5px;
+  font-weight: 650;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.hive-agents-strip .hive-count { margin-left: 0; }
+
+.hive-agent-pills {
+  display: flex;
+  flex: 1 1 auto;
+  flex-wrap: wrap;
+  gap: 5px;
+  min-width: 0;
+}
+
+.hive-agent-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+  padding: 2px 8px;
+  border: 1px solid var(--hive-line, #232b38);
+  border-radius: 999px;
+  background: var(--hive-surface);
+  color: var(--hive-fg, #e6edf3);
+  font: inherit;
+  font-size: 10.5px;
+  line-height: 1.6;
+  cursor: pointer;
+}
+
+.hive-agent-pill:hover {
+  border-color: color-mix(in srgb, var(--hive-accent, #58c4dc) 50%, var(--hive-line, #232b38));
+  background: var(--hive-surface-hover);
+}
+
+.hive-agent-pill:focus-visible {
+  outline: 2px solid var(--hive-accent, #58c4dc);
+  outline-offset: 1px;
+}
+
+.hive-agent-pill-name {
+  max-width: 150px;
+  overflow: hidden;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.hive-agent-pill .hive-dot {
+  width: 6px;
+  height: 6px;
+}
+
+.hive-agent-pill-task {
+  max-width: 160px;
+  overflow: hidden;
+  color: var(--hive-fg-soft);
+  font-family: var(--hive-mono);
+  font-size: 9.5px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.hive-agents-empty {
+  color: var(--hive-fg-faint);
+  font-size: 10.5px;
+}
+
+.hive-stage-chips {
+  display: flex;
+  flex: 0 0 auto;
+  flex-wrap: wrap;
+  gap: 5px;
+  padding: 8px 10px 0;
+}
+
+.hive-stage-chip {
+  appearance: none;
+  padding: 2px 8px;
+  border: 1px solid var(--hive-line, #232b38);
+  border-radius: 999px;
+  background: var(--hive-surface);
+  color: var(--hive-fg-soft);
+  font: inherit;
+  font-size: 10.5px;
+  line-height: 1.6;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.hive-stage-chip:hover {
+  border-color: color-mix(in srgb, var(--hive-accent, #58c4dc) 50%, var(--hive-line, #232b38));
+}
+
+.hive-stage-chip.is-active {
+  border-color: color-mix(in srgb, var(--hive-accent, #58c4dc) 55%, transparent);
+  background: var(--hive-accent-soft);
+  color: var(--hive-accent, #58c4dc);
+}
+
+.hive-stage-chip:focus-visible {
+  outline: 2px solid var(--hive-accent, #58c4dc);
+  outline-offset: 1px;
+}
+
+.hive-lanes {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  min-height: 0;
+  padding: 10px;
+  overflow-x: hidden;
+  overflow-y: auto;
+}
+
+.hive-lane {
+  display: contents;
+}
+
+.hive-lane-head {
+  display: none;
+}
+
+.hive-lane-cards {
+  display: flex;
+  flex: 0 0 auto;
+  flex-direction: column;
+  gap: 7px;
+  min-width: 0;
+  min-height: 0;
+  padding: 0;
+  overflow: visible;
+}
+
+.hive-card {
+  width: 100%;
+  min-width: 0;
+}
+
+.hive-filter-empty {
+  display: none;
+  flex: 0 0 auto;
+  padding: 16px 10px;
+  color: var(--hive-fg-faint);
+  font-size: 11px;
+  text-align: center;
+}
+
+.hive-filter-empty.is-visible { display: block; }
+
+.hive-events-drawer {
+  flex: 0 0 auto;
+  min-width: 0;
+  border-top: 1px solid var(--hive-line, #232b38);
+  background: color-mix(in srgb, var(--hive-fg, #e6edf3) 1.5%, transparent);
+}
+
+.hive-events-toggle {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  width: 100%;
+  padding: 6px 12px;
+  border: 0;
+  background: transparent;
+  color: var(--hive-fg-soft);
+  font: inherit;
+  font-size: 10px;
+  font-weight: 650;
+  letter-spacing: 0.12em;
+  line-height: 1.6;
+  text-align: left;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+
+.hive-events-toggle:hover { background: var(--hive-surface); }
+
+.hive-events-toggle:focus-visible {
+  outline: 2px solid var(--hive-accent, #58c4dc);
+  outline-offset: -2px;
+}
+
+.hive-events-title { min-width: 0; }
+
+.hive-events-count {
+  margin-left: auto;
+  color: var(--hive-fg-faint);
+  font-family: var(--hive-mono);
+  font-size: 10px;
+  font-weight: 400;
+  letter-spacing: 0;
+}
+
+.hive-events-caret {
+  color: var(--hive-fg-faint);
+  font-size: 10px;
+}
+
+.hive-event-list {
+  display: flex;
+  flex: 0 0 auto;
+  flex-direction: column;
+  gap: 4px;
+  max-height: none;
+  min-height: 0;
+  padding: 0 10px 9px;
+  overflow: visible;
+}
+
+.hive-events-drawer.is-open .hive-event-list {
+  max-height: 38vh;
+  overflow-x: hidden;
+  overflow-y: auto;
+}
+
+.hive-events-drawer.is-open .hive-events-toggle {
+  color: var(--hive-fg, #e6edf3);
+}
+
+@container hiveboard (max-width: 899px) {
+  .hive-lane.is-empty,
+  .hive-lane.is-filtered-out { display: none; }
+
+  .hive-hint { display: none; }
+}
+
+@container hiveboard (min-width: 900px) {
+  .hive-stage-chips { display: none; }
+  .hive-filter-empty,
+  .hive-filter-empty.is-visible { display: none; }
+  .hive-lanes {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    align-items: stretch;
+    gap: 9px;
+    overflow: hidden;
+  }
+  .hive-lane {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    min-height: 0;
+    overflow: hidden;
+  }
+  .hive-lane-head { display: flex; }
+  .hive-lane-cards {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    gap: 7px;
+    padding: 7px;
+    overflow-x: hidden;
+    overflow-y: auto;
+  }
+  .hive-hint { display: inline; }
+}
+
+@media (max-width: 520px) {
+  .hive-dialog-scrim { padding: 8px; }
+  .hive-dialog-foot { justify-content: stretch; }
+  .hive-dialog-foot .hive-btn { flex: 1 1 auto; }
+  .hive-help { right: 8px; width: calc(100% - 16px); max-height: 66vh; }
+  .hive-toast { right: 8px; bottom: 8px; width: calc(100% - 16px); }
+}`;
 
 const LANE_LABEL_KEYS = Object.freeze({
   pending: "lane.pending",
@@ -43,7 +559,7 @@ export const messages = Object.freeze({
   en: Object.freeze({
     "view.label": "Hive",
     "actions.aria": "board actions",
-    "action.add": "new card",
+    "action.add": "New task",
     "action.claim": "claim",
     "action.commit": "commit",
     "action.done": "done",
@@ -59,6 +575,11 @@ export const messages = Object.freeze({
     "pane.board": "board",
     "pane.events": "events",
     "board.hint": "5 lanes",
+    "board.filtersAria": "Filter by state",
+    "board.all": "all",
+    "board.showAll": "Show all tasks",
+    "board.filterChip": "Show {lane} tasks ({count})",
+    "board.emptyFilter": "No tasks in this state.",
     "lane.pending": "pending",
     "lane.claimed": "claimed",
     "lane.done": "done",
@@ -66,20 +587,24 @@ export const messages = Object.freeze({
     "lane.failed": "failed",
     "mode.free": "free",
     "mode.freeze": "freeze",
+    "mode.free.help": "Free: anyone can claim tasks.",
+    "mode.freeze.help": "Freeze: only tasks tagged fix can be claimed; use this while the pipeline is red.",
+    "mode.freeze.banner": "Frozen: only tasks tagged fix can be claimed.",
     "mode.title": "mode:",
-    "stats.cards": "cards",
+    "stats.cards": "tasks",
     "stats.oldest": "oldest",
     "stats.byRoleTitle": "by role: ",
     "status.actionFailed": "action failed",
     "status.disconnected": "disconnected",
     "agents.empty": "No agents on the board.",
+    "agents.openAria": "Open agent",
     "agent.idle": "idle",
     "agent.task": "task",
     "agent.unknown": "unknown",
     "agent.seen": "seen",
     "card.untitled": "(untitled)",
     "card.noId": "no id",
-    "card.openAria": "Open card",
+    "card.openAria": "Open task",
     "card.role": "role",
     "card.owner": "owner",
     "drawer.actionOutput": "action output",
@@ -87,17 +612,19 @@ export const messages = Object.freeze({
     "drawer.closeAria": "Close details",
     "drawer.output": "output",
     "drawer.noOutput": "(no output)",
-    "drawer.cardAria": "Card",
-    "drawer.cardActions": "card actions",
+    "drawer.cardAria": "Task",
+    "drawer.cardActions": "task actions",
     "drawer.noActions": "No actions for this state.",
     "drawer.readOnly": "Read-only: writable=false.",
     "drawer.rawJson": "raw json",
     "events.empty": "No events yet.",
+    "events.showAll": "Show all events",
+    "events.collapse": "Collapse events",
     "event.unknown": "event",
-    "prompt.newTitle": "New card title",
+    "prompt.newTitle": "New task title",
     "prompt.role": "Role",
     "prompt.scope": "Scope (comma separated, optional)",
-    "prompt.after": "After card ids (comma separated, optional)",
+    "prompt.after": "After task ids (comma separated, optional)",
     "prompt.lessonScope": "Lesson scope",
     "prompt.lessonText": "Lesson text",
     "prompt.recallScope": "Recall scope",
@@ -106,11 +633,80 @@ export const messages = Object.freeze({
     "prompt.claimAgent": "Claim as agent",
     "prompt.commitSha": "Commit sha (optional)",
     "prompt.failReason": "Failure reason",
+    "action.plan": "Give the Queen a goal",
+    "help.open": "What these buttons do",
+    "menu.open": "More actions and help",
+    "help.title": "Button guide",
+    "help.aria": "Action guide",
+    "help.close": "close",
+    "help.closeAria": "Close the button guide",
+    "help.board": "board actions",
+    "help.tasks": "task actions",
+    "help.params": "Parameters: ",
+    "help.readOnly": "The panel started read-only; add --write to show the write-action buttons.",
+    "help.hint": "Open a task to see the actions for that task.",
+    "help.action.freeze": "Freeze: nobody can claim new tasks except tasks tagged fix.",
+    "help.action.unfreeze": "Unfreeze: agents can claim pending tasks again.",
+    "help.action.add": "New task: create a pending task with a role and file scope.",
+    "help.action.plan": "Give the Queen a goal: split a goal into tasks, preview the plan, then write it to the board.",
+    "help.action.run": "Run a round: let hive-runner claim tasks in this repo until the concurrency limit or budget runs out.",
+    "help.action.learn": "Learn: store a lesson for a scope so later agents can recall it.",
+    "help.action.recall": "Recall: read the lessons stored for a scope.",
+    "help.action.commit": "Commit: commit the selected paths with a message.",
+    "help.action.claim": "Claim: lease a pending task for an agent.",
+    "help.action.done": "Done: mark a claimed task complete, optionally with a commit sha.",
+    "help.action.fail": "Fail: mark a claimed task failed and record the reason.",
+    "help.action.retry": "Retry: put a failed or blocked task back in the queue.",
+    "help.params.mode": "mode, reason",
+    "help.params.add": "title, role, scope[], after[]",
+    "help.params.plan": "goal, maxCards",
+    "help.params.run": "concurrency = 3, timeout = 15m",
+    "help.params.learn": "scope, text",
+    "help.params.recall": "scope",
+    "help.params.commit": "message, set[]",
+    "help.params.claim": "id, agent",
+    "help.params.done": "id, sha?",
+    "help.params.fail": "id, reason",
+    "help.params.retry": "id",
+    "plan.dialogTitle": "Give the Queen a goal",
+    "plan.dialogAria": "Plan tasks from a goal",
+    "plan.goal": "Goal",
+    "plan.goalHint": "Describe the outcome; the Queen will split it into tasks.",
+    "plan.maxCards": "Max cards",
+    "plan.maxCardsHint": "1+",
+    "plan.preview": "Preview plan",
+    "plan.previewAria": "Ask the Queen to draft a task plan without writing it",
+    "plan.previewing": "Planning…",
+    "plan.write": "Write tasks",
+    "plan.writing": "Writing…",
+    "plan.writeAria": "Create the previewed tasks on the board",
+    "plan.cancel": "Cancel",
+    "plan.cancelAria": "Close without writing tasks",
+    "plan.close": "close",
+    "plan.closeAria": "Close the goal dialog",
+    "plan.previewTitle": "Task preview",
+    "plan.empty": "Describe a goal, then preview the plan.",
+    "plan.emptyResult": "The planner returned no tasks.",
+    "plan.raw": "Raw output",
+    "plan.role": "role",
+    "plan.scope": "scope",
+    "plan.deps": "deps",
+    "plan.none": "—",
+    "plan.goalRequired": "Enter a goal first.",
+    "plan.maxInvalid": "Max cards must be a positive whole number.",
+    "plan.previewFirst": "Preview the plan before writing tasks.",
+    "plan.previewFailed": "Could not read the plan.",
+    "plan.applyHint": "The preview is read-only; writing calls plan again with apply=true.",
+    "plan.stale": "The goal or max cards changed; preview the plan again.",
+    "plan.error": "Plan failed",
+    "toast.dismiss": "Dismiss",
+    "toast.planWritten": "Tasks written",
+    "toast.runHint": "You can run a round now.",
   }),
   zh: Object.freeze({
-    "view.label": "Hive",
+    "view.label": "蜂群",
     "actions.aria": "看板操作",
-    "action.add": "新建卡片",
+    "action.add": "新建任务",
     "action.claim": "认领",
     "action.commit": "提交",
     "action.done": "完成",
@@ -126,27 +722,36 @@ export const messages = Object.freeze({
     "pane.board": "任务",
     "pane.events": "事件",
     "board.hint": "5 条泳道",
+    "board.filtersAria": "按状态筛选",
+    "board.all": "全部",
+    "board.showAll": "显示全部任务",
+    "board.filterChip": "只看{lane}任务（{count}）",
+    "board.emptyFilter": "该状态没有任务。",
     "lane.pending": "待办",
     "lane.claimed": "已认领",
     "lane.done": "已完成",
     "lane.blocked": "受阻",
     "lane.failed": "失败",
-    "mode.free": "自由",
+    "mode.free": "正常",
     "mode.freeze": "冻结",
+    "mode.free.help": "正常：任何人都可以认领任务。",
+    "mode.freeze.help": "冻结：只有带 fix 标签的任务能被认领；流水线红时使用。",
+    "mode.freeze.banner": "已冻结：只有带 fix 标签的任务能被认领",
     "mode.title": "模式：",
-    "stats.cards": "张卡片",
+    "stats.cards": "个任务",
     "stats.oldest": "最久待办",
     "stats.byRoleTitle": "按角色：",
     "status.actionFailed": "操作失败",
     "status.disconnected": "连接断开",
     "agents.empty": "看板上暂无代理。",
+    "agents.openAria": "打开代理",
     "agent.idle": "空闲",
     "agent.task": "任务",
     "agent.unknown": "未知",
     "agent.seen": "上次活跃",
     "card.untitled": "（无标题）",
     "card.noId": "无 ID",
-    "card.openAria": "打开卡片",
+    "card.openAria": "打开任务",
     "card.role": "角色",
     "card.owner": "负责人",
     "drawer.actionOutput": "操作输出",
@@ -154,17 +759,19 @@ export const messages = Object.freeze({
     "drawer.closeAria": "关闭详情",
     "drawer.output": "输出",
     "drawer.noOutput": "（无输出）",
-    "drawer.cardAria": "卡片",
-    "drawer.cardActions": "卡片操作",
+    "drawer.cardAria": "任务",
+    "drawer.cardActions": "任务操作",
     "drawer.noActions": "该状态没有可用操作。",
     "drawer.readOnly": "只读：writable=false。",
     "drawer.rawJson": "原始 JSON",
     "events.empty": "暂无事件。",
+    "events.showAll": "展开全部事件",
+    "events.collapse": "收起事件",
     "event.unknown": "事件",
-    "prompt.newTitle": "新卡片标题",
+    "prompt.newTitle": "新任务标题",
     "prompt.role": "角色",
     "prompt.scope": "范围（逗号分隔，可选）",
-    "prompt.after": "排在哪些卡片之后（卡片 ID，逗号分隔，可选）",
+    "prompt.after": "排在哪些任务之后（任务 ID，逗号分隔，可选）",
     "prompt.lessonScope": "经验范围",
     "prompt.lessonText": "经验内容",
     "prompt.recallScope": "召回范围",
@@ -173,6 +780,75 @@ export const messages = Object.freeze({
     "prompt.claimAgent": "以哪个代理认领",
     "prompt.commitSha": "提交 SHA（可选）",
     "prompt.failReason": "失败原因",
+    "action.plan": "给女王下目标",
+    "help.open": "这些按钮是做什么的",
+    "menu.open": "更多操作与说明",
+    "help.title": "按钮说明",
+    "help.aria": "操作说明",
+    "help.close": "关闭",
+    "help.closeAria": "关闭按钮说明",
+    "help.board": "看板操作",
+    "help.tasks": "任务操作",
+    "help.params": "参数：",
+    "help.readOnly": "面板以只读启动，加 --write 才有写操作按钮。",
+    "help.hint": "点开任务可查看该任务自己的操作。",
+    "help.action.freeze": "冻结：除带 fix 标签的任务外，任何人都不再能认领新任务。",
+    "help.action.unfreeze": "解冻：恢复认领，代理可以继续接取待办任务。",
+    "help.action.add": "新建任务：添加一条带角色和文件范围的待办任务。",
+    "help.action.plan": "给女王下目标：让蜂皇把目标拆成任务计划，预览后再写入看板。",
+    "help.action.run": "跑一轮：让 hive-runner 在当前仓库接取任务并执行，直到并发上限或预算用尽。",
+    "help.action.learn": "记录经验：把一条经验存到指定范围，供后续代理召回。",
+    "help.action.recall": "召回：读取指定范围内已保存的经验。",
+    "help.action.commit": "提交：按提交信息提交选中的路径。",
+    "help.action.claim": "认领：以某个代理的名义短期租下这条待办任务。",
+    "help.action.done": "完成：把已认领的任务标为完成，可选填写提交 SHA。",
+    "help.action.fail": "标记失败：把已认领的任务标为失败，并写明原因。",
+    "help.action.retry": "重试：把失败或受阻的任务放回队列。",
+    "help.params.mode": "mode、reason",
+    "help.params.add": "title、role、scope[]、after[]",
+    "help.params.plan": "goal、maxCards",
+    "help.params.run": "concurrency = 3、timeout = 15m",
+    "help.params.learn": "scope、text",
+    "help.params.recall": "scope",
+    "help.params.commit": "message、set[]",
+    "help.params.claim": "id、agent",
+    "help.params.done": "id、sha?",
+    "help.params.fail": "id、reason",
+    "help.params.retry": "id",
+    "plan.dialogTitle": "给女王下目标",
+    "plan.dialogAria": "按目标规划任务",
+    "plan.goal": "目标",
+    "plan.goalHint": "描述想达成的结果，女王会把它拆成任务。",
+    "plan.maxCards": "最大卡数",
+    "plan.maxCardsHint": "至少 1",
+    "plan.preview": "预览计划",
+    "plan.previewAria": "让女王先给出任务计划，不写入看板",
+    "plan.previewing": "规划中…",
+    "plan.write": "写入任务",
+    "plan.writing": "写入中…",
+    "plan.writeAria": "把预览中的任务写入看板",
+    "plan.cancel": "取消",
+    "plan.cancelAria": "关闭对话框，不写入任务",
+    "plan.close": "关闭",
+    "plan.closeAria": "关闭目标对话框",
+    "plan.previewTitle": "任务预览",
+    "plan.empty": "先填写目标，再预览计划。",
+    "plan.emptyResult": "规划器没有返回任务。",
+    "plan.raw": "原始输出",
+    "plan.role": "角色",
+    "plan.scope": "范围",
+    "plan.deps": "依赖",
+    "plan.none": "—",
+    "plan.goalRequired": "请先填写目标。",
+    "plan.maxInvalid": "最大卡数必须是正整数。",
+    "plan.previewFirst": "请先预览计划，再写入任务。",
+    "plan.previewFailed": "无法解析计划。",
+    "plan.applyHint": "预览不会写入；写入时会带 apply=true 再调用一次 plan。",
+    "plan.stale": "目标或最大卡数已修改，请重新预览计划。",
+    "plan.error": "计划失败",
+    "toast.dismiss": "关闭",
+    "toast.planWritten": "任务已写入",
+    "toast.runHint": "现在可以跑一轮了。",
   }),
 });
 
@@ -315,23 +991,34 @@ function normalizeEvents(events) {
 function actionsForState(state, writable) {
   if (!writable) return [];
   const names = CARD_ACTIONS[asString(state)] || [];
-  return names.map((name) => ({ name, labelKey: ACTION_LABEL_KEYS[name] || name }));
+  return names.map((name) => ({ name, ...ACTION_META[name] }));
 }
 
-function toolbarActions(mode, writable) {
-  if (!writable) return [];
+function modeAction(mode) {
   const nextMode = mode === "freeze" ? "free" : "freeze";
+  const meta = mode === "freeze" ? ACTION_META.unfreeze : ACTION_META.freeze;
+  return { name: "mode", ...meta, body: { mode: nextMode, reason: "panel" } };
+}
+
+function toolbarActions(writable) {
+  if (!writable) return [];
   return [
+    { name: "add", ...ACTION_META.add },
+    { name: "plan", ...ACTION_META.plan },
+    { name: "run", ...ACTION_META.run, body: { concurrency: 3, timeout: "15m" } },
+    { name: "learn", ...ACTION_META.learn },
+    { name: "recall", ...ACTION_META.recall },
+    { name: "commit", ...ACTION_META.commit },
+  ];
+}
+
+function helpGroups(mode) {
+  return [
+    { titleKey: "help.board", actions: [modeAction(mode), ...toolbarActions(true)] },
     {
-      name: "mode",
-      labelKey: mode === "freeze" ? "action.unfreeze" : "action.freeze",
-      body: { mode: nextMode, reason: "panel" },
+      titleKey: "help.tasks",
+      actions: ["claim", "done", "fail", "retry"].map((name) => ({ name, ...ACTION_META[name] })),
     },
-    { name: "add", labelKey: "action.add" },
-    { name: "run", labelKey: "action.run", body: { concurrency: 3, timeout: "15m" } },
-    { name: "learn", labelKey: "action.learn" },
-    { name: "recall", labelKey: "action.recall" },
-    { name: "commit", labelKey: "action.commit" },
   ];
 }
 
@@ -381,7 +1068,7 @@ export function renderModel(snapshot) {
     stats: normalizeStats(source.stats, tasks),
     agents: normalizeAgents(source.board),
     events: normalizeEvents(source.events),
-    actions: toolbarActions(mode, writable),
+    actions: toolbarActions(writable),
   };
 }
 
@@ -400,6 +1087,44 @@ function setAttr(node, name, value) {
 
 function clearNode(node) {
   node.textContent = "";
+}
+
+function focusNode(node) {
+  if (!node || typeof node.focus !== "function") return;
+  try {
+    node.focus();
+  } catch {
+    // Focus is a progressive enhancement; never break rendering over it.
+  }
+}
+
+function setStyle(node, property, value) {
+  if (!node || !node.style) return;
+  node.style[property] = value;
+}
+
+/**
+ * Inject the overlay styles once per document. They live in panel.js so the
+ * standalone page and the DSH client bundle share one unchanged stylesheet.
+ * @param {Document} doc
+ */
+function ensurePanelStyles(doc) {
+  if (!doc || doc.__hivePanelOverlayStyles) return;
+  if (typeof doc.querySelector === "function" && doc.querySelector("style[data-hive-panel-overlays]")) {
+    doc.__hivePanelOverlayStyles = true;
+    return;
+  }
+  const host = doc.head || doc.documentElement;
+  if (!host || typeof host.appendChild !== "function") return;
+  try {
+    const style = doc.createElement("style");
+    style.setAttribute("data-hive-panel-overlays", "");
+    style.textContent = PANEL_STYLES;
+    host.appendChild(style);
+    doc.__hivePanelOverlayStyles = true;
+  } catch {
+    // Styling is optional; the panel still renders without it.
+  }
 }
 
 function parseDate(value) {
@@ -453,6 +1178,95 @@ function splitList(value) {
     .filter(Boolean);
 }
 
+function summarizeActionOutput(value, maxLength = 480) {
+  const text = asString(value).replace(/\u001b\[[0-9;]*m/g, "").trim();
+  if (!text) return "";
+  const lines = text
+    .split(/\r?\n/)
+    .map((line) => line.trimEnd())
+    .filter(Boolean);
+  const joined = lines.slice(0, 4).join("\n");
+  return joined.length > maxLength ? joined.slice(0, maxLength - 1) + "…" : joined;
+}
+
+function actionErrorDetail(error) {
+  if (!error) return "";
+  return summarizeActionOutput(error.stderr || error.stdout || error.message);
+}
+
+function planListFromJson(value) {
+  if (Array.isArray(value)) return value;
+  if (!isRecord(value)) return null;
+  for (const key of ["plan", "cards", "tasks"]) {
+    if (Array.isArray(value[key])) return value[key];
+  }
+  return null;
+}
+
+function parsePlanJson(text) {
+  const raw = asString(text).trim();
+  if (!raw) return null;
+  const candidates = [raw];
+  const firstArray = raw.indexOf("[");
+  const lastArray = raw.lastIndexOf("]");
+  if (firstArray >= 0 && lastArray > firstArray) candidates.push(raw.slice(firstArray, lastArray + 1));
+  const firstObject = raw.indexOf("{");
+  const lastObject = raw.lastIndexOf("}");
+  if (firstObject >= 0 && lastObject > firstObject) candidates.push(raw.slice(firstObject, lastObject + 1));
+  for (const candidate of candidates) {
+    try {
+      const list = planListFromJson(JSON.parse(candidate));
+      if (list) return list;
+    } catch {
+      // Try the next candidate.
+    }
+  }
+  return null;
+}
+
+function normalizePlanCards(value) {
+  const cards = [];
+  for (const entry of asArray(value)) {
+    if (!isRecord(entry)) continue;
+    const afterValue = entry.after !== undefined ? entry.after : entry.deps !== undefined ? entry.deps : entry.dependsOn;
+    cards.push({
+      key: asString(entry.key),
+      title: asString(entry.title || entry.goal || entry.summary),
+      role: asString(entry.role),
+      scope: normalizeScope(entry.scope),
+      after: normalizeScope(afterValue),
+    });
+  }
+  return cards;
+}
+
+function parsePlanText(text) {
+  const cards = [];
+  for (const line of asString(text).split(/\r?\n/)) {
+    const trimmed = line.trim();
+    if (!trimmed || /^plan has\b/i.test(trimmed)) continue;
+    const match = /^\s*(\S+)\s+(\S+)\s+(.+)$/.exec(line);
+    if (!match) continue;
+    cards.push({ key: match[1], title: match[3].trim(), role: match[2], scope: [], after: [] });
+  }
+  return cards;
+}
+
+function extractPlan(payload) {
+  const stdout = asString(payload && payload.stdout)
+    .replace(/\u001b\[[0-9;]*m/g, "")
+    .trim();
+  const direct = payload && (Array.isArray(payload) ? payload : payload.plan || payload.cards || payload.tasks);
+  const jsonList = (Array.isArray(direct) ? direct : null) || parsePlanJson(stdout);
+  if (jsonList) {
+    return { cards: normalizePlanCards(jsonList), raw: stdout, structured: true };
+  }
+  // hive-run's dry run prints a short human summary followed by key/role/title
+  // lines. Keep that fallback narrow so unrelated stdout is never mistaken for a plan.
+  const textCards = /^\s*plan has\b/im.test(stdout) ? parsePlanText(stdout) : [];
+  return { cards: textCards, raw: stdout, structured: false };
+}
+
 /**
  * Mount the panel into a host element.
  *
@@ -481,6 +1295,7 @@ export function mount(root, options = {}) {
   if (!doc || typeof doc.createElement !== "function") {
     throw new TypeError("hive mount: no document available");
   }
+  ensurePanelStyles(doc);
 
   const opts = isRecord(options) ? options : {};
   const view = doc.defaultView || globalThis;
@@ -539,13 +1354,6 @@ export function mount(root, options = {}) {
     return translate(LANE_LABEL_KEYS[lane] || lane);
   }
 
-  /** @param {string} mode - raw board mode. @returns {string} */
-  function modeLabel(mode) {
-    const value = asString(mode) || "free";
-    if (value === "free" || value === "freeze") return translate("mode." + value);
-    return value;
-  }
-
   let destroyed = false;
   let timer = null;
   let refreshPromise = null;
@@ -556,6 +1364,19 @@ export function mount(root, options = {}) {
   let unsubscribeLocale = null;
   let statusKey = null;
   let statusKind = "info";
+  let helpNode = null;
+  let helpScrim = null;
+  let helpOpen = false;
+  let helpSignature = "";
+  let planOverlay = null;
+  let planDialogNode = null;
+  let planState = null;
+  let planTriggerButton = null;
+  let planFocusables = [];
+  let toastNode = null;
+  let stageFilter = "all";
+  let stageChipEntries = [];
+  let eventsExpanded = false;
 
   // --- shell ---------------------------------------------------------------
 
@@ -571,30 +1392,41 @@ export function mount(root, options = {}) {
   const timeNode = element(doc, "time", "hive-time", "");
   bar.appendChild(timeNode);
 
-  const badgeNode = element(doc, "span", "hive-badge is-free", "");
-  bar.appendChild(badgeNode);
-
   const statsNode = element(doc, "div", "hive-stats");
   bar.appendChild(statsNode);
 
   const statusNode = element(doc, "span", "hive-status", "");
   bar.appendChild(statusNode);
 
+  const actionGroup = element(doc, "div", "hive-action-group");
   const actionsNode = element(doc, "div", "hive-actions");
-  bar.appendChild(actionsNode);
+  actionGroup.appendChild(actionsNode);
+
+  const helpButton = element(doc, "button", "hive-btn hive-help-trigger hive-menu-trigger", "⋯");
+  setAttr(helpButton, "type", "button");
+  setAttr(helpButton, "aria-haspopup", "dialog");
+  setAttr(helpButton, "aria-expanded", "false");
+  setAttr(helpButton, "title", translate("menu.open"));
+  setAttr(helpButton, "aria-label", translate("menu.open"));
+  helpButton.addEventListener("click", () => {
+    toggleHelp();
+  });
+  actionGroup.appendChild(helpButton);
+  bar.appendChild(actionGroup);
+
+  const freezeSlot = element(doc, "div", "hive-freeze-slot");
 
   const main = element(doc, "main", "hive-main");
 
-  // Agents pane.
-  const agentsPane = element(doc, "section", "hive-pane hive-agents");
-  const agentsHead = element(doc, "div", "hive-pane-head");
-  const agentsLabel = element(doc, "span", null, "");
-  agentsHead.appendChild(agentsLabel);
+  // Agents strip.
+  const agentsStrip = element(doc, "section", "hive-agents-strip");
+  setAttr(agentsStrip, "aria-label", translate("pane.agents"));
+  const agentsLabel = element(doc, "span", "hive-strip-label", "");
+  agentsStrip.appendChild(agentsLabel);
   const agentsCount = element(doc, "span", "hive-count", "0");
-  agentsHead.appendChild(agentsCount);
-  const agentsList = element(doc, "div", "hive-scroll hive-agent-list");
-  agentsPane.appendChild(agentsHead);
-  agentsPane.appendChild(agentsList);
+  agentsStrip.appendChild(agentsCount);
+  const agentPills = element(doc, "div", "hive-agent-pills");
+  agentsStrip.appendChild(agentPills);
 
   // Board pane.
   const boardPane = element(doc, "section", "hive-pane hive-board");
@@ -605,26 +1437,43 @@ export function mount(root, options = {}) {
   boardHead.appendChild(boardHint);
   const boardCount = element(doc, "span", "hive-count", "0");
   boardHead.appendChild(boardCount);
+  const stage = element(doc, "div", "hive-stage");
+  const stageChips = element(doc, "div", "hive-stage-chips");
+  setAttr(stageChips, "aria-label", translate("board.filtersAria"));
   const lanesNode = element(doc, "div", "hive-lanes");
+  const filterEmpty = element(doc, "div", "hive-filter-empty", "");
+  stage.appendChild(stageChips);
+  stage.appendChild(filterEmpty);
+  stage.appendChild(lanesNode);
   boardPane.appendChild(boardHead);
-  boardPane.appendChild(lanesNode);
-
-  // Events pane.
-  const eventsPane = element(doc, "section", "hive-pane hive-events");
-  const eventsHead = element(doc, "div", "hive-pane-head");
-  const eventsLabel = element(doc, "span", null, "");
-  eventsHead.appendChild(eventsLabel);
-  const eventsCount = element(doc, "span", "hive-count", "0");
-  eventsHead.appendChild(eventsCount);
-  const eventsList = element(doc, "div", "hive-scroll hive-event-list");
-  eventsPane.appendChild(eventsHead);
-  eventsPane.appendChild(eventsList);
-
-  main.appendChild(agentsPane);
+  boardPane.appendChild(stage);
   main.appendChild(boardPane);
-  main.appendChild(eventsPane);
+
+  // Bottom events drawer.
+  const eventsDrawer = element(doc, "section", "hive-events-drawer");
+  const eventsToggle = element(doc, "button", "hive-events-toggle");
+  setAttr(eventsToggle, "type", "button");
+  setAttr(eventsToggle, "aria-expanded", "false");
+  const eventsLabel = element(doc, "span", "hive-events-title", "");
+  const eventsCount = element(doc, "span", "hive-events-count", "0");
+  const eventsCaret = element(doc, "span", "hive-events-caret", "▸");
+  setAttr(eventsCaret, "aria-hidden", "true");
+  eventsToggle.appendChild(eventsLabel);
+  eventsToggle.appendChild(eventsCount);
+  eventsToggle.appendChild(eventsCaret);
+  const eventsList = element(doc, "div", "hive-scroll hive-event-list");
+  eventsDrawer.appendChild(eventsToggle);
+  eventsDrawer.appendChild(eventsList);
+  eventsToggle.addEventListener("click", () => {
+    eventsExpanded = !eventsExpanded;
+    if (lastModel) renderEvents(lastModel);
+  });
+
   frame.appendChild(bar);
+  frame.appendChild(freezeSlot);
+  frame.appendChild(agentsStrip);
   frame.appendChild(main);
+  frame.appendChild(eventsDrawer);
 
   root.textContent = "";
   root.appendChild(frame);
@@ -656,10 +1505,17 @@ export function mount(root, options = {}) {
   /** Re-resolve every piece of static shell copy (called on locale changes). */
   function applyChrome() {
     setAttr(actionsNode, "aria-label", translate("actions.aria"));
+    setAttr(helpButton, "title", translate("menu.open"));
+    setAttr(helpButton, "aria-label", translate("menu.open"));
+    setAttr(agentsStrip, "aria-label", translate("pane.agents"));
+    setAttr(stageChips, "aria-label", translate("board.filtersAria"));
     agentsLabel.textContent = translate("pane.agents");
     boardLabel.textContent = translate("pane.board");
     boardHint.textContent = translate("board.hint");
     eventsLabel.textContent = translate("pane.events");
+    const eventsToggleLabel = eventsExpanded ? translate("events.collapse") : translate("events.showAll");
+    setAttr(eventsToggle, "title", eventsToggleLabel);
+    setAttr(eventsToggle, "aria-label", eventsToggleLabel);
     if (statusKey) statusNode.textContent = translate(statusKey);
   }
 
@@ -681,6 +1537,536 @@ export function mount(root, options = {}) {
     return null;
   }
 
+  function findRawAgent(agent) {
+    const board = lastSnapshot && Array.isArray(lastSnapshot.board) ? lastSnapshot.board : [];
+    for (const rawEntry of board) {
+      const entry = isRecord(rawEntry) && isRecord(rawEntry.value) ? rawEntry.value : rawEntry;
+      if (!isRecord(entry)) continue;
+      if (asString(entry.agent || entry.key || entry.name) === agent.agent) return entry;
+    }
+    return null;
+  }
+
+  // --- help popover --------------------------------------------------------
+
+  function helpSignatureOf(model) {
+    if (!model) return "none";
+    return (model.writable ? "write" : "read") + ":" + model.mode;
+  }
+
+  function onHelpKeydown(event) {
+    if (event && (event.key === "Escape" || event.key === "Esc")) closeHelp();
+  }
+
+  function onHelpResize() {
+    closeHelp(false);
+  }
+
+  function closeHelp(restoreFocus = true) {
+    if (helpScrim && helpScrim.parentNode) helpScrim.parentNode.removeChild(helpScrim);
+    if (helpNode && helpNode.parentNode) helpNode.parentNode.removeChild(helpNode);
+    helpScrim = null;
+    helpNode = null;
+    helpOpen = false;
+    helpSignature = "";
+    setAttr(helpButton, "aria-expanded", "false");
+    if (typeof doc.removeEventListener === "function") {
+      doc.removeEventListener("keydown", onHelpKeydown);
+    }
+    if (typeof view.removeEventListener === "function") {
+      view.removeEventListener("resize", onHelpResize);
+    }
+    if (restoreFocus && !destroyed) focusNode(helpButton);
+  }
+
+  function renderHelpContent(body, model) {
+    if (!model || !model.writable) {
+      body.appendChild(element(doc, "div", "hive-help-note", translate("help.readOnly")));
+    }
+    const groups = helpGroups(model ? model.mode : "free");
+    for (const group of groups) {
+      body.appendChild(element(doc, "div", "hive-help-section", translate(group.titleKey)));
+      for (const action of group.actions) {
+        const item = element(doc, "div", "hive-help-action");
+        item.appendChild(element(doc, "div", "hive-help-name", translate(action.labelKey)));
+        item.appendChild(element(doc, "div", "hive-help-desc", translate(action.helpKey)));
+        const params = action.paramsKey ? translate(action.paramsKey) : "";
+        if (params) {
+          item.appendChild(element(doc, "div", "hive-help-params", translate("help.params") + params));
+        }
+        if (action.name === "mode" && model && model.writable) {
+          const row = element(doc, "div", "hive-help-actionrow");
+          const button = element(doc, "button", "hive-btn hive-help-mode-action", translate(action.labelKey));
+          setAttr(button, "type", "button");
+          setAttr(button, "title", translate(action.helpKey));
+          setAttr(button, "aria-label", translate(action.helpKey));
+          button.addEventListener("click", () => {
+            closeHelp();
+            void postAction("mode", action.body || { mode: "freeze", reason: "panel" });
+          });
+          row.appendChild(button);
+          item.appendChild(row);
+        }
+        body.appendChild(item);
+      }
+    }
+    body.appendChild(element(doc, "div", "hive-help-hint", translate("help.hint")));
+  }
+
+  function positionHelp(panel) {
+    if (
+      typeof frame.getBoundingClientRect !== "function" ||
+      typeof helpButton.getBoundingClientRect !== "function"
+    ) {
+      return;
+    }
+    try {
+      const frameRect = frame.getBoundingClientRect();
+      const buttonRect = helpButton.getBoundingClientRect();
+      const panelRect = panel.getBoundingClientRect();
+      const top = Math.max(8, Math.round(buttonRect.bottom - frameRect.top + 6));
+      const available = Math.max(160, Math.round(frameRect.width - 16));
+      const width = Math.min(panelRect.width || 360, available);
+      let left = Math.round(buttonRect.left - frameRect.left);
+      left = Math.max(8, Math.min(left, Math.round(frameRect.width - width - 8)));
+      setStyle(panel, "top", top + "px");
+      setStyle(panel, "left", left + "px");
+      setStyle(panel, "right", "auto");
+      if (frameRect.height > 0) {
+        setStyle(panel, "maxHeight", Math.max(160, Math.min(560, Math.round(frameRect.height - top - 12))) + "px");
+      }
+    } catch {
+      // Keep the CSS fallback position.
+    }
+  }
+
+  function openHelp() {
+    if (destroyed || helpOpen) return;
+    closePlanDialog(false);
+    closeDrawer();
+
+    const scrim = element(doc, "div", "hive-overlay hive-help-scrim");
+    scrim.addEventListener("click", () => {
+      closeHelp();
+    });
+
+    const panel = element(doc, "div", "hive-help hive-menu");
+    setAttr(panel, "role", "dialog");
+    setAttr(panel, "aria-modal", "false");
+    setAttr(panel, "aria-label", translate("help.aria"));
+
+    const head = element(doc, "div", "hive-help-head");
+    head.appendChild(element(doc, "div", "hive-help-title", translate("help.title")));
+    const closeButton = element(doc, "button", "hive-btn hive-btn-ghost", translate("help.close"));
+    setAttr(closeButton, "type", "button");
+    setAttr(closeButton, "title", translate("help.closeAria"));
+    setAttr(closeButton, "aria-label", translate("help.closeAria"));
+    closeButton.addEventListener("click", () => {
+      closeHelp();
+    });
+    head.appendChild(closeButton);
+    panel.appendChild(head);
+
+    const body = element(doc, "div", "hive-help-body");
+    renderHelpContent(body, lastModel);
+    panel.appendChild(body);
+
+    frame.appendChild(scrim);
+    frame.appendChild(panel);
+    helpScrim = scrim;
+    helpNode = panel;
+    helpOpen = true;
+    helpSignature = helpSignatureOf(lastModel);
+    setAttr(helpButton, "aria-expanded", "true");
+    positionHelp(panel);
+    if (typeof doc.addEventListener === "function") {
+      doc.addEventListener("keydown", onHelpKeydown);
+    }
+    if (typeof view.addEventListener === "function") {
+      view.addEventListener("resize", onHelpResize);
+    }
+    focusNode(closeButton);
+  }
+
+  function toggleHelp() {
+    if (helpOpen) closeHelp();
+    else openHelp();
+  }
+
+  // --- toast ---------------------------------------------------------------
+
+  function closeToast() {
+    if (toastNode && toastNode.parentNode) toastNode.parentNode.removeChild(toastNode);
+    toastNode = null;
+  }
+
+  function showToast(kind, title, detail) {
+    closeToast();
+    const node = element(doc, "div", "hive-toast " + (kind === "success" ? "is-success" : "is-error"));
+    setAttr(node, "role", "alert");
+    setAttr(node, "aria-live", "assertive");
+
+    const head = element(doc, "div", "hive-toast-head");
+    head.appendChild(
+      element(doc, "div", "hive-toast-title " + (kind === "success" ? "is-success" : "is-error"), title),
+    );
+    const closeButton = element(doc, "button", "hive-btn hive-btn-ghost", "×");
+    setAttr(closeButton, "type", "button");
+    setAttr(closeButton, "title", translate("toast.dismiss"));
+    setAttr(closeButton, "aria-label", translate("toast.dismiss"));
+    closeButton.addEventListener("click", closeToast);
+    head.appendChild(closeButton);
+    node.appendChild(head);
+
+    if (detail) node.appendChild(element(doc, "div", "hive-toast-detail", detail));
+    frame.appendChild(node);
+    toastNode = node;
+  }
+
+  // --- plan dialog ---------------------------------------------------------
+
+  function fieldValue(node) {
+    if (!node) return "";
+    return node.value === null || node.value === undefined ? "" : String(node.value);
+  }
+
+  function setPlanError(state, message) {
+    if (!state) return;
+    state.nodes.error.textContent = message || "";
+  }
+
+  function clearPlanError(state) {
+    setPlanError(state, "");
+  }
+
+  function setButtonCopy(button, label, aria) {
+    if (!button) return;
+    button.textContent = label;
+    setAttr(button, "title", aria || label);
+    setAttr(button, "aria-label", aria || label);
+  }
+
+  function updatePlanApply(state) {
+    if (!state) return;
+    const disabled = state.busy || !state.previewed || state.cards.length === 0;
+    state.nodes.apply.disabled = disabled;
+    if (!state.busy) setButtonCopy(state.nodes.apply, translate("plan.write"), translate("plan.writeAria"));
+  }
+
+  function setPlanBusy(state, busy, mode) {
+    if (!state) return;
+    state.busy = busy;
+    state.nodes.goal.disabled = busy;
+    state.nodes.maxCards.disabled = busy;
+    state.nodes.preview.disabled = busy;
+    if (busy && mode === "preview") {
+      setButtonCopy(state.nodes.preview, translate("plan.previewing"), translate("plan.previewing"));
+      state.nodes.apply.disabled = true;
+    } else {
+      setButtonCopy(state.nodes.preview, translate("plan.preview"), translate("plan.previewAria"));
+    }
+    if (busy && mode === "apply") {
+      setButtonCopy(state.nodes.apply, translate("plan.writing"), translate("plan.writing"));
+    } else if (!busy) {
+      setButtonCopy(state.nodes.apply, translate("plan.write"), translate("plan.writeAria"));
+    }
+    if (!busy) updatePlanApply(state);
+  }
+
+  function renderPlanPreview(state) {
+    if (!state) return;
+    clearNode(state.nodes.list);
+    state.nodes.count.textContent = "";
+    if (!state.previewed) {
+      state.nodes.list.appendChild(element(doc, "div", "hive-plan-empty", translate("plan.empty")));
+      return;
+    }
+    if (state.cards.length === 0) {
+      state.nodes.list.appendChild(element(doc, "div", "hive-plan-empty", translate("plan.emptyResult")));
+      return;
+    }
+    state.nodes.count.textContent = String(state.cards.length);
+    for (const card of state.cards) {
+      const item = element(doc, "div", "hive-plan-item");
+      const titleRow = element(doc, "div", "hive-plan-item-title");
+      titleRow.appendChild(element(doc, "span", null, card.title || translate("card.untitled")));
+      if (card.key) titleRow.appendChild(element(doc, "span", "hive-plan-key", card.key));
+      item.appendChild(titleRow);
+      item.appendChild(
+        element(doc, "div", "hive-plan-meta", translate("plan.role") + " " + (card.role || translate("plan.none"))),
+      );
+      item.appendChild(
+        element(
+          doc,
+          "div",
+          "hive-plan-meta",
+          translate("plan.scope") +
+            " " +
+            (card.scope.length ? card.scope.join(", ") : translate("plan.none")),
+        ),
+      );
+      item.appendChild(
+        element(
+          doc,
+          "div",
+          "hive-plan-meta",
+          translate("plan.deps") + " " + (card.after.length ? card.after.join(", ") : translate("plan.none")),
+        ),
+      );
+      state.nodes.list.appendChild(item);
+    }
+  }
+
+  function onPlanKeydown(event) {
+    if (!event) return;
+    if (event.key === "Escape" || event.key === "Esc") {
+      closePlanDialog();
+      return;
+    }
+    if (event.key !== "Tab") return;
+    const items = planFocusables.filter((node) => node && !node.disabled);
+    if (items.length === 0) return;
+    const active = doc.activeElement;
+    let index = items.indexOf(active);
+    if (index < 0) {
+      if (typeof event.preventDefault === "function") event.preventDefault();
+      focusNode(items[event.shiftKey ? items.length - 1 : 0]);
+      return;
+    }
+    if (!event.shiftKey && index === items.length - 1) {
+      if (typeof event.preventDefault === "function") event.preventDefault();
+      focusNode(items[0]);
+    } else if (event.shiftKey && index === 0) {
+      if (typeof event.preventDefault === "function") event.preventDefault();
+      focusNode(items[items.length - 1]);
+    }
+  }
+
+  function closePlanDialog(restoreFocus = true) {
+    if (planOverlay && planOverlay.parentNode) planOverlay.parentNode.removeChild(planOverlay);
+    planOverlay = null;
+    planDialogNode = null;
+    planState = null;
+    planFocusables = [];
+    if (typeof doc.removeEventListener === "function") {
+      doc.removeEventListener("keydown", onPlanKeydown);
+    }
+    if (restoreFocus && !destroyed) focusNode(planTriggerButton);
+  }
+
+  function openPlanDialog(trigger) {
+    if (destroyed || !lastModel || !lastModel.writable) return;
+    closeHelp(false);
+    closeDrawer();
+    planTriggerButton = trigger || planTriggerButton || null;
+
+    const overlay = element(doc, "div", "hive-overlay hive-dialog-scrim");
+    overlay.addEventListener("click", (event) => {
+      if (!event || !event.target || event.target === overlay) closePlanDialog();
+    });
+
+    const dialog = element(doc, "div", "hive-dialog");
+    setAttr(dialog, "role", "dialog");
+    setAttr(dialog, "aria-modal", "true");
+    setAttr(dialog, "aria-label", translate("plan.dialogAria"));
+
+    const head = element(doc, "div", "hive-dialog-head");
+    const titleBox = element(doc, "div", "hive-dialog-head-title");
+    titleBox.appendChild(element(doc, "h2", "hive-dialog-title", translate("plan.dialogTitle")));
+    head.appendChild(titleBox);
+
+    const closeButton = element(doc, "button", "hive-btn hive-btn-ghost", translate("plan.close"));
+    setAttr(closeButton, "type", "button");
+    setAttr(closeButton, "title", translate("plan.closeAria"));
+    setAttr(closeButton, "aria-label", translate("plan.closeAria"));
+    closeButton.addEventListener("click", () => {
+      closePlanDialog();
+    });
+    head.appendChild(closeButton);
+    dialog.appendChild(head);
+
+    const body = element(doc, "div", "hive-dialog-body");
+
+    const goalField = element(doc, "label", "hive-field");
+    goalField.appendChild(element(doc, "span", "hive-field-label", translate("plan.goal")));
+    const goalInput = element(doc, "textarea", "hive-textarea");
+    goalInput.value = "";
+    setAttr(goalInput, "placeholder", translate("plan.goalHint"));
+    setAttr(goalInput, "aria-label", translate("plan.goal"));
+    goalField.appendChild(goalInput);
+    goalField.appendChild(element(doc, "span", "hive-field-hint", translate("plan.goalHint")));
+    body.appendChild(goalField);
+
+    const row = element(doc, "div", "hive-field-row");
+    const maxField = element(doc, "label", "hive-field is-narrow");
+    maxField.appendChild(element(doc, "span", "hive-field-label", translate("plan.maxCards")));
+    const maxInput = element(doc, "input", "hive-input");
+    setAttr(maxInput, "type", "number");
+    setAttr(maxInput, "min", String(MIN_PLAN_CARDS));
+    setAttr(maxInput, "step", "1");
+    setAttr(maxInput, "aria-label", translate("plan.maxCards"));
+    maxInput.value = "8";
+    maxField.appendChild(maxInput);
+    maxField.appendChild(element(doc, "span", "hive-field-hint", translate("plan.maxCardsHint")));
+    row.appendChild(maxField);
+
+    const previewButton = element(doc, "button", "hive-btn", translate("plan.preview"));
+    setAttr(previewButton, "type", "button");
+    setButtonCopy(previewButton, translate("plan.preview"), translate("plan.previewAria"));
+    previewButton.addEventListener("click", () => {
+      void previewPlan();
+    });
+    row.appendChild(previewButton);
+    body.appendChild(row);
+
+    const previewHead = element(doc, "div", "hive-plan-preview-head");
+    previewHead.appendChild(element(doc, "span", null, translate("plan.previewTitle")));
+    const countNode = element(doc, "span", "hive-plan-count", "");
+    previewHead.appendChild(countNode);
+    body.appendChild(previewHead);
+
+    const listNode = element(doc, "div", "hive-plan-list");
+    listNode.appendChild(element(doc, "div", "hive-plan-empty", translate("plan.empty")));
+    body.appendChild(listNode);
+    const hint = element(doc, "div", "hive-plan-hint", translate("plan.applyHint"));
+    body.appendChild(hint);
+
+    const errorNode = element(doc, "div", "hive-plan-error", "");
+    body.appendChild(errorNode);
+    dialog.appendChild(body);
+
+    const foot = element(doc, "div", "hive-dialog-foot");
+    const cancelButton = element(doc, "button", "hive-btn hive-btn-ghost", translate("plan.cancel"));
+    setAttr(cancelButton, "type", "button");
+    setAttr(cancelButton, "title", translate("plan.cancelAria"));
+    setAttr(cancelButton, "aria-label", translate("plan.cancelAria"));
+    cancelButton.addEventListener("click", () => {
+      closePlanDialog();
+    });
+    foot.appendChild(cancelButton);
+
+    const applyButton = element(doc, "button", "hive-btn", translate("plan.write"));
+    setAttr(applyButton, "type", "button");
+    setButtonCopy(applyButton, translate("plan.write"), translate("plan.writeAria"));
+    applyButton.disabled = true;
+    applyButton.addEventListener("click", () => {
+      void applyPlan();
+    });
+    foot.appendChild(applyButton);
+    dialog.appendChild(foot);
+
+    overlay.appendChild(dialog);
+    frame.appendChild(overlay);
+    planOverlay = overlay;
+    planDialogNode = dialog;
+    planFocusables = [closeButton, goalInput, maxInput, previewButton, cancelButton, applyButton];
+    planState = {
+      cards: [],
+      previewed: false,
+      goal: "",
+      maxCards: 8,
+      token: 0,
+      busy: false,
+      nodes: {
+        goal: goalInput,
+        maxCards: maxInput,
+        preview: previewButton,
+        apply: applyButton,
+        error: errorNode,
+        list: listNode,
+        count: countNode,
+      },
+    };
+    if (typeof doc.addEventListener === "function") {
+      doc.addEventListener("keydown", onPlanKeydown);
+    }
+    focusNode(goalInput);
+  }
+
+  async function previewPlan() {
+    const state = planState;
+    if (!state || state.busy) return;
+    const goal = fieldValue(state.nodes.goal).trim();
+    const maxCards = Number(fieldValue(state.nodes.maxCards));
+    if (!goal) {
+      setPlanError(state, translate("plan.goalRequired"));
+      focusNode(state.nodes.goal);
+      return;
+    }
+    if (!Number.isInteger(maxCards) || maxCards < MIN_PLAN_CARDS) {
+      setPlanError(state, translate("plan.maxInvalid"));
+      focusNode(state.nodes.maxCards);
+      return;
+    }
+
+    state.token += 1;
+    const token = state.token;
+    state.cards = [];
+    state.previewed = false;
+    state.goal = "";
+    state.maxCards = 0;
+    renderPlanPreview(state);
+    clearPlanError(state);
+    updatePlanApply(state);
+    setPlanBusy(state, true, "preview");
+
+    const result = await requestAction("plan", { goal, maxCards });
+    if (destroyed || planState !== state || state.token !== token) return;
+    setPlanBusy(state, false);
+    if (!result.ok) {
+      setPlanError(state, actionErrorDetail(result.error) || translate("plan.error"));
+      reportError(result.error);
+      return;
+    }
+    const plan = extractPlan(result.payload);
+    state.cards = plan.cards;
+    state.previewed = true;
+    state.goal = goal;
+    state.maxCards = maxCards;
+    state.structured = plan.structured;
+    renderPlanPreview(state);
+    clearPlanError(state);
+    updatePlanApply(state);
+    if (plan.cards.length === 0 && !plan.structured && plan.raw) {
+      setPlanError(state, translate("plan.previewFailed") + "\n" + summarizeActionOutput(plan.raw, 500));
+    }
+  }
+
+  async function applyPlan() {
+    const state = planState;
+    if (!state || state.busy) return;
+    const goal = fieldValue(state.nodes.goal).trim();
+    const maxCards = Number(fieldValue(state.nodes.maxCards));
+    if (!state.previewed || state.cards.length === 0) {
+      setPlanError(state, translate("plan.previewFirst"));
+      return;
+    }
+    if (!Number.isInteger(maxCards) || maxCards < MIN_PLAN_CARDS) {
+      setPlanError(state, translate("plan.maxInvalid"));
+      return;
+    }
+    if (goal !== state.goal || maxCards !== state.maxCards) {
+      setPlanError(state, translate("plan.stale"));
+      return;
+    }
+
+    state.token += 1;
+    const token = state.token;
+    clearPlanError(state);
+    setPlanBusy(state, true, "apply");
+    const result = await requestAction("plan", { goal, maxCards, apply: true });
+    if (destroyed || planState !== state || state.token !== token) return;
+    if (!result.ok) {
+      setPlanBusy(state, false);
+      setPlanError(state, actionErrorDetail(result.error) || translate("plan.error"));
+      reportError(result.error);
+      return;
+    }
+    closePlanDialog();
+    if (!destroyed) await refresh();
+    if (!destroyed) showToast("success", translate("toast.planWritten"), translate("toast.runHint"));
+  }
+
   // --- drawer --------------------------------------------------------------
 
   function onDrawerKeydown(event) {
@@ -697,6 +2083,8 @@ export function mount(root, options = {}) {
   }
 
   function mountDrawer(eyebrow, title, ariaLabel) {
+    closeHelp(false);
+    closePlanDialog(false);
     closeDrawer();
 
     const panel = element(doc, "aside", "hive-drawer");
@@ -711,6 +2099,7 @@ export function mount(root, options = {}) {
 
     const closeButton = element(doc, "button", "hive-btn hive-btn-ghost", translate("drawer.close"));
     setAttr(closeButton, "type", "button");
+    setAttr(closeButton, "title", translate("drawer.closeAria"));
     setAttr(closeButton, "aria-label", translate("drawer.closeAria"));
     closeButton.addEventListener("click", closeDrawer);
     head.appendChild(closeButton);
@@ -739,6 +2128,19 @@ export function mount(root, options = {}) {
     body.appendChild(element(doc, "pre", "hive-json", output || translate("drawer.noOutput")));
   }
 
+  function openAgentDrawer(agent) {
+    const raw = findRawAgent(agent) || { ...agent };
+    const title = agent.agent || translate("agent.unknown");
+    const body = mountDrawer(
+      agent.state || translate("agent.idle"),
+      title,
+      translate("agents.openAria") + " " + title,
+    );
+    drawerState = { kind: "agent", agent };
+    body.appendChild(element(doc, "div", "hive-section-label", translate("drawer.rawJson")));
+    body.appendChild(element(doc, "pre", "hive-json", JSON.stringify(raw, null, 2)));
+  }
+
   function openDrawer(card, lane) {
     const raw = findRawTask(card) || { ...card, state: lane };
     const title = card.title || translate("card.untitled");
@@ -756,6 +2158,8 @@ export function mount(root, options = {}) {
       for (const action of actions) {
         const button = element(doc, "button", "hive-btn", translate(action.labelKey));
         setAttr(button, "type", "button");
+        setAttr(button, "title", translate(action.helpKey));
+        setAttr(button, "aria-label", translate(action.helpKey));
         button.addEventListener("click", () => {
           void runCardAction(action.name, card, lane);
         });
@@ -780,46 +2184,71 @@ export function mount(root, options = {}) {
 
   // --- actions -------------------------------------------------------------
 
-  async function postAction(name, body) {
-    if (destroyed) return false;
-    if (!fetchImpl) {
-      const missing = new Error("hive: fetch is not available");
-      setStatus("status.actionFailed", "error");
-      reportError(missing);
-      return false;
-    }
+  function makeActionFailure(name, payload, status) {
+    const stderr = asString(payload && payload.stderr).trim();
+    const stdout = asString(payload && payload.stdout).trim();
+    const detail = stderr || stdout;
+    const error = new Error(
+      "hive action " +
+        name +
+        " failed" +
+        (status ? " (HTTP " + status + ")" : "") +
+        (detail ? ": " + summarizeActionOutput(detail) : ""),
+    );
+    error.action = name;
+    error.stderr = stderr;
+    error.stdout = stdout;
+    error.code = payload && payload.code;
+    return error;
+  }
+
+  async function requestAction(name, body) {
+    if (!fetchImpl) return { ok: false, error: new Error("hive: fetch is not available") };
     const url = actionsUrl + "/" + encodeURIComponent(name);
+    let response;
     try {
-      const response = await fetchImpl(url, {
+      response = await fetchImpl(url, {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify(body || {}),
       });
-      if (!response || response.ok === false) {
-        throw new Error("hive action " + name + " failed with status " + (response ? response.status : "none"));
-      }
-      let payload = null;
-      try {
-        payload = await response.json();
-      } catch {
-        payload = null;
-      }
-      if (payload && payload.ok === false) {
-        const detail = [payload.stderr, payload.stdout].filter(Boolean).join("\n");
-        throw new Error("hive action " + name + " failed" + (detail ? ": " + detail : ""));
-      }
-      if (!destroyed) await refresh();
-      return payload && typeof payload === "object" ? payload : {};
     } catch (error) {
+      return { ok: false, error };
+    }
+    let payload = null;
+    try {
+      payload = await response.json();
+    } catch {
+      payload = null;
+    }
+    if (!response || response.ok === false) {
+      return { ok: false, error: makeActionFailure(name, payload, response ? response.status : 0) };
+    }
+    if (payload && payload.ok === false) {
+      return { ok: false, error: makeActionFailure(name, payload, response.status) };
+    }
+    return { ok: true, payload: payload && typeof payload === "object" ? payload : {} };
+  }
+
+  async function postAction(name, body) {
+    if (destroyed) return false;
+    const result = await requestAction(name, body);
+    if (!result.ok) {
       if (!destroyed) {
         setStatus("status.actionFailed", "error");
-        reportError(error);
+        reportError(result.error);
+        showToast("error", translate("status.actionFailed"), actionErrorDetail(result.error));
       }
       return false;
     }
+    if (!destroyed) {
+      closeToast();
+      await refresh();
+    }
+    return result.payload;
   }
 
-  async function runToolbarAction(action) {
+  async function runToolbarAction(action, triggerButton) {
     if (destroyed || !action) return;
     switch (action.name) {
       case "mode":
@@ -842,6 +2271,9 @@ export function mount(root, options = {}) {
         });
         break;
       }
+      case "plan":
+        openPlanDialog(triggerButton);
+        break;
       case "run":
         await postAction("run", action.body || { concurrency: 3, timeout: "15m" });
         break;
@@ -944,52 +2376,75 @@ export function mount(root, options = {}) {
     setAttr(statsNode, "title", roleSummary ? translate("stats.byRoleTitle") + roleSummary : "");
   }
 
+  function renderFreezeBanner(model) {
+    clearNode(freezeSlot);
+    if (model.mode !== "freeze") return;
+    const banner = element(doc, "div", "hive-freeze-banner");
+    setAttr(banner, "role", "status");
+    banner.appendChild(element(doc, "span", "hive-freeze-text", translate("mode.freeze.banner")));
+    if (model.writable) {
+      const button = element(doc, "button", "hive-btn", translate("action.unfreeze"));
+      setAttr(button, "type", "button");
+      setAttr(button, "title", translate("help.action.unfreeze"));
+      setAttr(button, "aria-label", translate("help.action.unfreeze"));
+      button.addEventListener("click", () => {
+        void postAction("mode", { mode: "free", reason: "panel" });
+      });
+      banner.appendChild(button);
+    }
+    freezeSlot.appendChild(banner);
+  }
+
   function renderActions(model) {
     clearNode(actionsNode);
     for (const action of model.actions) {
       const button = element(doc, "button", "hive-btn", translate(action.labelKey));
       setAttr(button, "type", "button");
-      if (action.name === "mode") setAttr(button, "title", translate("action.modeTitle"));
+      setAttr(button, "title", translate(action.helpKey));
+      setAttr(button, "aria-label", translate(action.helpKey));
       button.addEventListener("click", () => {
-        void runToolbarAction(action);
+        void runToolbarAction(action, button);
       });
+      if (action.name === "plan" && planDialogNode) planTriggerButton = button;
       actionsNode.appendChild(button);
     }
   }
 
   function renderAgents(model) {
-    clearNode(agentsList);
+    clearNode(agentPills);
     agentsCount.textContent = String(model.agents.length);
     if (model.agents.length === 0) {
-      agentsList.appendChild(emptyState(translate("agents.empty")));
+      agentPills.appendChild(element(doc, "span", "hive-agents-empty", translate("agents.empty")));
       return;
     }
     for (const agent of model.agents) {
-      const card = element(doc, "div", "hive-agent");
-      const head = element(doc, "div", "hive-agent-head");
+      const name = agent.agent || translate("agent.unknown");
+      const task = agent.task || translate("agent.idle");
+      const pill = element(doc, "button", "hive-agent-pill");
+      setAttr(pill, "type", "button");
+      const label =
+        translate("agents.openAria") +
+        " " +
+        name +
+        " · " +
+        (agent.state || translate("agent.idle")) +
+        " · " +
+        task;
+      setAttr(pill, "title", label);
+      setAttr(pill, "aria-label", label);
+
+      pill.appendChild(element(doc, "span", "hive-agent-pill-name", name));
       const dot = element(doc, "span", "hive-dot is-" + safeClassToken(agent.state));
       setAttr(dot, "title", agent.state || translate("agent.idle"));
-      head.appendChild(dot);
-      head.appendChild(element(doc, "span", "hive-agent-name", agent.agent || translate("agent.unknown")));
-      card.appendChild(head);
+      pill.appendChild(dot);
+      const taskNode = element(doc, "span", "hive-agent-pill-task", task);
+      setAttr(taskNode, "title", task);
+      pill.appendChild(taskNode);
 
-      const bits = [];
-      if (agent.state) bits.push(agent.state);
-      if (agent.task) bits.push(translate("agent.task") + " " + agent.task);
-      if (bits.length) card.appendChild(element(doc, "div", "hive-meta", bits.join(" · ")));
-
-      if (agent.files.length) {
-        const files = agent.files.join(", ");
-        const row = element(doc, "div", "hive-meta hive-agent-files", files);
-        setAttr(row, "title", files);
-        card.appendChild(row);
-      }
-      if (agent.updatedAt) {
-        card.appendChild(
-          element(doc, "div", "hive-meta", translate("agent.seen") + " " + formatTime(agent.updatedAt)),
-        );
-      }
-      agentsList.appendChild(card);
+      pill.addEventListener("click", () => {
+        openAgentDrawer(agent);
+      });
+      agentPills.appendChild(pill);
     }
   }
 
@@ -997,11 +2452,9 @@ export function mount(root, options = {}) {
     const node = element(doc, "article", "hive-card");
     setAttr(node, "tabindex", "0");
     setAttr(node, "role", "button");
-    setAttr(
-      node,
-      "aria-label",
-      translate("card.openAria") + " " + (card.title || card.id || translate("card.untitled")),
-    );
+    const openLabel = translate("card.openAria") + " " + (card.title || card.id || translate("card.untitled"));
+    setAttr(node, "aria-label", openLabel);
+    setAttr(node, "title", openLabel);
 
     node.appendChild(element(doc, "div", "hive-card-title", card.title || translate("card.untitled")));
 
@@ -1038,12 +2491,54 @@ export function mount(root, options = {}) {
     return node;
   }
 
+  function renderStageChips(model) {
+    clearNode(stageChips);
+    setAttr(stageChips, "aria-label", translate("board.filtersAria"));
+    stageChipEntries = [];
+    const total = LANE_ORDER.reduce((sum, lane) => sum + (model.lanes[lane] || []).length, 0);
+    const addChip = (filter, text, label) => {
+      const chip = element(doc, "button", "hive-stage-chip" + (stageFilter === filter ? " is-active" : ""));
+      setAttr(chip, "type", "button");
+      setAttr(chip, "aria-pressed", stageFilter === filter ? "true" : "false");
+      setAttr(chip, "title", label);
+      setAttr(chip, "aria-label", label);
+      chip.textContent = text;
+      chip.addEventListener("click", () => {
+        selectStageFilter(filter);
+      });
+      stageChips.appendChild(chip);
+      stageChipEntries.push({ filter, chip });
+    };
+    addChip("all", translate("board.all") + " " + total, translate("board.showAll"));
+    for (const lane of LANE_ORDER) {
+      const count = (model.lanes[lane] || []).length;
+      const label = laneLabel(lane);
+      addChip(
+        lane,
+        label + " " + count,
+        translate("board.filterChip").replace("{lane}", label).replace("{count}", String(count)),
+      );
+    }
+  }
+
+  function selectStageFilter(filter) {
+    stageFilter = filter;
+    for (const entry of stageChipEntries) {
+      entry.chip.className = "hive-stage-chip" + (entry.filter === filter ? " is-active" : "");
+      setAttr(entry.chip, "aria-pressed", entry.filter === filter ? "true" : "false");
+    }
+    if (lastModel) renderLanes(lastModel);
+  }
+
   function renderLanes(model) {
     clearNode(lanesNode);
     boardCount.textContent = String(model.stats.total);
     for (const lane of LANE_ORDER) {
       const cards = model.lanes[lane] || [];
-      const column = element(doc, "section", "hive-lane hive-lane-" + lane);
+      const classes = ["hive-lane", "hive-lane-" + lane];
+      if (cards.length === 0) classes.push("is-empty");
+      if (stageFilter !== "all" && stageFilter !== lane) classes.push("is-filtered-out");
+      const column = element(doc, "section", classes.join(" "));
       const head = element(doc, "div", "hive-lane-head");
       head.appendChild(element(doc, "span", "hive-lane-name", laneLabel(lane)));
       head.appendChild(element(doc, "span", "hive-count", String(cards.length)));
@@ -1058,16 +2553,35 @@ export function mount(root, options = {}) {
       column.appendChild(list);
       lanesNode.appendChild(column);
     }
+
+    const visible = stageFilter === "all" ? model.lanes : { [stageFilter]: model.lanes[stageFilter] || [] };
+    const visibleCount = Object.values(visible).reduce((sum, cards) => sum + (cards || []).length, 0);
+    if (visibleCount === 0) {
+      filterEmpty.textContent = translate("board.emptyFilter");
+      filterEmpty.className = "hive-filter-empty is-visible";
+    } else {
+      filterEmpty.textContent = "";
+      filterEmpty.className = "hive-filter-empty";
+    }
   }
 
   function renderEvents(model) {
     clearNode(eventsList);
+    eventsLabel.textContent = translate("pane.events");
     eventsCount.textContent = String(model.events.length);
-    if (model.events.length === 0) {
+    eventsCaret.textContent = eventsExpanded ? "▾" : "▸";
+    eventsDrawer.className = "hive-events-drawer" + (eventsExpanded ? " is-open" : "");
+    setAttr(eventsToggle, "aria-expanded", eventsExpanded ? "true" : "false");
+    const toggleLabel = eventsExpanded ? translate("events.collapse") : translate("events.showAll");
+    setAttr(eventsToggle, "title", toggleLabel);
+    setAttr(eventsToggle, "aria-label", toggleLabel);
+
+    const events = eventsExpanded ? model.events : model.events.slice(0, 3);
+    if (events.length === 0) {
       eventsList.appendChild(emptyState(translate("events.empty")));
       return;
     }
-    for (const event of model.events) {
+    for (const event of events) {
       const row = element(doc, "div", "hive-event");
       const time = element(doc, "time", "hive-event-time", formatTime(event.ts));
       setAttr(time, "datetime", event.ts);
@@ -1087,25 +2601,23 @@ export function mount(root, options = {}) {
     timeNode.textContent = model.at ? formatStamp(model.at) : "—";
     setAttr(timeNode, "datetime", model.at);
 
-    const label = modeLabel(model.mode);
-    badgeNode.textContent = label;
-    badgeNode.className =
-      "hive-badge " +
-      (model.mode === "freeze" ? "is-freeze" : model.mode === "free" ? "is-free" : "is-custom");
-    setAttr(badgeNode, "title", translate("mode.title") + " " + label);
-
     renderStats(model);
     renderActions(model);
+    renderFreezeBanner(model);
     renderAgents(model);
+    renderStageChips(model);
     renderLanes(model);
     renderEvents(model);
   }
 
   // --- locale --------------------------------------------------------------
 
-  /** Re-render the current snapshot (and any open drawer) in the active language. */
+  /** Re-render the current snapshot (and any open drawer or help) in the active language. */
   function rerender() {
     if (destroyed) return;
+    const helpWasOpen = helpOpen;
+    if (helpWasOpen) closeHelp(false);
+    if (planDialogNode) closePlanDialog(false);
     try {
       applyChrome();
       if (lastModel) render(lastModel);
@@ -1113,10 +2625,13 @@ export function mount(root, options = {}) {
       reportError(error);
     }
     const state = drawerState;
-    if (!state) return;
-    closeDrawer();
-    if (state.kind === "output") openResultDrawer(state.title, state.output);
-    else openDrawer(state.card, state.lane);
+    if (state) {
+      closeDrawer();
+      if (state.kind === "output") openResultDrawer(state.title, state.output);
+      else if (state.kind === "agent") openAgentDrawer(state.agent);
+      else openDrawer(state.card, state.lane);
+    }
+    if (helpWasOpen) openHelp();
   }
 
   // --- data flow -----------------------------------------------------------
@@ -1131,6 +2646,11 @@ export function mount(root, options = {}) {
       setStatus(null);
     } catch (error) {
       reportError(error);
+    }
+    if (planDialogNode && !model.writable) closePlanDialog(false);
+    if (helpOpen && helpSignature !== helpSignatureOf(model)) {
+      closeHelp(false);
+      openHelp();
     }
     return model;
   }
@@ -1186,6 +2706,9 @@ export function mount(root, options = {}) {
       unschedule(timer);
       timer = null;
     }
+    closeHelp(false);
+    closePlanDialog(false);
+    closeToast();
     closeDrawer();
     if (frame.parentNode) frame.parentNode.removeChild(frame);
     lastSnapshot = null;

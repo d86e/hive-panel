@@ -152,7 +152,10 @@ test("en and zh dictionaries carry the same keys", () => {
   assert.equal(messages.zh["lane.done"], "已完成");
   assert.equal(messages.zh["lane.blocked"], "受阻");
   assert.equal(messages.zh["lane.failed"], "失败");
-  assert.equal(messages.zh["action.add"], "新建卡片");
+  assert.equal(messages.zh["action.add"], "新建任务");
+  assert.equal(messages.en["action.add"], "New task");
+  assert.equal(messages.zh["help.readOnly"], "面板以只读启动，加 --write 才有写操作按钮。");
+  assert.equal(messages.zh["action.plan"], "给女王下目标");
   assert.equal(messages.zh["action.run"], "跑一轮");
   assert.equal(messages.zh["action.retry"], "重试");
   assert.equal(messages.zh["status.disconnected"], "连接断开");
@@ -167,7 +170,7 @@ test("without a translator the panel stays on the built-in English copy", async 
   assert.ok(text.includes("agents"), "agents pane label");
   assert.ok(text.includes("board"), "board pane label");
   assert.ok(text.includes("events"), "events pane label");
-  assert.ok(text.includes("new card"), "toolbar action label");
+  assert.ok(text.includes("New task"), "toolbar action label");
   assert.ok(text.includes("First card"), "card title");
   assert.ok(text.includes("pending"), "lane label");
   panel.destroy();
@@ -185,11 +188,11 @@ test("a locale subscription re-renders the whole panel and its drawer", async ()
   });
   await settle();
   assert.equal(locale.listenerCount, 1);
-  assert.ok(collectText(root).includes("new card"));
+  assert.ok(collectText(root).includes("New task"));
 
   locale.set("zh");
   const text = collectText(root);
-  for (const phrase of ["代理", "任务", "事件", "待办", "已完成", "新建卡片", "跑一轮", "认领"]) {
+  for (const phrase of ["代理", "任务", "事件", "待办", "已完成", "新建任务", "跑一轮", "认领"]) {
     assert.ok(text.includes(phrase), "zh copy is missing: " + phrase);
   }
 
