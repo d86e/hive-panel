@@ -1,3 +1,17 @@
+## [0.3.8] - 2026-12-04
+
+### Added
+
+- Card delete action with a confirmation step, and role descriptions in the roles editor.
+- Card details open in a centered modal instead of a side drawer; the new-task form is
+  fixed (values survive validation errors) and the task cap is labelled "Max tasks".
+- Settings moved to a gear in the toolbar: pause is a toolbar action, the supervisor is
+  inline, and the menu is simplified with unified icons and concurrency wording.
+
+### Fixed
+
+- Settings action buttons are aligned with the rest of the toolbar.
+
 ## [Unreleased]
 
 ### Added
