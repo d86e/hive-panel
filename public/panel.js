@@ -26,7 +26,6 @@ const ACTION_META = Object.freeze({
   unfreeze: { labelKey: "action.unfreeze", helpKey: "help.action.unfreeze", paramsKey: "help.params.mode" },
   add: { labelKey: "action.add", helpKey: "help.action.add", paramsKey: "help.params.add" },
   plan: { labelKey: "action.plan", helpKey: "help.action.plan", paramsKey: "help.params.plan" },
-  commit: { labelKey: "action.commit", helpKey: "help.action.commit", paramsKey: "help.params.commit" },
   claim: { labelKey: "action.claim", helpKey: "help.action.claim", paramsKey: "help.params.claim" },
   done: { labelKey: "action.done", helpKey: "help.action.done", paramsKey: "help.params.done" },
   fail: { labelKey: "action.fail", helpKey: "help.action.fail", paramsKey: "help.params.fail" },
@@ -1007,6 +1006,93 @@ const PANEL_STYLES = `.hive { position: relative; }
   overflow-wrap: anywhere;
 }
 
+.hive-supervisor-inline {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  padding: 1px 8px;
+  border: 1px solid var(--hive-line, #232b38);
+  border-radius: 999px;
+  background: var(--hive-surface);
+  color: var(--hive-fg-soft);
+  font-size: 10px;
+  line-height: 1.6;
+}
+
+.hive-supervisor-inline.is-hidden { display: none; }
+
+.hive-supervisor-inline-label {
+  color: var(--hive-fg-faint);
+  font-size: 9.5px;
+  font-weight: 650;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.hive-supervisor-inline-state {
+  color: var(--hive-fg-soft);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.hive-supervisor-inline-state.is-running { color: var(--hive-ok); }
+.hive-supervisor-inline-state.is-idle { color: var(--hive-fg-soft); }
+.hive-supervisor-inline-state.is-backoff { color: var(--hive-warn); }
+.hive-supervisor-inline-state.is-paused { color: var(--hive-danger); }
+
+.hive-supervisor-inline-resume {
+  padding: 1px 6px;
+  font-size: 9.5px;
+  line-height: 1.3;
+}
+
+.hive-supervisor-inline-resume.is-hidden { display: none; }
+
+.hive-settings-trigger {
+  flex: 0 0 auto;
+  min-width: 28px;
+  padding-inline: 8px;
+  font-size: 14px;
+  line-height: 1.2;
+}
+
+.hive-settings-section {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  padding-top: 12px;
+  border-top: 1px solid color-mix(in srgb, var(--hive-line, #232b38) 70%, transparent);
+}
+
+.hive-settings-section:first-of-type { padding-top: 0; border-top: 0; }
+
+.hive-settings-section-title {
+  color: var(--hive-fg, #e6edf3);
+  font-size: 11px;
+  font-weight: 650;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.hive-settings-role-form { align-items: flex-end; }
+
+.hive-settings-role-form .hive-field:first-child { flex: 1 1 200px; }
+
+.hive-settings-add-role { align-self: flex-start; }
+
+.hive-settings-note {
+  padding: 8px 10px;
+  border: 1px solid color-mix(in srgb, var(--hive-warn) 38%, var(--hive-line, #232b38));
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--hive-warn) 9%, transparent);
+  color: var(--hive-warn);
+  font-size: 10.5px;
+  line-height: 1.55;
+}
+
 /* -------------------------------------------------------------------- spacing */
 .hive {
   gap: 8px;
@@ -1125,7 +1211,6 @@ export const messages = Object.freeze({
     "actions.aria": "board actions",
     "action.add": "New task",
     "action.claim": "claim",
-    "action.commit": "commit",
     "action.done": "done",
     "action.fail": "fail",
     "action.freeze": "freeze",
@@ -1215,17 +1300,40 @@ export const messages = Object.freeze({
     "limits.none": "No role data for this repository.",
     "limits.close": "Close",
     "limits.closeAria": "Close bee count settings",
+    "settings.openAria": "Open settings for this repository",
+    "settings.title": "Settings",
+    "settings.aria": "Settings for this repository",
+    "settings.addRole": "Add role",
+    "settings.roleName": "Role name",
+    "settings.roleNameHint": "start with a lowercase letter; 2-32 characters; lowercase letters, digits and hyphens only",
+    "settings.roleNameAria": "New role name",
+    "settings.adapter": "Adapter",
+    "settings.adapterAria": "Adapter for the new role",
+    "settings.model": "Model",
+    "settings.modelOptional": "optional",
+    "settings.modelAria": "Optional model for the new role",
+    "settings.addRoleButton": "Add role",
+    "settings.addRoleAria": "Add this role",
+    "settings.addingRole": "Adding...",
+    "settings.roleInvalid": "Role name must start with a lowercase letter, be 2-32 characters, and use lowercase letters, digits and hyphens only.",
+    "settings.modelInvalid": "Model may use letters, digits, dot, underscore, colon and hyphen (max 64).",
+    "settings.roleExists": "Role already exists.",
+    "settings.roleAdded": "Role added.",
+    "settings.roleFailed": "Could not add role",
+    "settings.readOnly": "Read-only: roles and limits cannot be changed.",
+    "settings.supervisorUnavailable": "Supervisor unavailable; role limits cannot load.",
+    "settings.saveLimits": "Save limits",
+    "settings.close": "Close",
+    "settings.closeAria": "Close settings",
     "event.unknown": "event",
     "prompt.newTitle": "New task title",
     "prompt.role": "Role",
     "prompt.scope": "Scope (comma separated, optional)",
     "prompt.after": "After task ids (comma separated, optional)",
-    "prompt.commitMessage": "Commit message",
-    "prompt.paths": "Paths (comma separated, optional)",
     "prompt.claimAgent": "Claim as agent",
     "prompt.commitSha": "Commit sha (optional)",
     "prompt.failReason": "Failure reason",
-    "action.plan": "Give the Queen a goal",
+    "action.plan": "Set the Queen a goal",
     "help.open": "What these buttons do",
     "menu.open": "More actions and help",
     "help.title": "Button guide",
@@ -1268,8 +1376,7 @@ export const messages = Object.freeze({
     "help.action.freeze": "Freeze: nobody can claim new tasks except tasks tagged fix.",
     "help.action.unfreeze": "Unfreeze: agents can claim pending tasks again.",
     "help.action.add": "New task: create a pending task with a role and file scope.",
-    "help.action.plan": "Give the Queen a goal: split a goal into tasks, preview the plan, then write it to the board.",
-    "help.action.commit": "Commit: commit the selected paths with a message.",
+    "help.action.plan": "Set the Queen a goal: split a goal into tasks, preview the plan, then write it to the board.",
     "help.action.claim": "Claim: lease a pending task for an agent.",
     "help.action.done": "Done: mark a claimed task complete, optionally with a commit sha.",
     "help.action.fail": "Fail: mark a claimed task failed and record the reason.",
@@ -1277,12 +1384,11 @@ export const messages = Object.freeze({
     "help.params.mode": "mode, reason",
     "help.params.add": "title, role, scope[], after[]",
     "help.params.plan": "goal, maxCards",
-    "help.params.commit": "message, set[]",
     "help.params.claim": "id, agent",
     "help.params.done": "id, sha?",
     "help.params.fail": "id, reason",
     "help.params.retry": "id",
-    "plan.dialogTitle": "Give the Queen a goal",
+    "plan.dialogTitle": "Set the Queen a goal",
     "plan.dialogAria": "Plan tasks from a goal",
     "plan.goal": "Goal",
     "plan.goalHint": "Describe the outcome; the Queen will split it into tasks.",
@@ -1322,7 +1428,6 @@ export const messages = Object.freeze({
     "actions.aria": "看板操作",
     "action.add": "新建任务",
     "action.claim": "认领",
-    "action.commit": "提交",
     "action.done": "完成",
     "action.fail": "标记失败",
     "action.freeze": "冻结",
@@ -1412,17 +1517,40 @@ export const messages = Object.freeze({
     "limits.none": "这个仓库没有角色数据。",
     "limits.close": "关闭",
     "limits.closeAria": "关闭蜂的数量设置",
+    "settings.openAria": "打开这个仓库的设置",
+    "settings.title": "设置",
+    "settings.aria": "这个仓库的设置",
+    "settings.addRole": "新增角色",
+    "settings.roleName": "角色名",
+    "settings.roleNameHint": "以小写字母开头，2–32 个字符，只能包含小写字母、数字和连字符",
+    "settings.roleNameAria": "新角色名",
+    "settings.adapter": "适配器",
+    "settings.adapterAria": "新角色的适配器",
+    "settings.model": "模型",
+    "settings.modelOptional": "可空",
+    "settings.modelAria": "新角色的可选模型",
+    "settings.addRoleButton": "新增角色",
+    "settings.addRoleAria": "新增这个角色",
+    "settings.addingRole": "正在新增…",
+    "settings.roleInvalid": "角色名必须以小写字母开头，2–32 个字符，只能包含小写字母、数字和连字符。",
+    "settings.modelInvalid": "模型只能包含字母、数字、点、下划线、冒号和连字符，最长 64 位。",
+    "settings.roleExists": "角色已存在。",
+    "settings.roleAdded": "角色已新增。",
+    "settings.roleFailed": "新增角色失败",
+    "settings.readOnly": "只读模式：无法修改角色和限额。",
+    "settings.supervisorUnavailable": "取不到 supervisor，无法读取角色限额。",
+    "settings.saveLimits": "保存限额",
+    "settings.close": "关闭",
+    "settings.closeAria": "关闭设置",
     "event.unknown": "事件",
     "prompt.newTitle": "新任务标题",
     "prompt.role": "角色",
     "prompt.scope": "范围（逗号分隔，可选）",
     "prompt.after": "排在哪些任务之后（任务 ID，逗号分隔，可选）",
-    "prompt.commitMessage": "提交信息",
-    "prompt.paths": "路径（逗号分隔，可选）",
     "prompt.claimAgent": "以哪个智能体认领",
     "prompt.commitSha": "提交 SHA（可选）",
     "prompt.failReason": "失败原因",
-    "action.plan": "给女王下目标",
+    "action.plan": "给女王设目标",
     "help.open": "这些按钮是做什么的",
     "menu.open": "更多操作与说明",
     "help.title": "按钮说明",
@@ -1465,8 +1593,7 @@ export const messages = Object.freeze({
     "help.action.freeze": "冻结：除带 fix 标签的任务外，任何人都不再能认领新任务。",
     "help.action.unfreeze": "解冻：恢复认领，智能体可以继续接取待办任务。",
     "help.action.add": "新建任务：添加一条带角色和文件范围的待办任务。",
-    "help.action.plan": "给女王下目标：让女王把目标拆成任务计划，预览后再写入看板。",
-    "help.action.commit": "提交：按提交信息提交选中的路径。",
+    "help.action.plan": "给女王设目标：让女王把目标拆成任务计划，预览后再写入看板。",
     "help.action.claim": "认领：以某个智能体的名义短期租下这条待办任务。",
     "help.action.done": "完成：把已认领的任务标为完成，可选填写提交 SHA。",
     "help.action.fail": "标记失败：把已认领的任务标为失败，并写明原因。",
@@ -1474,12 +1601,11 @@ export const messages = Object.freeze({
     "help.params.mode": "mode、reason",
     "help.params.add": "title、role、scope[]、after[]",
     "help.params.plan": "goal、maxCards",
-    "help.params.commit": "message、set[]",
     "help.params.claim": "id、智能体",
     "help.params.done": "id、sha?",
     "help.params.fail": "id、reason",
     "help.params.retry": "id",
-    "plan.dialogTitle": "给女王下目标",
+    "plan.dialogTitle": "给女王设目标",
     "plan.dialogAria": "按目标规划任务",
     "plan.goal": "目标",
     "plan.goalHint": "描述想达成的结果，女王会把它拆成任务。",
@@ -1685,7 +1811,6 @@ function toolbarActions(writable) {
   return [
     { name: "add", ...ACTION_META.add },
     { name: "plan", ...ACTION_META.plan },
-    { name: "commit", ...ACTION_META.commit },
   ];
 }
 
@@ -1706,6 +1831,7 @@ function helpGroups(mode) {
  * @returns {{
  *   at: string, repo: string, mode: string, initialised: boolean, writable: boolean,
  *   queen: {active:boolean, source:"auto"|"manual"|null, repo:string}|null,
+ *   roles: {list:Array<{name:string,adapter:string|null,model:string|null,prompt:string|null,promptExists:boolean,limit:number|null}>, limits:Record<string,number>, error:string|null},
  *   lanes: Record<string, Array<{id:string,title:string,role:string,owner:string,scope:string[],reason:string}>>,
  *   laneOrder: string[],
  *   stats: {total:number, byState:Record<string,number>, byRole:Record<string,number>, oldestPending:{id:string,createdAt:string}|null},
@@ -1749,6 +1875,32 @@ export function renderModel(snapshot) {
               : null,
           repo: typeof rawQueen.repo === "string" ? rawQueen.repo : "",
         };
+  const rawRoles = isRecord(source.roles) ? source.roles : null;
+  const rolesLimits = {};
+  if (rawRoles && isRecord(rawRoles.limits)) {
+    for (const [name, value] of Object.entries(rawRoles.limits)) {
+      const number = Number(value);
+      if (name && Number.isFinite(number)) rolesLimits[name] = number;
+    }
+  }
+  const roles = {
+    list:
+      rawRoles && Array.isArray(rawRoles.list)
+        ? rawRoles.list
+            .filter(isRecord)
+            .map((entry) => ({
+              name: asString(entry.name),
+              adapter: typeof entry.adapter === "string" ? entry.adapter : null,
+              model: typeof entry.model === "string" ? entry.model : null,
+              prompt: typeof entry.prompt === "string" ? entry.prompt : null,
+              promptExists: entry.promptExists === true,
+              limit: typeof entry.limit === "number" && Number.isFinite(entry.limit) ? entry.limit : null,
+            }))
+            .filter((entry) => entry.name)
+        : [],
+    limits: rolesLimits,
+    error: rawRoles ? asString(rawRoles.error) || null : null,
+  };
 
   return {
     at: asString(source.at),
@@ -1756,6 +1908,7 @@ export function renderModel(snapshot) {
     mode,
     initialised,
     queen,
+    roles,
     writable,
     lanes,
     laneOrder: [...LANE_ORDER],
@@ -2022,22 +2175,6 @@ function formatTime(value) {
   }
 }
 
-function formatStamp(value) {
-  const date = parseDate(value);
-  if (!date) return asString(value);
-  try {
-    return date.toLocaleString([], {
-      month: "short",
-      day: "2-digit",
-      hour: "2-digit",
-      minute: "2-digit",
-      second: "2-digit",
-    });
-  } catch {
-    return date.toISOString();
-  }
-}
-
 function safeClassToken(value) {
   const token = asString(value).toLowerCase().replace(/[^a-z0-9_-]+/g, "-").replace(/^-+|-+$/g, "");
   return token || "unknown";
@@ -2265,6 +2402,7 @@ export function mount(root, options = {}) {
   const queenDismissedFallback = new Set();
   let supervisorData = [];
   let supervisorRequest = null;
+  let supervisorInlineRow = null;
   let limitsOverlay = null;
   let limitsDialogNode = null;
   let limitsState = null;
@@ -2282,8 +2420,19 @@ export function mount(root, options = {}) {
   ident.appendChild(repoNode);
   bar.appendChild(ident);
 
-  const timeNode = element(doc, "time", "hive-time", "");
-  bar.appendChild(timeNode);
+  const supervisorInline = element(doc, "span", "hive-supervisor-inline is-hidden");
+  setAttr(supervisorInline, "aria-label", translate("supervisor.aria"));
+  const supervisorInlineLabel = element(doc, "span", "hive-supervisor-inline-label", translate("supervisor.label"));
+  const supervisorInlineState = element(doc, "span", "hive-supervisor-inline-state", "");
+  const supervisorInlineResume = element(doc, "button", "hive-btn hive-supervisor-inline-resume is-hidden", translate("supervisor.resume"));
+  setAttr(supervisorInlineResume, "type", "button");
+  supervisorInlineResume.addEventListener("click", () => {
+    if (supervisorInlineRow) void resumeSupervisor(supervisorInlineRow, supervisorInlineResume);
+  });
+  supervisorInline.appendChild(supervisorInlineLabel);
+  supervisorInline.appendChild(supervisorInlineState);
+  supervisorInline.appendChild(supervisorInlineResume);
+  bar.appendChild(supervisorInline);
 
   const statsNode = element(doc, "div", "hive-stats");
   bar.appendChild(statsNode);
@@ -2308,22 +2457,15 @@ export function mount(root, options = {}) {
     toggleHelp();
   });
   actionGroup.appendChild(helpButton);
-  bar.appendChild(actionGroup);
-
-  const supervisorBar = element(doc, "section", "hive-supervisor is-hidden");
-  setAttr(supervisorBar, "aria-label", translate("supervisor.aria"));
-  const supervisorLabel = element(doc, "span", "hive-supervisor-label", "");
-  const supervisorRepos = element(doc, "div", "hive-supervisor-repos");
-  const supervisorLimitsButton = element(doc, "button", "hive-btn hive-btn-ghost hive-supervisor-limits is-hidden", translate("limits.open"));
-  setAttr(supervisorLimitsButton, "type", "button");
-  setAttr(supervisorLimitsButton, "title", translate("limits.openAria"));
-  setAttr(supervisorLimitsButton, "aria-label", translate("limits.openAria"));
-  supervisorLimitsButton.addEventListener("click", () => {
-    openLimitsDialog(supervisorLimitsButton);
+  const settingsButton = element(doc, "button", "hive-btn hive-btn-ghost hive-settings-trigger", "⚙");
+  setAttr(settingsButton, "type", "button");
+  setAttr(settingsButton, "title", translate("settings.openAria"));
+  setAttr(settingsButton, "aria-label", translate("settings.openAria"));
+  settingsButton.addEventListener("click", () => {
+    openLimitsDialog(settingsButton);
   });
-  supervisorBar.appendChild(supervisorLabel);
-  supervisorBar.appendChild(supervisorRepos);
-  supervisorBar.appendChild(supervisorLimitsButton);
+  actionGroup.appendChild(settingsButton);
+  bar.appendChild(actionGroup);
 
   const freezeSlot = element(doc, "div", "hive-freeze-slot");
 
@@ -2452,7 +2594,6 @@ export function mount(root, options = {}) {
   });
 
   frame.appendChild(bar);
-  frame.appendChild(supervisorBar);
   frame.appendChild(freezeSlot);
   frame.appendChild(queenHint);
   frame.appendChild(agentsStrip);
@@ -2986,14 +3127,42 @@ export function mount(root, options = {}) {
   }
 
   function roleRowsForCurrentRepo(row) {
-    const roles = new Map();
+    const supervisorRoles = new Map();
     if (row && Array.isArray(row.roles)) {
       for (const role of row.roles) {
         if (!isRecord(role)) continue;
         const name = asString(role.role);
-        if (name) roles.set(name, { ...role, role: name });
+        if (name) supervisorRoles.set(name, role);
       }
     }
+    const modelRoles = lastModel && lastModel.roles && Array.isArray(lastModel.roles.list) ? lastModel.roles.list : [];
+    if (modelRoles.length > 0) {
+      return modelRoles
+        .map((entry) => {
+          const name = asString(entry.name);
+          if (!name) return null;
+          const savedLimit = lastModel.roles.limits[name];
+          const limit = Number.isFinite(savedLimit)
+            ? savedLimit
+            : Number.isFinite(entry.limit)
+              ? entry.limit
+              : null;
+          const effective = supervisorRoles.get(name);
+          return {
+            role: name,
+            adapter: entry.adapter,
+            model: entry.model,
+            limit,
+            inFlight: effective ? effective.inFlight : null,
+            queued: effective ? effective.queued : null,
+          };
+        })
+        .filter(Boolean)
+        .sort((left, right) => left.role.localeCompare(right.role));
+    }
+
+    const roles = new Map();
+    for (const [name, role] of supervisorRoles) roles.set(name, { ...role, role: name });
     if (roles.size === 0 && lastModel) {
       for (const cards of Object.values(lastModel.lanes)) {
         for (const card of cards) {
@@ -3060,15 +3229,17 @@ export function mount(root, options = {}) {
   }
 
   function openLimitsDialog(trigger) {
-    if (destroyed || !lastModel || !lastModel.writable || supervisorData.length === 0) return;
+    if (destroyed || !lastModel) return;
     closeHelp(false);
     closePlanDialog(false);
     closeDrawer();
     closeToast();
     if (limitsDialogNode) closeLimitsDialog(false);
-    limitsTriggerButton = trigger || supervisorLimitsButton;
+    limitsTriggerButton = trigger || settingsButton;
 
     const repo = lastModel.repo || "";
+    const writable = Boolean(lastModel.writable);
+    const supervisorAvailable = supervisorData.length > 0;
     const rows = roleRowsForCurrentRepo(currentSupervisorRow());
     const overlay = element(doc, "div", "hive-overlay hive-dialog-scrim");
     overlay.addEventListener("click", (event) => {
@@ -3078,16 +3249,16 @@ export function mount(root, options = {}) {
     const dialog = element(doc, "div", "hive-dialog");
     setAttr(dialog, "role", "dialog");
     setAttr(dialog, "aria-modal", "true");
-    setAttr(dialog, "aria-label", translate("limits.aria"));
+    setAttr(dialog, "aria-label", translate("settings.aria"));
 
     const head = element(doc, "div", "hive-dialog-head");
     const titleBox = element(doc, "div", "hive-dialog-head-title");
-    titleBox.appendChild(element(doc, "h2", "hive-dialog-title", translate("limits.title")));
+    titleBox.appendChild(element(doc, "h2", "hive-dialog-title", translate("settings.title")));
     head.appendChild(titleBox);
-    const closeButton = element(doc, "button", "hive-btn hive-btn-ghost", translate("limits.close"));
+    const closeButton = element(doc, "button", "hive-btn hive-btn-ghost", translate("settings.close"));
     setAttr(closeButton, "type", "button");
-    setAttr(closeButton, "title", translate("limits.closeAria"));
-    setAttr(closeButton, "aria-label", translate("limits.closeAria"));
+    setAttr(closeButton, "title", translate("settings.closeAria"));
+    setAttr(closeButton, "aria-label", translate("settings.closeAria"));
     closeButton.addEventListener("click", () => {
       closeLimitsDialog();
     });
@@ -3101,11 +3272,75 @@ export function mount(root, options = {}) {
     setAttr(repoPath, "title", repo);
     repoLine.appendChild(repoPath);
     body.appendChild(repoLine);
-    body.appendChild(element(doc, "div", "hive-limits-description", translate("limits.description")));
+    if (!writable) {
+      body.appendChild(element(doc, "div", "hive-settings-note", translate("settings.readOnly")));
+    }
 
+    const roleSection = element(doc, "section", "hive-settings-section");
+    roleSection.appendChild(element(doc, "div", "hive-settings-section-title", translate("settings.addRole")));
+    const roleForm = element(doc, "div", "hive-field-row hive-settings-role-form");
+    const roleNameField = element(doc, "label", "hive-field");
+    roleNameField.appendChild(element(doc, "span", "hive-field-label", translate("settings.roleName")));
+    const roleNameInput = element(doc, "input", "hive-input hive-settings-role-name");
+    setAttr(roleNameInput, "type", "text");
+    setAttr(roleNameInput, "autocomplete", "off");
+    setAttr(roleNameInput, "placeholder", translate("settings.roleNameHint"));
+    setAttr(roleNameInput, "aria-label", translate("settings.roleNameAria"));
+    setAttr(roleNameInput, "pattern", "[a-z0-9]+(?:-[a-z0-9]+)*");
+    roleNameField.appendChild(roleNameInput);
+    roleNameField.appendChild(element(doc, "span", "hive-field-hint", translate("settings.roleNameHint")));
+    roleForm.appendChild(roleNameField);
+
+    const adapterField = element(doc, "label", "hive-field is-narrow");
+    adapterField.appendChild(element(doc, "span", "hive-field-label", translate("settings.adapter")));
+    const adapterInput = element(doc, "select", "hive-input hive-settings-role-adapter");
+    setAttr(adapterInput, "aria-label", translate("settings.adapterAria"));
+    for (const adapter of ["dsh", "claude", "codex"]) {
+      const option = element(doc, "option", null, adapter);
+      setAttr(option, "value", adapter);
+      adapterInput.appendChild(option);
+    }
+    adapterInput.value = "dsh";
+    adapterField.appendChild(adapterInput);
+    roleForm.appendChild(adapterField);
+
+    const modelField = element(doc, "label", "hive-field is-narrow");
+    modelField.appendChild(element(doc, "span", "hive-field-label", translate("settings.model")));
+    const modelInput = element(doc, "input", "hive-input hive-settings-role-model");
+    setAttr(modelInput, "type", "text");
+    setAttr(modelInput, "autocomplete", "off");
+    setAttr(modelInput, "placeholder", translate("settings.modelOptional"));
+    setAttr(modelInput, "aria-label", translate("settings.modelAria"));
+    modelField.appendChild(modelInput);
+    roleForm.appendChild(modelField);
+    roleSection.appendChild(roleForm);
+    const roleErrorNode = element(doc, "div", "hive-limits-error is-hidden", "");
+    roleSection.appendChild(roleErrorNode);
+    const addRoleButton = element(doc, "button", "hive-btn hive-settings-add-role", translate("settings.addRoleButton"));
+    setAttr(addRoleButton, "type", "button");
+    setAttr(addRoleButton, "title", translate("settings.addRoleAria"));
+    setAttr(addRoleButton, "aria-label", translate("settings.addRoleAria"));
+    addRoleButton.disabled = !writable;
+    addRoleButton.addEventListener("click", () => {
+      void saveRole();
+    });
+    roleSection.appendChild(addRoleButton);
+    if (!writable) {
+      roleNameInput.disabled = true;
+      adapterInput.disabled = true;
+      modelInput.disabled = true;
+    }
+    body.appendChild(roleSection);
+
+    const limitsSection = element(doc, "section", "hive-settings-section");
+    limitsSection.appendChild(element(doc, "div", "hive-settings-section-title", translate("limits.title")));
+    limitsSection.appendChild(element(doc, "div", "hive-limits-description", translate("limits.description")));
     const rowNodes = [];
+    if (!supervisorAvailable) {
+      limitsSection.appendChild(element(doc, "div", "hive-settings-note", translate("settings.supervisorUnavailable")));
+    }
     if (rows.length === 0) {
-      body.appendChild(element(doc, "div", "hive-limits-empty", translate("limits.none")));
+      limitsSection.appendChild(element(doc, "div", "hive-limits-empty", translate("limits.none")));
     } else {
       const table = element(doc, "div", "hive-limits-table");
       const header = element(doc, "div", "hive-limits-row is-head");
@@ -3126,26 +3361,28 @@ export function mount(root, options = {}) {
         setAttr(input, "inputmode", "numeric");
         setAttr(input, "aria-label", translate("limits.limitAria").replace("{role}", role.role));
         input.value = supervisorNumber(role.limit) === null ? "5" : String(supervisorNumber(role.limit));
+        input.disabled = !writable || !supervisorAvailable;
         roleRow.appendChild(input);
         roleRow.appendChild(element(doc, "span", "hive-limits-cell is-number", limitsNumberText(role.inFlight)));
         roleRow.appendChild(element(doc, "span", "hive-limits-cell is-number", limitsNumberText(role.queued)));
         table.appendChild(roleRow);
         rowNodes.push({ role: role.role, input });
       }
-      body.appendChild(table);
-      body.appendChild(element(doc, "div", "hive-limits-hint", translate("limits.defaultHint")));
+      limitsSection.appendChild(table);
+      limitsSection.appendChild(element(doc, "div", "hive-limits-hint", translate("limits.defaultHint")));
     }
 
     const errorNode = element(doc, "div", "hive-limits-error is-hidden", "");
-    body.appendChild(errorNode);
+    limitsSection.appendChild(errorNode);
+    body.appendChild(limitsSection);
     dialog.appendChild(body);
 
     const foot = element(doc, "div", "hive-dialog-foot");
-    const saveButton = element(doc, "button", "hive-btn", translate("limits.save"));
+    const saveButton = element(doc, "button", "hive-btn", translate("settings.saveLimits"));
     setAttr(saveButton, "type", "button");
     setAttr(saveButton, "title", translate("limits.saveAria").replace("{repo}", repo));
     setAttr(saveButton, "aria-label", translate("limits.saveAria").replace("{repo}", repo));
-    saveButton.disabled = rows.length === 0;
+    saveButton.disabled = !writable || !supervisorAvailable || rows.length === 0;
     saveButton.addEventListener("click", () => {
       void saveBeeCounts();
     });
@@ -3162,17 +3399,93 @@ export function mount(root, options = {}) {
       errorNode,
       saveButton,
       busy: false,
+      writable,
+      supervisorAvailable,
+      roleName: roleNameInput,
+      roleAdapter: adapterInput,
+      roleModel: modelInput,
+      roleButton: addRoleButton,
+      roleErrorNode,
+      roleBusy: false,
     };
-    limitsFocusables = [closeButton, ...rowNodes.map((entry) => entry.input), saveButton];
+    limitsFocusables = [
+      closeButton,
+      roleNameInput,
+      adapterInput,
+      modelInput,
+      addRoleButton,
+      ...rowNodes.map((entry) => entry.input),
+      saveButton,
+    ];
     if (typeof doc.addEventListener === "function") {
       doc.addEventListener("keydown", onLimitsKeydown);
     }
-    focusNode(rowNodes[0] ? rowNodes[0].input : closeButton);
+    focusNode(writable ? roleNameInput : closeButton);
+  }
+
+  function setRoleError(message) {
+    if (!limitsState) return;
+    limitsState.roleErrorNode.textContent = message || "";
+    limitsState.roleErrorNode.className = "hive-limits-error" + (message ? "" : " is-hidden");
+  }
+
+  async function saveRole() {
+    const state = limitsState;
+    if (!state || state.roleBusy || !state.writable) return;
+    const name = String(state.roleName.value === null || state.roleName.value === undefined ? "" : state.roleName.value).trim();
+    if (!/^[a-z][a-z0-9-]{1,31}$/.test(name)) {
+      setRoleError(translate("settings.roleInvalid"));
+      focusNode(state.roleName);
+      return;
+    }
+    const adapter = ["dsh", "claude", "codex"].includes(String(state.roleAdapter.value || "dsh"))
+      ? String(state.roleAdapter.value || "dsh")
+      : "dsh";
+    const model = String(state.roleModel.value === null || state.roleModel.value === undefined ? "" : state.roleModel.value).trim();
+    if (model && !/^[A-Za-z0-9._:-]{1,64}$/.test(model)) {
+      setRoleError(translate("settings.modelInvalid"));
+      focusNode(state.roleModel);
+      return;
+    }
+
+    state.roleBusy = true;
+    state.roleName.disabled = true;
+    state.roleAdapter.disabled = true;
+    state.roleModel.disabled = true;
+    state.roleButton.disabled = true;
+    state.roleButton.textContent = translate("settings.addingRole");
+    setRoleError("");
+    try {
+      const body = { name, adapter };
+      if (model) body.model = model;
+      const result = await requestAction("roles-add", body);
+      if (!result.ok) {
+        const detail = actionErrorDetail(result.error) || translate("settings.roleFailed");
+        setRoleError(/already exists/i.test(detail) ? translate("settings.roleExists") : detail);
+        return;
+      }
+      await refresh();
+      await refreshSupervisor(true);
+      if (destroyed) return;
+      const trigger = limitsTriggerButton;
+      closeLimitsDialog(false);
+      openLimitsDialog(trigger);
+      showToast("success", translate("settings.roleAdded"), name);
+    } finally {
+      if (!destroyed && limitsState === state) {
+        state.roleBusy = false;
+        state.roleName.disabled = false;
+        state.roleAdapter.disabled = false;
+        state.roleModel.disabled = false;
+        state.roleButton.disabled = false;
+        state.roleButton.textContent = translate("settings.addRoleButton");
+      }
+    }
   }
 
   async function saveBeeCounts() {
     const state = limitsState;
-    if (!state || state.busy) return;
+    if (!state || state.busy || !state.writable || !state.supervisorAvailable) return;
     const roleLimits = {};
     let invalid = false;
     for (const entry of state.rows) {
@@ -3589,14 +3902,6 @@ export function mount(root, options = {}) {
       case "plan":
         openPlanDialog(triggerButton);
         break;
-      case "commit": {
-        const message = ask(translate("prompt.commitMessage"), "panel commit");
-        if (message === null) return;
-        const paths = ask(translate("prompt.paths"), "");
-        if (paths === null) return;
-        await postAction("commit", { message: message.trim() || "panel commit", set: splitList(paths) });
-        break;
-      }
       default:
         break;
     }
@@ -3781,10 +4086,9 @@ export function mount(root, options = {}) {
       renderSupervisorContent();
     } catch {
       supervisorData = [];
+      supervisorInlineRow = null;
       try {
-        supervisorBar.className = "hive-supervisor is-hidden";
-        supervisorLimitsButton.className = "hive-btn hive-btn-ghost hive-supervisor-limits is-hidden";
-        if (limitsDialogNode) closeLimitsDialog(false);
+        supervisorInline.className = "hive-supervisor-inline is-hidden";
       } catch {
         // Supervisor rendering is optional; never let it break the panel.
       }
@@ -3792,53 +4096,38 @@ export function mount(root, options = {}) {
   }
 
   function renderSupervisorContent() {
-    clearNode(supervisorRepos);
-    supervisorLabel.textContent = translate("supervisor.label");
-    setAttr(supervisorBar, "aria-label", translate("supervisor.aria"));
-    if (!Array.isArray(supervisorData) || supervisorData.length === 0) {
-      supervisorBar.className = "hive-supervisor is-hidden";
-      supervisorLimitsButton.className = "hive-btn hive-btn-ghost hive-supervisor-limits is-hidden";
-      if (limitsDialogNode) closeLimitsDialog(false);
-      return;
+    supervisorInlineRow = null;
+    supervisorInline.className = "hive-supervisor-inline is-hidden";
+    supervisorInlineState.className = "hive-supervisor-inline-state";
+    supervisorInlineState.textContent = "";
+    supervisorInlineResume.className = "hive-btn hive-supervisor-inline-resume is-hidden";
+    setAttr(supervisorInline, "aria-label", translate("supervisor.aria"));
+    supervisorInlineLabel.textContent = translate("supervisor.label");
+    if (!lastModel || !Array.isArray(supervisorData) || supervisorData.length === 0) return;
+    const row = supervisorData.find((entry) => entry.repo === lastModel.repo);
+    if (!row) return;
+
+    supervisorInlineRow = row;
+    supervisorInline.className = "hive-supervisor-inline";
+    let stateLabel = translate("supervisor.idle");
+    if (row.state === "running") {
+      stateLabel =
+        row.running === null || row.running === undefined
+          ? translate("supervisor.running")
+          : translate("supervisor.runningCount").replace("{count}", String(row.running));
+    } else if (row.state === "backoff") {
+      stateLabel = translate("supervisor.backoff");
+    } else if (row.state === "paused") {
+      stateLabel = translate("supervisor.paused");
     }
-    supervisorBar.className = "hive-supervisor";
-    const canConfigure = Boolean(lastModel && lastModel.writable);
-    supervisorLimitsButton.className = "hive-btn hive-btn-ghost hive-supervisor-limits" + (canConfigure ? "" : " is-hidden");
-    supervisorLimitsButton.textContent = translate("limits.open");
-    setAttr(supervisorLimitsButton, "title", translate("limits.openAria"));
-    setAttr(supervisorLimitsButton, "aria-label", translate("limits.openAria"));
-    if (!canConfigure && limitsDialogNode) closeLimitsDialog(false);
-    for (const row of supervisorData) {
-      const item = element(doc, "span", "hive-supervisor-item");
-      const path = element(doc, "code", "hive-supervisor-path", row.repo);
-      setAttr(path, "title", row.repo);
-      item.appendChild(path);
+    supervisorInlineState.className = "hive-supervisor-inline-state is-" + row.state;
+    supervisorInlineState.textContent = stateLabel;
 
-      let stateLabel = translate("supervisor.idle");
-      if (row.state === "running") {
-        stateLabel =
-          row.running === null || row.running === undefined
-            ? translate("supervisor.running")
-            : translate("supervisor.runningCount").replace("{count}", String(row.running));
-      } else if (row.state === "backoff") {
-        stateLabel = translate("supervisor.backoff");
-      } else if (row.state === "paused") {
-        stateLabel = translate("supervisor.paused");
-      }
-      item.appendChild(element(doc, "span", "hive-supervisor-state is-" + row.state, stateLabel));
-
-      if (row.state === "paused") {
-        const button = element(doc, "button", "hive-btn hive-supervisor-resume", translate("supervisor.resume"));
-        setAttr(button, "type", "button");
-        const aria = translate("supervisor.resumeAria").replace("{repo}", row.repo);
-        setAttr(button, "title", aria);
-        setAttr(button, "aria-label", aria);
-        button.addEventListener("click", () => {
-          void resumeSupervisor(row, button);
-        });
-        item.appendChild(button);
-      }
-      supervisorRepos.appendChild(item);
+    if (row.state === "paused") {
+      const aria = translate("supervisor.resumeAria").replace("{repo}", row.repo);
+      supervisorInlineResume.className = "hive-btn hive-supervisor-inline-resume";
+      setAttr(supervisorInlineResume, "title", aria);
+      setAttr(supervisorInlineResume, "aria-label", aria);
     }
   }
 
@@ -4206,8 +4495,6 @@ export function mount(root, options = {}) {
   function render(model) {
     repoNode.textContent = model.repo || "—";
     setAttr(repoNode, "title", model.repo);
-    timeNode.textContent = model.at ? formatStamp(model.at) : "—";
-    setAttr(timeNode, "datetime", model.at);
 
     renderInit(model);
     renderQueenHint(model);

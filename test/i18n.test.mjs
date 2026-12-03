@@ -162,7 +162,7 @@ test("en and zh dictionaries carry the same keys", () => {
   assert.equal(messages.zh["limits.save"], "保存");
   assert.equal(messages.en["action.add"], "New task");
   assert.equal(messages.zh["help.readOnly"], "面板以只读启动，加 --write 才有写操作按钮。");
-  assert.equal(messages.zh["action.plan"], "给女王下目标");
+  assert.equal(messages.zh["action.plan"], "给女王设目标");
   assert.equal(messages.zh["agents.empty"], "后台暂无智能体。");
   assert.equal(messages.zh["queen.takeover"], "让女王接管");
   assert.equal(messages.zh["action.run"], undefined);

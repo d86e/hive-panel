@@ -252,7 +252,7 @@ test("all action buttons expose dictionary tooltips and aria-labels", async () =
   const toolbar = byClass(harness.root, "hive-actions")[0];
   assert.ok(toolbar, "toolbar should render");
   const toolbarButtons = toolbar.children.filter((node) => node.tagName === "BUTTON");
-  assert.equal(toolbarButtons.length, 3);
+  assert.equal(toolbarButtons.length, 2);
   for (const button of toolbarButtons) {
     assert.ok(button.attributes.title, "toolbar button is missing title: " + button.textContent);
     assert.ok(button.attributes["aria-label"], "toolbar button is missing aria-label: " + button.textContent);
@@ -299,7 +299,7 @@ test("help popover explains actions, parameters and closes through scrim or Esca
   assert.equal(helpButton.attributes["aria-expanded"], "true");
   const text = collectText(help);
   assert.ok(text.includes("Parameters:"), "help should explain parameters");
-  assert.ok(text.includes("Give the Queen a goal"), "help should list the queen action");
+  assert.ok(text.includes("Set the Queen a goal"), "help should list the queen action");
   assert.ok(text.includes("Freeze:"), "help should explain freeze");
   assert.ok(text.includes("task actions"), "help should group task actions");
   assert.equal(byClass(harness.root, "hive-help-note").length, 0, "writable help has no read-only note");
@@ -339,7 +339,7 @@ test("read-only help explains why write buttons are absent", async () => {
   const help = byClass(harness.root, "hive-help")[0];
   assert.ok(help, "read-only help should still open");
   assert.ok(collectText(help).includes(messages.zh["help.readOnly"]));
-  assert.ok(collectText(help).includes("给女王下目标"), "read-only help still documents the hidden actions");
+  assert.ok(collectText(help).includes("给女王设目标"), "read-only help still documents the hidden actions");
   assert.equal(buttons(help).some((button) => button.textContent === "冻结"), false);
 
   panel.destroy();
@@ -401,7 +401,7 @@ test("the Queen goal dialog previews the plan and writes it with apply=true", as
   });
   await settle();
 
-  buttonByText(harness.root, "Give the Queen a goal").dispatch("click");
+  buttonByText(harness.root, "Set the Queen a goal").dispatch("click");
   const dialog = byClass(harness.root, "hive-dialog")[0];
   assert.ok(dialog, "goal dialog should open");
   for (const button of buttons(dialog)) {
@@ -455,7 +455,7 @@ test("a failed plan keeps the dialog open and shows stderr inside it", async () 
   });
   await settle();
 
-  buttonByText(harness.root, "Give the Queen a goal").dispatch("click");
+  buttonByText(harness.root, "Set the Queen a goal").dispatch("click");
   const dialog = byClass(harness.root, "hive-dialog")[0];
   assert.ok(dialog);
   byClass(harness.root, "hive-textarea")[0].value = "Ship the thing";
@@ -733,9 +733,10 @@ test("init failures stay in the card and show stderr plus stdout", async () => {
   panel.destroy();
 });
 
-test("supervisor status lists repositories and resumes a paused one", async () => {
+test("the header inlines the current repository supervisor state and resumes it", async () => {
   const harness = createHarness();
   const snapshot = createSnapshot();
+  snapshot.repo = "/repo/b";
   let status = {
     repos: [
       { repo: "/repo/a", state: "running", running: 2 },
@@ -764,22 +765,24 @@ test("supervisor status lists repositories and resumes a paused one", async () =
   const panel = mount(harness.root, { fetch, supervisorUrl: "/api/hive-runner", intervalMs: 60000 });
   await settle();
 
-  const bar = byClass(harness.root, "hive-supervisor")[0];
-  assert.ok(!bar.className.includes("is-hidden"));
-  const text = collectText(bar);
-  for (const expected of ["running 2", "paused", "backoff", "idle", "/repo/a"]) {
-    assert.ok(text.includes(expected), "supervisor bar is missing " + expected);
-  }
-  const resume = buttonByText(bar, "resume");
-  assert.ok(resume, "paused repositories need a resume button");
+  const inline = byClass(harness.root, "hive-supervisor-inline")[0];
+  assert.ok(inline);
+  assert.ok(!inline.className.includes("is-hidden"));
+  assert.ok(collectText(inline).includes("supervisor"));
+  assert.ok(collectText(inline).includes("paused"));
+  assert.equal(byClass(harness.root, "hive-supervisor").length, 0);
+  assert.equal(byClass(harness.root, "hive-time").length, 0);
+  const resume = buttonByText(inline, "resume");
+  assert.ok(resume, "paused current repositories need a resume button");
   assert.ok(resume.attributes.title.includes("/repo/b"));
   assert.ok(resume.attributes["aria-label"].includes("/repo/b"));
   resume.dispatch("click");
   await settle();
 
   assert.deepEqual(resumeBody, { repo: "/repo/b" });
-  const updated = byClass(harness.root, "hive-supervisor")[0];
-  assert.equal(buttonByText(updated, "resume"), undefined);
+  const updated = byClass(harness.root, "hive-supervisor-inline")[0];
+  assert.ok(collectText(updated).includes("idle"));
+  assert.ok(buttonByText(updated, "resume").className.includes("is-hidden"));
 
   panel.destroy();
 });
@@ -800,8 +803,11 @@ test("a missing supervisor status hides the strip silently", async () => {
   });
   await settle();
 
-  assert.equal(byClass(harness.root, "hive-supervisor")[0].className.includes("is-hidden"), true);
-  assert.ok(byClass(harness.root, "hive-supervisor-limits")[0].className.includes("is-hidden"));
+  assert.equal(byClass(harness.root, "hive-supervisor-inline")[0].className.includes("is-hidden"), true);
+  assert.equal(byClass(harness.root, "hive-supervisor").length, 0);
+  const gear = byClass(harness.root, "hive-settings-trigger")[0];
+  assert.ok(gear);
+  assert.ok(!gear.className.includes("is-hidden"));
   assert.equal(errors.length, 0);
 
   panel.destroy();
@@ -948,8 +954,11 @@ test("a non-200 supervisor response hides the strip silently", async () => {
   });
   await settle();
 
-  assert.equal(byClass(harness.root, "hive-supervisor")[0].className.includes("is-hidden"), true);
-  assert.ok(byClass(harness.root, "hive-supervisor-limits")[0].className.includes("is-hidden"));
+  assert.equal(byClass(harness.root, "hive-supervisor-inline")[0].className.includes("is-hidden"), true);
+  assert.equal(byClass(harness.root, "hive-supervisor").length, 0);
+  const gear = byClass(harness.root, "hive-settings-trigger")[0];
+  assert.ok(gear);
+  assert.ok(!gear.className.includes("is-hidden"));
   assert.equal(errors.length, 0);
   panel.destroy();
 });
@@ -992,23 +1001,25 @@ test("bee count settings edit per-role limits and save through op=limits", async
   const panel = mount(harness.root, { fetch, supervisorUrl: "/api/hive-runner", intervalMs: 60000 });
   await settle();
 
-  const bar = byClass(harness.root, "hive-supervisor")[0];
-  const settings = buttonByText(bar, "Settings");
-  assert.ok(settings, "writable supervisor data should expose the bee count settings entry");
-  settings.dispatch("click");
+  const gear = byClass(harness.root, "hive-settings-trigger")[0];
+  assert.ok(gear, "the settings gear is always available");
+  gear.dispatch("click");
   const dialog = byClass(harness.root, "hive-dialog")[0];
-  assert.ok(dialog, "settings entry should open the bee count panel");
+  assert.ok(dialog, "settings gear should open the settings panel");
   assert.ok(!dialog.className.includes("is-hidden"));
+  assert.ok(collectText(dialog).includes("Settings"));
+  assert.ok(collectText(dialog).includes("Add role"));
+  assert.equal(byClass(harness.root, "hive-settings-role-adapter")[0].value, "dsh");
   const inputs = byClass(harness.root, "hive-limits-input");
   assert.equal(inputs.length, 2);
   assert.deepEqual(inputs.map((input) => input.value), ["3", "5"]);
   const dialogText = collectText(dialog);
   for (const expected of ["coder", "reviewer", "2", "4"]) {
-    assert.ok(dialogText.includes(expected), "bee count panel is missing " + expected);
+    assert.ok(dialogText.includes(expected), "settings panel is missing " + expected);
   }
 
   inputs[0].value = "7";
-  buttonByText(dialog, "Save").dispatch("click");
+  buttonByText(dialog, "Save limits").dispatch("click");
   await settle();
 
   assert.equal(limitsUrl, "/api/hive-runner?op=limits");
@@ -1020,7 +1031,7 @@ test("bee count settings edit per-role limits and save through op=limits", async
   panel.destroy();
 });
 
-test("bee count settings are hidden in read-only mode", async () => {
+test("settings stay reachable while read-only but disable writes", async () => {
   const harness = createHarness();
   const snapshot = createSnapshot();
   snapshot.repo = "/repo/a";
@@ -1040,9 +1051,16 @@ test("bee count settings are hidden in read-only mode", async () => {
   });
   await settle();
 
-  const button = byClass(harness.root, "hive-supervisor-limits")[0];
-  assert.ok(button);
-  assert.ok(button.className.includes("is-hidden"));
+  const gear = byClass(harness.root, "hive-settings-trigger")[0];
+  assert.ok(gear);
+  assert.ok(!gear.className.includes("is-hidden"));
+  gear.dispatch("click");
+  const dialog = byClass(harness.root, "hive-dialog")[0];
+  assert.ok(collectText(dialog).includes("Read-only"));
+  assert.equal(byClass(harness.root, "hive-limits-input")[0].disabled, true);
+  assert.equal(byClass(harness.root, "hive-settings-role-name")[0].disabled, true);
+  assert.equal(byClass(harness.root, "hive-settings-add-role")[0].disabled, true);
+  assert.equal(buttonByText(dialog, "Save limits").disabled, true);
 
   panel.destroy();
 });
@@ -1069,10 +1087,10 @@ test("bee count settings reject limits outside 0-999 without posting", async () 
   };
   const panel = mount(harness.root, { fetch, intervalMs: 60000 });
   await settle();
-  buttonByText(byClass(harness.root, "hive-supervisor")[0], "Settings").dispatch("click");
+  byClass(harness.root, "hive-settings-trigger")[0].dispatch("click");
   const dialog = byClass(harness.root, "hive-dialog")[0];
   byClass(harness.root, "hive-limits-input")[0].value = "1000";
-  buttonByText(dialog, "Save").dispatch("click");
+  buttonByText(dialog, "Save limits").dispatch("click");
   await settle();
 
   assert.equal(posted, null);
@@ -1316,5 +1334,145 @@ test("the menu documents queen exit and notice dismissal", async () => {
   assert.ok(text.includes("Type /queen off to exit"));
   assert.ok(text.includes("normal coding mode"));
   assert.ok(text.includes("does not change Queen mode"));
+  panel.destroy();
+});
+
+test("the header inlines supervisor state and keeps the gear after the menu", async () => {
+  const harness = createHarness();
+  const snapshot = createSnapshot();
+  snapshot.repo = "/repo/a";
+  const status = { repos: [{ repo: "/repo/a", state: "running", running: 2 }] };
+  const panel = mount(harness.root, {
+    fetch: async (url) => {
+      const textUrl = String(url);
+      if (textUrl.includes("/api/hive-runner")) return response(status);
+      if (textUrl.endsWith("/snapshot")) return response(snapshot);
+      if (textUrl.includes("/actions/")) return response({ ok: true, stdout: "", stderr: "" });
+      throw new Error("unexpected url: " + textUrl);
+    },
+    intervalMs: 60000,
+  });
+  await settle();
+
+  assert.equal(byClass(harness.root, "hive-time").length, 0);
+  assert.equal(byClass(harness.root, "hive-supervisor").length, 0);
+  const inline = byClass(harness.root, "hive-supervisor-inline")[0];
+  assert.ok(!inline.className.includes("is-hidden"));
+  assert.ok(collectText(inline).includes("running 2"));
+  const group = byClass(harness.root, "hive-action-group")[0];
+  assert.ok(group.children[group.children.length - 1].className.includes("hive-settings-trigger"));
+  assert.ok(group.children[group.children.length - 2].className.includes("hive-menu-trigger"));
+  assert.equal(byClass(harness.root, "hive-settings-trigger")[0].textContent, "⚙");
+
+  panel.destroy();
+});
+
+test("settings roles-add calls roles-add and refreshes roles and limits", async () => {
+  const harness = createHarness();
+  const snapshot = createSnapshot();
+  snapshot.repo = "/repo/a";
+  snapshot.roles = {
+    list: [{ name: "coder", adapter: "dsh", model: null, prompt: null, promptExists: true, limit: 3 }],
+    limits: { coder: 3 },
+    error: null,
+  };
+  let status = {
+    repos: [{ repo: "/repo/a", state: "running", roles: [{ role: "coder", limit: 3, inFlight: 2, queued: 4 }] }],
+  };
+  let actionUrl = "";
+  let actionBody = null;
+  const fetch = async (url, init = {}) => {
+    const textUrl = String(url);
+    if (textUrl.includes("/api/hive-runner")) return response(status);
+    if (textUrl.includes("name=roles-add")) {
+      actionUrl = textUrl;
+      actionBody = JSON.parse(init.body || "{}");
+      snapshot.roles = {
+        list: [
+          { name: "coder", adapter: "dsh", model: null, prompt: null, promptExists: true, limit: 3 },
+          { name: "reviewer", adapter: "claude", model: "claude-x", prompt: null, promptExists: true, limit: 5 },
+        ],
+        limits: { coder: 3, reviewer: 5 },
+        error: null,
+      };
+      status = {
+        repos: [{
+          repo: "/repo/a",
+          state: "running",
+          roles: [
+            { role: "coder", limit: 3, inFlight: 2, queued: 4 },
+            { role: "reviewer", limit: 5, inFlight: 0, queued: 0 },
+          ],
+        }],
+      };
+      return response({ ok: true, code: 0, stdout: "added role reviewer", stderr: "" });
+    }
+    if (textUrl.endsWith("/snapshot")) return response(snapshot);
+    if (textUrl.includes("/actions/")) return response({ ok: true, stdout: "", stderr: "" });
+    throw new Error("unexpected url: " + textUrl);
+  };
+  const panel = mount(harness.root, {
+    fetch,
+    actionsUrl: "/api/hive?op=action&name={name}&sessionId=s1",
+    intervalMs: 60000,
+  });
+  await settle();
+  byClass(harness.root, "hive-settings-trigger")[0].dispatch("click");
+  let dialog = byClass(harness.root, "hive-dialog")[0];
+  byClass(harness.root, "hive-settings-role-name")[0].value = "reviewer";
+  byClass(harness.root, "hive-settings-role-adapter")[0].value = "claude";
+  byClass(harness.root, "hive-settings-role-model")[0].value = "claude-x";
+  buttonByText(dialog, "Add role").dispatch("click");
+  await settle();
+
+  assert.equal(actionUrl, "/api/hive?op=action&name=roles-add&sessionId=s1");
+  assert.deepEqual(actionBody, { name: "reviewer", adapter: "claude", model: "claude-x" });
+  dialog = byClass(harness.root, "hive-dialog")[0];
+  assert.ok(dialog, "settings should reopen after adding a role");
+  assert.ok(collectText(dialog).includes("reviewer"));
+  assert.deepEqual(
+    byClass(harness.root, "hive-limits-input").map((input) => input.value),
+    ["3", "5"],
+  );
+
+  panel.destroy();
+});
+
+test("settings roles-add failure shows the stderr summary", async () => {
+  const harness = createHarness();
+  const snapshot = createSnapshot();
+  snapshot.repo = "/repo/a";
+  snapshot.roles = {
+    list: [{ name: "coder", adapter: "dsh", model: null, prompt: null, promptExists: true, limit: 3 }],
+    limits: { coder: 3 },
+    error: null,
+  };
+  const status = {
+    repos: [{ repo: "/repo/a", state: "running", roles: [{ role: "coder", limit: 3 }] }],
+  };
+  const panel = mount(harness.root, {
+    fetch: async (url) => {
+      const textUrl = String(url);
+      if (textUrl.includes("/api/hive-runner")) return response(status);
+      if (textUrl.includes("name=roles-add")) {
+        return response({ ok: false, code: 2, stdout: "", stderr: "hive roles: write failed" }, 400);
+      }
+      if (textUrl.endsWith("/snapshot")) return response(snapshot);
+      if (textUrl.includes("/actions/")) return response({ ok: true, stdout: "", stderr: "" });
+      throw new Error("unexpected url: " + textUrl);
+    },
+    actionsUrl: "/api/hive?op=action&name={name}&sessionId=s1",
+    intervalMs: 60000,
+  });
+  await settle();
+  byClass(harness.root, "hive-settings-trigger")[0].dispatch("click");
+  const dialog = byClass(harness.root, "hive-dialog")[0];
+  byClass(harness.root, "hive-settings-role-name")[0].value = "reviewer";
+  buttonByText(dialog, "Add role").dispatch("click");
+  await settle();
+
+  assert.ok(collectText(dialog).includes("write failed"));
+  assert.equal(byClass(harness.root, "hive-dialog").length, 1);
+
   panel.destroy();
 });
