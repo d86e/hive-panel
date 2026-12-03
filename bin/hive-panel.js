@@ -20,6 +20,9 @@ for (let i = 0; i < args.length; i++) {
 const publicDir = path.resolve(import.meta.dirname, "..", "public");
 const server = createServer({ repo: path.resolve(repo), publicDir, writable });
 server.listen(port, "127.0.0.1", () => {
-  process.stdout.write("hive-panel  http://127.0.0.1:" + port + "\n");
+  const address = server.address();
+  const actualPort = address && typeof address === "object" ? address.port : port;
+  process.stdout.write("hive-panel  http://127.0.0.1:" + actualPort + "\n");
+  process.stdout.write("port        " + actualPort + "\n");
   process.stdout.write("repo        " + path.resolve(repo) + "\n");
 });

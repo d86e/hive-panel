@@ -28,16 +28,31 @@ export function readEvents(repo, limit = 80) {
   }).filter(Boolean).reverse();
 }
 
+/** True once Hive has written anything under refs/hive/v1 (the ref itself or a sub-ref). */
+export function isInitialised(repo) {
+  const result = run("git", ["for-each-ref", "--format=%(refname)", "refs/hive/v1"], repo);
+  return result.code === 0 && result.stdout.trim() !== "";
+}
+
 export function snapshot(repo, env = process.env) {
+  const initialised = isInitialised(repo);
+  const data = {
+    at: new Date().toISOString(),
+    repo,
+    initialised,
+    mode: readMode(repo),
+    board: [],
+    tasks: [],
+    stats: null,
+    events: readEvents(repo),
+  };
+  if (!initialised) return data;
   const hive = env.HIVE_BIN || "hive";
   const tasks = env.HIVE_TASKS_BIN || "hive-tasks";
   return {
-    at: new Date().toISOString(),
-    repo,
-    mode: readMode(repo),
+    ...data,
     board: json(hive, ["board", "--json"], repo, []),
     tasks: json(tasks, ["list", "--json"], repo, []),
     stats: json(tasks, ["stats", "--json"], repo, null),
-    events: readEvents(repo),
   };
 }

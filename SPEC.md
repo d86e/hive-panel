@@ -1,6 +1,6 @@
 # hive-panel contract
 
-Status: 0.3.2. Read-only by default; writes are opt-in with `--write`.
+Status: 0.3.3. Read-only by default; writes are opt-in with `--write`.
 
 ## 1. Process
 
@@ -9,7 +9,11 @@ hive-panel [--port 7717] [--repo PATH] [--write]
 ```
 
 Binds 127.0.0.1 only. No auth: it is a local board. Without `--write` every POST
-answers 403 and the page shows no buttons.
+answers 403 and the page shows no buttons. One process serves one repository.
+
+`--port 0` asks the OS for a free port. The startup output then carries the port
+that is actually listening — both in the URL line and on a `port <n>` line — so a
+launcher can parse it and call `GET /api/health`.
 
 ## 2. Snapshot
 
@@ -21,6 +25,7 @@ GET /api/snapshot
 {
   "at": "ISO-8601",
   "repo": "/abs/path",
+  "initialised": true,
   "mode": { "mode": "free" },
   "board": [ { "agent": "w1", "state": "working", "task": "auth-1a2b" } ],
   "tasks": [ "<card as written by hive-tasks>" ],
@@ -32,7 +37,22 @@ GET /api/snapshot
 
 A missing CLI yields an empty array or null; the page degrades, it never fails.
 
-## 3. Action inventory
+`initialised` is true once git has a ref under `refs/hive/v1` (the ref itself or a
+sub-ref such as `refs/hive/v1/mode`). While it is false the server does not spawn
+the CLIs: `board` and `tasks` are `[]`, `stats` is `null`, and the response is
+still `200` — never `404` — so a launcher can poll until `hive init` lands.
+
+## 3. Health
+
+```
+GET /api/health   ->   { "ok": true, "repo": "/abs/path", "port": 7717, "pid": 12345 }
+```
+
+`port` is the port the server is actually listening on (the resolved port when it
+was started with `--port 0`); `pid` is the server process. Health is always `200`
+and is not gated by `--write`.
+
+## 4. Action inventory
 
 ```
 GET /api/actions   -> { "writable": false, "actions": ["init", "add", ...] }
@@ -74,7 +94,7 @@ POST /api/mode    { "mode": "free|freeze", "reason": "..." }   -> mode
 POST /api/retry   { "id": "<card>" }                            -> retry
 ```
 
-## 4. Binaries
+## 5. Binaries
 
 | Variable | Default | Used for |
 | --- | --- | --- |
@@ -83,17 +103,17 @@ POST /api/retry   { "id": "<card>" }                            -> retry
 | HIVE_RUN_BIN | hive-run | plan, run |
 | MOC_BIN | moc | commit |
 
-## 5. Refresh
+## 6. Refresh
 
 The page polls every 3 seconds. The server caches nothing.
 
-## 6. Non-goals
+## 7. Non-goals
 
 - No history database; events are read from the file each time.
 - No multi-repo, no streaming, no auth.
 - No page-rendered editing forms: writes go through `/api/actions/*` and then a poll.
 
-## 7. Gaps — what the next session picks up
+## 8. Gaps — what the next session picks up
 
 The action layer is complete; the UI for it is not. Two panels and two drawer
 buttons are missing, and two of them need CLI verbs that do not exist yet.

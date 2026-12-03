@@ -46,7 +46,8 @@ hive-panel --repo ~/Codes/project --write
 ## API
 
 ```
-GET  /api/snapshot   -> { at, repo, mode, board, tasks, stats, events, writable }
+GET  /api/snapshot   -> { at, repo, initialised, mode, board, tasks, stats, events, writable }
+GET  /api/health     -> { ok, repo, port, pid }
 GET  /api/actions    -> { writable, actions: [...] }
 POST /api/actions/<name>   见 SPEC.md 的动作表
 POST /api/mode       { mode, reason }

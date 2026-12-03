@@ -28,9 +28,15 @@ function body(request) {
 export function createServer({ repo, publicDir, env = process.env, writable = false }) {
   const hive = env.HIVE_BIN || "hive";
   const tasks = env.HIVE_TASKS_BIN || "hive-tasks";
-
-  return http.createServer(async (request, response) => {
+  const server = http.createServer(async (request, response) => {
     const url = new URL(request.url, "http://localhost");
+
+    if (url.pathname === "/api/health") {
+      const address = server.address();
+      const data = { ok: true, repo, port: address && typeof address === "object" ? address.port : null, pid: process.pid };
+      response.writeHead(200, { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" });
+      return response.end(JSON.stringify(data));
+    }
 
     if (url.pathname === "/api/snapshot") {
       const data = { ...snapshot(repo, env), writable };
@@ -70,4 +76,6 @@ export function createServer({ repo, publicDir, env = process.env, writable = fa
     response.writeHead(200, { "content-type": MIME[path.extname(file)] || "application/octet-stream", "cache-control": "no-store" });
     fs.createReadStream(file).pipe(response);
   });
+
+  return server;
 }

@@ -5,9 +5,11 @@ import os from "node:os";
 import path from "node:path";
 import test from "node:test";
 import { snapshot } from "../src/data.js";
+import { initialisedRepo } from "./helpers.mjs";
 
 function fixture() {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "hp-test-"));
+  initialisedRepo(dir);
   fs.mkdirSync(path.join(dir, ".hive"), { recursive: true });
   fs.writeFileSync(path.join(dir, ".hive", "events.jsonl"), JSON.stringify({ ts: new Date().toISOString(), kind: "task_run", task: "a-1", state: "done" }) + "\n");
 

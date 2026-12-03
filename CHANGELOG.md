@@ -1,5 +1,23 @@
 # Changelog
 
+## [0.3.3] - 2026-12-04
+
+### Added
+
+- `initialised` in the snapshot: true once git has a ref under `refs/hive/v1`.
+  While it is false the server skips the CLIs, returns empty `board`/`tasks` and
+  `null` `stats`, and still answers 200 — so a per-repo launcher can watch a repo
+  from "not initialised" to ready without treating it as an error.
+- `GET /api/health` -> `{ ok, repo, port, pid }`; `port` is the port that is
+  actually listening.
+- Tests for the refs/hive/v1 transition (git update-ref), the empty snapshot, the
+  health payload, and the printed port.
+
+### Changed
+
+- `--port 0` now reports the real listening port in the startup output (the URL
+  line plus a `port <n>` line) instead of echoing 0, so a launcher can parse it.
+
 ## [0.3.2] - 2026-12-04
 
 ### Added

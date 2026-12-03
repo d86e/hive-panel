@@ -47,7 +47,8 @@ only reads: it posts, then polls.
 ## API
 
 ```
-GET  /api/snapshot   -> { at, repo, mode, board, tasks, stats, events, writable }
+GET  /api/snapshot   -> { at, repo, initialised, mode, board, tasks, stats, events, writable }
+GET  /api/health     -> { ok, repo, port, pid }
 GET  /api/actions    -> { writable, actions: [...] }
 POST /api/actions/<name>   the table in SPEC.md
 POST /api/mode       { mode, reason }
