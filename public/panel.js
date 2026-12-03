@@ -130,7 +130,9 @@ const PANEL_STYLES = `.hive { position: relative; }
   align-items: center;
   justify-content: center;
   padding: 12px;
-  background: rgb(0 0 0 / 45%);
+  background: transparent;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
 }
 
 .hive-help {
