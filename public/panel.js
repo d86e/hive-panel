@@ -1100,6 +1100,10 @@ const PANEL_STYLES = `.hive { position: relative; }
 
 .hive-settings-role-form { align-items: flex-end; }
 
+.hive-settings-role-description { width: 100%; }
+
+.hive-settings-role-description .hive-textarea { width: 100%; }
+
 .hive-settings-role-form .hive-field:first-child { flex: 1 1 200px; }
 
 .hive-settings-note {
@@ -1332,11 +1336,11 @@ export const messages = Object.freeze({
     "action.claim": "claim",
     "action.done": "done",
     "action.fail": "fail",
-    "action.freeze": "freeze",
+    "action.freeze": "Pause",
     "action.modeTitle": "Toggle board mode",
     "action.remove": "Delete task",
     "action.retry": "retry",
-    "action.unfreeze": "unfreeze",
+    "action.unfreeze": "Resume",
     "pane.agents": "agents",
     "pane.board": "board",
     "pane.events": "events",
@@ -1355,7 +1359,7 @@ export const messages = Object.freeze({
     "mode.freeze": "freeze",
     "mode.free.help": "Free: anyone can claim tasks.",
     "mode.freeze.help": "Freeze: only tasks tagged fix can be claimed; use this while the pipeline is red.",
-    "mode.freeze.banner": "Frozen: only tasks tagged fix can be claimed.",
+    "mode.freeze.banner": "Paused: only tasks tagged fix can be claimed.",
     "mode.title": "mode:",
     "stats.cards": "tasks",
     "stats.oldest": "oldest",
@@ -1428,6 +1432,12 @@ export const messages = Object.freeze({
     "settings.roleName": "Role name",
     "settings.roleNameHint": "start with a lowercase letter; 2-32 characters; lowercase letters, digits and hyphens only",
     "settings.roleNameAria": "New role name",
+    "settings.roleNameExample": "e.g. reviewer",
+    "settings.roleDescription": "Responsibilities",
+    "settings.roleDescriptionAria": "Responsibilities for the new role (optional)",
+    "settings.roleDescriptionHint": "Written to .hive/roles/<name>.md; the agent reads it when it starts.",
+    "settings.roleDescriptionMax": "optional, up to 2000 characters",
+    "settings.descriptionTooLong": "Responsibilities must be at most 2000 characters.",
     "settings.adapter": "Adapter",
     "settings.adapterAria": "Adapter for the new role",
     "settings.model": "Model",
@@ -1489,8 +1499,8 @@ export const messages = Object.freeze({
     "queen.takeover": "Let the Queen take over",
     "queen.takeoverAria": "Let the Queen take over this session",
     "queen.takeoverBusy": "Taking over...",
-    "help.action.freeze": "Freeze: nobody can claim new tasks except tasks tagged fix.",
-    "help.action.unfreeze": "Unfreeze: agents can claim pending tasks again.",
+    "help.action.freeze": "Pause: only tasks tagged fix can be claimed.",
+    "help.action.unfreeze": "Resume: agents can claim pending tasks again.",
     "help.action.add": "New task: create a pending task with a role and file scope.",
     "help.action.plan": "Set the Queen a goal: split a goal into tasks, preview the plan, then write it to the board.",
     "help.action.claim": "Claim: lease a pending task for an agent.",
@@ -1542,11 +1552,11 @@ export const messages = Object.freeze({
     "action.claim": "认领",
     "action.done": "完成",
     "action.fail": "标记失败",
-    "action.freeze": "冻结",
+    "action.freeze": "暂停",
     "action.modeTitle": "切换看板模式",
     "action.remove": "删除任务",
     "action.retry": "重试",
-    "action.unfreeze": "解冻",
+    "action.unfreeze": "恢复",
     "pane.agents": "智能体",
     "pane.board": "任务",
     "pane.events": "事件",
@@ -1565,7 +1575,7 @@ export const messages = Object.freeze({
     "mode.freeze": "冻结",
     "mode.free.help": "正常：任何人都可以认领任务。",
     "mode.freeze.help": "冻结：只有带 fix 标签的任务能被认领；流水线红时使用。",
-    "mode.freeze.banner": "已冻结：只有带 fix 标签的任务能被认领",
+    "mode.freeze.banner": "已暂停：只有带 fix 标签的任务能被认领",
     "mode.title": "模式：",
     "stats.cards": "个任务",
     "stats.oldest": "最久待办",
@@ -1638,6 +1648,12 @@ export const messages = Object.freeze({
     "settings.roleName": "角色名",
     "settings.roleNameHint": "以小写字母开头，2–32 个字符，只能包含小写字母、数字和连字符",
     "settings.roleNameAria": "新角色名",
+    "settings.roleNameExample": "例如 reviewer",
+    "settings.roleDescription": "职责描述",
+    "settings.roleDescriptionAria": "新角色的职责描述（可空）",
+    "settings.roleDescriptionHint": "会写进 .hive/roles/<name>.md，agent 开工时读它",
+    "settings.roleDescriptionMax": "可空，最多 2000 字",
+    "settings.descriptionTooLong": "职责描述不能超过 2000 字。",
     "settings.adapter": "适配器",
     "settings.adapterAria": "新角色的适配器",
     "settings.model": "模型",
@@ -1699,8 +1715,8 @@ export const messages = Object.freeze({
     "queen.takeover": "让女王接管",
     "queen.takeoverAria": "让女王接管本会话",
     "queen.takeoverBusy": "正在接管…",
-    "help.action.freeze": "冻结：除带 fix 标签的任务外，任何人都不再能认领新任务。",
-    "help.action.unfreeze": "解冻：恢复认领，智能体可以继续接取待办任务。",
+    "help.action.freeze": "暂停：只有带 fix 标签的任务能被认领。",
+    "help.action.unfreeze": "恢复：恢复认领，智能体可以继续接取待办任务。",
     "help.action.add": "新建任务：添加一条带角色和文件范围的待办任务。",
     "help.action.plan": "给女王设目标：让女王把目标拆成任务计划，预览后再写入看板。",
     "help.action.claim": "认领：以某个智能体的名义短期租下这条待办任务。",
@@ -1911,11 +1927,12 @@ function modeAction(mode) {
   return { name: "mode", ...meta, body: { mode: nextMode, reason: "panel" } };
 }
 
-function toolbarActions(writable) {
+function toolbarActions(writable, mode) {
   if (!writable) return [];
   return [
     { name: "add", ...ACTION_META.add },
     { name: "plan", ...ACTION_META.plan },
+    modeAction(mode),
   ];
 }
 
@@ -2010,7 +2027,7 @@ export function renderModel(snapshot) {
     stats: normalizeStats(source.stats, tasks),
     agents: normalizeAgents(source.board),
     events: normalizeEvents(source.events),
-    actions: initialised ? toolbarActions(writable) : [],
+    actions: initialised ? toolbarActions(writable, mode) : [],
   };
 }
 
@@ -2611,7 +2628,7 @@ export function mount(root, options = {}) {
   helpButton.addEventListener("click", () => {
     toggleHelp();
   });
-  actionGroup.appendChild(helpButton);
+  // The previous "⋯" action menu has no entries left; settings carries the Queen section.
   const settingsButton = element(doc, "button", "hive-btn hive-btn-ghost hive-icon-button hive-settings-trigger");
   setAttr(settingsButton, "type", "button");
   settingsButton.appendChild(makeHiveIcon(doc, "gear"));
@@ -3435,7 +3452,7 @@ export function mount(root, options = {}) {
     const roleNameInput = element(doc, "input", "hive-input hive-settings-role-name");
     setAttr(roleNameInput, "type", "text");
     setAttr(roleNameInput, "autocomplete", "off");
-    setAttr(roleNameInput, "placeholder", translate("settings.roleNameHint"));
+    setAttr(roleNameInput, "placeholder", translate("settings.roleNameExample"));
     setAttr(roleNameInput, "aria-label", translate("settings.roleNameAria"));
     setAttr(roleNameInput, "pattern", "[a-z0-9]+(?:-[a-z0-9]+)*");
     roleNameField.appendChild(roleNameInput);
@@ -3465,6 +3482,24 @@ export function mount(root, options = {}) {
     modelField.appendChild(modelInput);
     roleForm.appendChild(modelField);
     roleSection.appendChild(roleForm);
+
+    const roleDescriptionField = element(doc, "label", "hive-field hive-settings-role-description");
+    roleDescriptionField.appendChild(element(doc, "span", "hive-field-label", translate("settings.roleDescription")));
+    const roleDescriptionInput = element(doc, "textarea", "hive-textarea hive-settings-role-description-input");
+    setAttr(roleDescriptionInput, "maxlength", "2000");
+    setAttr(roleDescriptionInput, "rows", "3");
+    setAttr(roleDescriptionInput, "aria-label", translate("settings.roleDescriptionAria"));
+    roleDescriptionField.appendChild(roleDescriptionInput);
+    roleDescriptionField.appendChild(
+      element(
+        doc,
+        "span",
+        "hive-field-hint",
+        translate("settings.roleDescriptionHint") + " · " + translate("settings.roleDescriptionMax"),
+      ),
+    );
+    roleSection.appendChild(roleDescriptionField);
+
     const roleErrorNode = element(doc, "div", "hive-limits-error is-hidden", "");
     roleSection.appendChild(roleErrorNode);
     const addRoleButton = element(doc, "button", "hive-btn hive-settings-add-role", translate("settings.addRoleButton"));
@@ -3479,6 +3514,7 @@ export function mount(root, options = {}) {
       roleNameInput.disabled = true;
       adapterInput.disabled = true;
       modelInput.disabled = true;
+      roleDescriptionInput.disabled = true;
     }
     body.appendChild(roleSection);
 
@@ -3525,6 +3561,11 @@ export function mount(root, options = {}) {
     const errorNode = element(doc, "div", "hive-limits-error is-hidden", "");
     limitsSection.appendChild(errorNode);
     body.appendChild(limitsSection);
+
+    const queenSection = element(doc, "section", "hive-settings-section");
+    queenSection.appendChild(element(doc, "div", "hive-settings-section-title", translate("help.queen")));
+    queenSection.appendChild(element(doc, "div", "hive-help-desc hive-help-queen", translate("help.queenDesc")));
+    body.appendChild(queenSection);
     dialog.appendChild(body);
 
     const foot = element(doc, "div", "hive-dialog-foot");
@@ -3558,6 +3599,7 @@ export function mount(root, options = {}) {
       roleName: roleNameInput,
       roleAdapter: adapterInput,
       roleModel: modelInput,
+      roleDescription: roleDescriptionInput,
       roleButton: addRoleButton,
       roleErrorNode,
       roleBusy: false,
@@ -3567,6 +3609,7 @@ export function mount(root, options = {}) {
       roleNameInput,
       adapterInput,
       modelInput,
+      roleDescriptionInput,
       addRoleButton,
       ...rowNodes.map((entry) => entry.input),
       saveButton,
@@ -3601,16 +3644,25 @@ export function mount(root, options = {}) {
       focusNode(state.roleModel);
       return;
     }
+    const description = String(
+      state.roleDescription.value === null || state.roleDescription.value === undefined ? "" : state.roleDescription.value,
+    ).trim();
+    if (description.length > 2000) {
+      setRoleError(translate("settings.descriptionTooLong"));
+      focusNode(state.roleDescription);
+      return;
+    }
 
     state.roleBusy = true;
     state.roleName.disabled = true;
     state.roleAdapter.disabled = true;
     state.roleModel.disabled = true;
+    state.roleDescription.disabled = true;
     state.roleButton.disabled = true;
     state.roleButton.textContent = translate("settings.addingRole");
     setRoleError("");
     try {
-      const body = { name, adapter };
+      const body = { name, adapter, description };
       if (model) body.model = model;
       const result = await requestAction("roles-add", body);
       if (!result.ok) {
@@ -3631,6 +3683,7 @@ export function mount(root, options = {}) {
         state.roleName.disabled = false;
         state.roleAdapter.disabled = false;
         state.roleModel.disabled = false;
+        state.roleDescription.disabled = false;
         state.roleButton.disabled = false;
         state.roleButton.textContent = translate("settings.addRoleButton");
       }

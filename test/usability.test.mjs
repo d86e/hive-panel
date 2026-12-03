@@ -252,22 +252,14 @@ test("all action buttons expose dictionary tooltips and aria-labels", async () =
   const toolbar = byClass(harness.root, "hive-actions")[0];
   assert.ok(toolbar, "toolbar should render");
   const toolbarButtons = toolbar.children.filter((node) => node.tagName === "BUTTON");
-  assert.equal(toolbarButtons.length, 2);
+  assert.equal(toolbarButtons.length, 3);
   for (const button of toolbarButtons) {
     assert.ok(button.attributes.title, "toolbar button is missing title: " + button.textContent);
     assert.ok(button.attributes["aria-label"], "toolbar button is missing aria-label: " + button.textContent);
   }
   assert.equal(buttonByText(harness.root, "New task").attributes.title, messages.en["help.action.add"]);
-
-  const helpButton = byClass(harness.root, "hive-help-trigger")[0];
-  assert.ok(helpButton, "help trigger should render");
-  assert.ok(helpButton.className.includes("hive-icon-button"));
-  assert.ok(helpButton.className.includes("hive-menu-trigger"));
-  assert.equal(helpButton.children[0].tagName, "SVG");
-  assert.equal(helpButton.children[0].attributes.viewBox, "0 0 24 24");
-  assert.equal(helpButton.attributes.title, messages.en["menu.open"]);
-  assert.equal(helpButton.attributes["aria-label"], messages.en["menu.open"]);
-  assert.equal(helpButton.attributes["aria-expanded"], "false");
+  assert.equal(byClass(harness.root, "hive-help-trigger").length, 0);
+  assert.equal(byClass(harness.root, "hive-settings-trigger").length, 1);
 
   const card = byClass(harness.root, "hive-card")[0];
   assert.ok(card, "a task card should render");
@@ -281,12 +273,12 @@ test("all action buttons expose dictionary tooltips and aria-labels", async () =
 
   locale.set("zh");
   assert.equal(buttonByText(harness.root, "新建任务").attributes.title, messages.zh["help.action.add"]);
-  assert.equal(byClass(harness.root, "hive-help-trigger")[0].attributes.title, messages.zh["menu.open"]);
+  assert.ok(buttonByText(harness.root, "暂停"));
 
   panel.destroy();
 });
 
-test("the menu offers freeze and queen exit instructions without an action list", async () => {
+test("the toolbar carries Pause and no menu icon", async () => {
   const harness = createHarness();
   const panel = mount(harness.root, {
     fetch: snapshotFetch(createSnapshot(), async () => response({ ok: true, stdout: "", stderr: "" })),
@@ -294,40 +286,17 @@ test("the menu offers freeze and queen exit instructions without an action list"
   });
   await settle();
 
-  const helpButton = byClass(harness.root, "hive-help-trigger")[0];
-  helpButton.dispatch("click");
-  const help = byClass(harness.root, "hive-help")[0];
-  assert.ok(help, "menu should open");
-  assert.equal(helpButton.attributes["aria-expanded"], "true");
-  const text = collectText(help);
-  assert.ok(text.includes("Queen mode"));
-  assert.ok(text.includes("Type /queen off"));
-  assert.ok(!text.includes("Parameters:"), "menu should not list action parameters");
-  assert.ok(!text.includes("Set the Queen a goal"), "menu should not list toolbar actions");
-  assert.ok(!text.includes("task actions"), "menu should not list task actions");
-  const freeze = buttons(help).find((button) => button.textContent === "freeze");
-  assert.ok(freeze, "menu should still expose the freeze action");
-  assert.equal(freeze.attributes.title, messages.en["help.action.freeze"]);
-  assert.equal(freeze.attributes["aria-label"], messages.en["help.action.freeze"]);
-  for (const button of buttons(help)) {
-    assert.ok(button.attributes.title, "menu button is missing title: " + button.textContent);
-    assert.ok(button.attributes["aria-label"], "menu button is missing aria-label: " + button.textContent);
-  }
-
-  const scrim = byClass(harness.root, "hive-help-scrim")[0];
-  assert.ok(scrim, "menu should have a scrim");
-  scrim.dispatch("click");
-  assert.equal(byClass(harness.root, "hive-help").length, 0, "scrim click should close menu");
-  assert.equal(helpButton.attributes["aria-expanded"], "false");
-
-  helpButton.dispatch("click");
-  dispatchDocument(harness.doc, "keydown", { key: "Escape" });
-  assert.equal(byClass(harness.root, "hive-help").length, 0, "Escape should close menu");
+  assert.equal(byClass(harness.root, "hive-help-trigger").length, 0);
+  assert.equal(byClass(harness.root, "hive-help").length, 0);
+  const pause = buttonByText(harness.root, "Pause");
+  assert.ok(pause, "Pause should be on the toolbar");
+  assert.equal(pause.attributes.title, messages.en["help.action.freeze"]);
+  assert.equal(pause.attributes["aria-label"], messages.en["help.action.freeze"]);
+  assert.equal(byClass(harness.root, "hive-settings-trigger").length, 1);
 
   panel.destroy();
 });
-
-test("read-only help explains why write buttons are absent", async () => {
+test("read-only mode hides write buttons and the menu", async () => {
   const harness = createHarness();
   const snapshot = createSnapshot();
   snapshot.writable = false;
@@ -339,13 +308,8 @@ test("read-only help explains why write buttons are absent", async () => {
   await settle();
 
   assert.equal(byClass(harness.root, "hive-actions")[0].children.filter((node) => node.tagName === "BUTTON").length, 0);
-  const helpButton = byClass(harness.root, "hive-help-trigger")[0];
-  helpButton.dispatch("click");
-  const help = byClass(harness.root, "hive-help")[0];
-  assert.ok(help, "read-only menu should still open");
-  assert.ok(collectText(help).includes(messages.zh["help.readOnly"]));
-  assert.ok(collectText(help).includes("女王模式"));
-  assert.equal(buttons(help).some((button) => button.textContent === "冻结"), false);
+  assert.equal(byClass(harness.root, "hive-help-trigger").length, 0);
+  assert.equal(byClass(harness.root, "hive-settings-trigger").length, 1);
 
   panel.destroy();
 });
@@ -364,11 +328,9 @@ test("an action failure shows the stderr summary in a dismissible toast", async 
   });
   await settle();
 
-  byClass(harness.root, "hive-help-trigger")[0].dispatch("click");
-  const help = byClass(harness.root, "hive-help")[0];
-  const freeze = buttons(help).find((button) => button.textContent === "freeze");
-  assert.ok(freeze, "the help guide should expose the freeze action");
-  freeze.dispatch("click");
+  const pause = buttonByText(harness.root, "Pause");
+  assert.ok(pause, "the toolbar should expose Pause");
+  pause.dispatch("click");
   await settle();
 
   const toast = byClass(harness.root, "hive-toast")[0];
@@ -479,7 +441,7 @@ test("a failed plan keeps the dialog open and shows stderr inside it", async () 
   panel.destroy();
 });
 
-test("mode uses a freeze warning bar and keeps freeze inside the help guide", async () => {
+test("toolbar Pause drives the paused banner and Resume", async () => {
   const harness = createHarness();
   const calls = [];
   const panel = mount(harness.root, {
@@ -493,20 +455,15 @@ test("mode uses a freeze warning bar and keeps freeze inside the help guide", as
   await settle();
 
   assert.equal(byClass(harness.root, "hive-badge").length, 0, "free mode must not render a badge");
-  assert.equal(buttonByText(harness.root, "冻结"), undefined, "freeze must leave the toolbar");
-
-  byClass(harness.root, "hive-help-trigger")[0].dispatch("click");
-  const help = byClass(harness.root, "hive-help")[0];
-  const freezeButton = buttons(help).find((button) => button.textContent === "冻结");
-  assert.ok(freezeButton, "the help guide should expose the freeze action");
-  assert.equal(freezeButton.attributes.title, messages.zh["help.action.freeze"]);
-  assert.equal(freezeButton.attributes["aria-label"], messages.zh["help.action.freeze"]);
-  freezeButton.dispatch("click");
+  const pause = buttonByText(harness.root, "暂停");
+  assert.ok(pause, "Pause should be on the toolbar");
+  assert.equal(pause.attributes.title, messages.zh["help.action.freeze"]);
+  assert.equal(pause.attributes["aria-label"], messages.zh["help.action.freeze"]);
+  pause.dispatch("click");
   await settle();
   assert.equal(calls.length, 1);
   assert.equal(calls[0].name, "mode");
   assert.deepEqual(calls[0].body, { mode: "freeze", reason: "panel" });
-  assert.equal(byClass(harness.root, "hive-help").length, 0, "freezing closes the help guide");
 
   const frozen = createSnapshot();
   frozen.mode = "freeze";
@@ -515,16 +472,16 @@ test("mode uses a freeze warning bar and keeps freeze inside the help guide", as
   const banner = byClass(harness.root, "hive-freeze-banner")[0];
   assert.ok(banner, "freeze mode should show a warning banner");
   assert.ok(collectText(banner).includes(messages.zh["mode.freeze.banner"]));
-  const unfreeze = buttons(banner).find((button) => button.textContent === "解冻");
-  assert.ok(unfreeze, "freeze mode should show an unfreeze button");
-  assert.equal(unfreeze.attributes.title, messages.zh["help.action.unfreeze"]);
-  assert.equal(unfreeze.attributes["aria-label"], messages.zh["help.action.unfreeze"]);
+  const resume = buttons(banner).find((button) => button.textContent === "恢复");
+  assert.ok(resume, "paused mode should show a Resume button");
+  assert.equal(resume.attributes.title, messages.zh["help.action.unfreeze"]);
+  assert.equal(resume.attributes["aria-label"], messages.zh["help.action.unfreeze"]);
 
-  byClass(harness.root, "hive-help-trigger")[0].dispatch("click");
-  const menu = byClass(harness.root, "hive-help")[0];
-  const menuUnfreeze = buttons(menu).find((button) => button.textContent === "解冻");
-  assert.ok(menuUnfreeze, "the menu should expose unfreeze while frozen");
-  assert.equal(menuUnfreeze.attributes.title, messages.zh["help.action.unfreeze"]);
+  resume.dispatch("click");
+  await settle();
+  assert.equal(calls.length, 2);
+  assert.deepEqual(calls[1].body, { mode: "free", reason: "panel" });
+  assert.equal(byClass(harness.root, "hive-freeze-banner").length, 0);
 
   panel.destroy();
 });
@@ -1015,6 +972,14 @@ test("agent concurrency settings edit per-role limits and save through op=limits
   assert.ok(collectText(dialog).includes("Settings"));
   assert.ok(collectText(dialog).includes("Add role"));
   assert.equal(byClass(harness.root, "hive-settings-role-adapter")[0].value, "dsh");
+  const roleName = byClass(harness.root, "hive-settings-role-name")[0];
+  assert.equal(roleName.attributes.placeholder, messages.en["settings.roleNameExample"]);
+  const roleHints = byClass(dialog, "hive-field-hint").map((node) => node.textContent);
+  assert.equal(roleHints.filter((text) => text === messages.en["settings.roleNameHint"]).length, 1);
+  const description = byClass(harness.root, "hive-settings-role-description-input")[0];
+  assert.equal(description.tagName, "TEXTAREA");
+  assert.equal(description.attributes.maxlength, "2000");
+  assert.ok(roleHints.some((text) => text.includes(messages.en["settings.roleDescriptionHint"])));
   const inputs = byClass(harness.root, "hive-limits-input");
   assert.equal(inputs.length, 2);
   assert.deepEqual(inputs.map((input) => input.value), ["3", "5"]);
@@ -1070,6 +1035,7 @@ test("settings stay reachable while read-only but disable writes", async () => {
   assert.ok(collectText(dialog).includes("Read-only"));
   assert.equal(byClass(harness.root, "hive-limits-input")[0].disabled, true);
   assert.equal(byClass(harness.root, "hive-settings-role-name")[0].disabled, true);
+  assert.equal(byClass(harness.root, "hive-settings-role-description-input")[0].disabled, true);
   assert.equal(byClass(harness.root, "hive-settings-add-role")[0].disabled, true);
   assert.equal(buttonByText(dialog, "Save limits").disabled, true);
 
@@ -1329,7 +1295,7 @@ test("dismissing the queen notice persists per repository", async () => {
   second.destroy();
 });
 
-test("the menu documents queen exit and notice dismissal", async () => {
+test("settings documents queen exit and notice dismissal", async () => {
   const harness = createHarness();
   const snapshot = createSnapshot();
   snapshot.queen = { active: true, source: "auto", repo: snapshot.repo };
@@ -1338,16 +1304,15 @@ test("the menu documents queen exit and notice dismissal", async () => {
     intervalMs: 60000,
   });
   await settle();
-  byClass(harness.root, "hive-menu-trigger")[0].dispatch("click");
-  const help = byClass(harness.root, "hive-help")[0];
-  const text = collectText(help);
+  byClass(harness.root, "hive-settings-trigger")[0].dispatch("click");
+  const dialog = byClass(harness.root, "hive-dialog")[0];
+  const text = collectText(dialog);
   assert.ok(text.includes("Queen mode"));
   assert.ok(text.includes("Type /queen off to exit"));
   assert.ok(text.includes("normal coding mode"));
   assert.ok(text.includes("does not change Queen mode"));
   panel.destroy();
 });
-
 test("the header inlines supervisor state and keeps the gear after the menu", async () => {
   const harness = createHarness();
   const snapshot = createSnapshot();
@@ -1372,16 +1337,13 @@ test("the header inlines supervisor state and keeps the gear after the menu", as
   assert.ok(collectText(inline).includes("running 2"));
   const group = byClass(harness.root, "hive-action-group")[0];
   assert.ok(group.children[group.children.length - 1].className.includes("hive-settings-trigger"));
-  assert.ok(group.children[group.children.length - 2].className.includes("hive-menu-trigger"));
+  assert.equal(byClass(harness.root, "hive-menu-trigger").length, 0);
   const gear = byClass(harness.root, "hive-settings-trigger")[0];
   assert.ok(gear.className.includes("hive-icon-button"));
   assert.equal(gear.children[0].tagName, "SVG");
   assert.equal(gear.children[0].attributes.width, "16");
   assert.equal(gear.children[0].attributes.height, "16");
   assert.equal(gear.children[0].attributes["stroke-width"], "1.75");
-  const menuIcon = byClass(harness.root, "hive-menu-trigger")[0].children[0];
-  assert.equal(menuIcon.attributes.width, "16");
-  assert.equal(menuIcon.attributes.height, "16");
 
   panel.destroy();
 });
@@ -1441,11 +1403,17 @@ test("settings roles-add calls roles-add and refreshes roles and limits", async 
   byClass(harness.root, "hive-settings-role-name")[0].value = "reviewer";
   byClass(harness.root, "hive-settings-role-adapter")[0].value = "claude";
   byClass(harness.root, "hive-settings-role-model")[0].value = "claude-x";
+  byClass(harness.root, "hive-settings-role-description-input")[0].value = "Reviews pull requests";
   buttonByText(dialog, "Add role").dispatch("click");
   await settle();
 
   assert.equal(actionUrl, "/api/hive?op=action&name=roles-add&sessionId=s1");
-  assert.deepEqual(actionBody, { name: "reviewer", adapter: "claude", model: "claude-x" });
+  assert.deepEqual(actionBody, {
+    name: "reviewer",
+    adapter: "claude",
+    description: "Reviews pull requests",
+    model: "claude-x",
+  });
   dialog = byClass(harness.root, "hive-dialog")[0];
   assert.ok(dialog, "settings should reopen after adding a role");
   assert.ok(collectText(dialog).includes("reviewer"));
@@ -1491,6 +1459,49 @@ test("settings roles-add failure shows the stderr summary", async () => {
   await settle();
 
   assert.ok(collectText(dialog).includes("write failed"));
+  assert.equal(byClass(harness.root, "hive-dialog").length, 1);
+
+  panel.destroy();
+});
+
+test("roles-add rejects descriptions over 2000 characters", async () => {
+  const harness = createHarness();
+  const snapshot = createSnapshot();
+  snapshot.repo = "/repo/a";
+  snapshot.roles = {
+    list: [{ name: "coder", adapter: "dsh", model: null, prompt: null, promptExists: true, limit: 3 }],
+    limits: { coder: 3 },
+    error: null,
+  };
+  const status = {
+    repos: [{ repo: "/repo/a", state: "running", roles: [{ role: "coder", limit: 3 }] }],
+  };
+  let posted = false;
+  const panel = mount(harness.root, {
+    fetch: async (url) => {
+      const textUrl = String(url);
+      if (textUrl.includes("/api/hive-runner")) return response(status);
+      if (textUrl.includes("name=roles-add")) {
+        posted = true;
+        return response({ ok: true, code: 0, stdout: "", stderr: "" });
+      }
+      if (textUrl.endsWith("/snapshot")) return response(snapshot);
+      if (textUrl.includes("/actions/")) return response({ ok: true, stdout: "", stderr: "" });
+      throw new Error("unexpected url: " + textUrl);
+    },
+    actionsUrl: "/api/hive?op=action&name={name}&sessionId=s1",
+    intervalMs: 60000,
+  });
+  await settle();
+  byClass(harness.root, "hive-settings-trigger")[0].dispatch("click");
+  const dialog = byClass(harness.root, "hive-dialog")[0];
+  byClass(harness.root, "hive-settings-role-name")[0].value = "reviewer";
+  byClass(harness.root, "hive-settings-role-description-input")[0].value = "x".repeat(2001);
+  buttonByText(dialog, "Add role").dispatch("click");
+  await settle();
+
+  assert.equal(posted, false);
+  assert.ok(collectText(dialog).includes("Responsibilities must be at most 2000 characters."));
   assert.equal(byClass(harness.root, "hive-dialog").length, 1);
 
   panel.destroy();
