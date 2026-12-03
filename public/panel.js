@@ -1255,6 +1255,49 @@ const PANEL_STYLES = `.hive { position: relative; }
   .hive-toast { right: 8px; bottom: 8px; width: calc(100% - 16px); }
 }
 
+
+.hive-settings-dialog { max-height: 80vh; }
+
+.hive-settings-dialog .hive-dialog-body { overflow: auto; }
+
+.hive-settings-tabs {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  border-bottom: 1px solid var(--hive-line, #232b38);
+}
+
+.hive-settings-tab {
+  flex: 0 0 auto;
+  padding: 7px 10px 8px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: transparent;
+  color: var(--hive-fg-soft);
+  font-size: 11.5px;
+  line-height: 1.3;
+  cursor: pointer;
+}
+
+.hive-settings-tab:hover { color: var(--hive-fg, #e6edf3); }
+
+.hive-settings-tab[aria-selected="true"] {
+  border-bottom-color: var(--hive-accent, #58c4dc);
+  color: var(--hive-fg, #e6edf3);
+}
+
+.hive-settings-tab:focus-visible {
+  outline: 2px solid var(--hive-accent, #58c4dc);
+  outline-offset: -2px;
+}
+
+.hive-settings-tabpanel[hidden] { display: none; }
+
+.hive-settings-tabpanel .hive-settings-section {
+  padding-top: 0;
+  border-top: 0;
+}
+
 .hive-settings-form-actions {
   display: flex;
   align-items: center;
@@ -1539,6 +1582,9 @@ export const messages = Object.freeze({
     "limits.closeAria": "Close agent concurrency settings",
     "settings.openAria": "Open settings for this repository",
     "settings.title": "Settings",
+    "settings.tabLimits": "Concurrency limit",
+    "settings.tabRole": "Add role",
+    "settings.tabsAria": "Settings sections",
     "settings.aria": "Settings for this repository",
     "settings.addRole": "Add role",
     "settings.roleName": "Role name",
@@ -1770,6 +1816,9 @@ export const messages = Object.freeze({
     "limits.closeAria": "关闭智能体的并发上限设置",
     "settings.openAria": "打开这个仓库的设置",
     "settings.title": "设置",
+    "settings.tabLimits": "并发上限",
+    "settings.tabRole": "添加角色",
+    "settings.tabsAria": "设置分区",
     "settings.aria": "这个仓库的设置",
     "settings.addRole": "新增角色",
     "settings.roleName": "角色名",
@@ -2397,6 +2446,16 @@ function makeHiveIcon(doc, kind) {
   return svg;
 }
 
+function setHidden(node, hidden) {
+  if (!node) return;
+  if (hidden) {
+    setAttr(node, "hidden", "");
+    return;
+  }
+  if (typeof node.removeAttribute === "function") node.removeAttribute("hidden");
+  else if (node.attributes) delete node.attributes.hidden;
+}
+
 function setAttr(node, name, value) {
   if (node && typeof node.setAttribute === "function") {
     node.setAttribute(name, value === null || value === undefined ? "" : String(value));
@@ -2727,6 +2786,7 @@ export function mount(root, options = {}) {
   let limitsState = null;
   let limitsTriggerButton = null;
   let limitsFocusables = [];
+  let settingsActiveTab = "limits";
 
   // --- shell ---------------------------------------------------------------
 
@@ -3564,7 +3624,7 @@ export function mount(root, options = {}) {
       if (!event || !event.target || event.target === overlay) closeLimitsDialog();
     });
 
-    const dialog = element(doc, "div", "hive-dialog");
+    const dialog = element(doc, "div", "hive-dialog hive-settings-dialog");
     setAttr(dialog, "role", "dialog");
     setAttr(dialog, "aria-modal", "true");
     setAttr(dialog, "aria-label", translate("settings.aria"));
@@ -3595,7 +3655,6 @@ export function mount(root, options = {}) {
     }
 
     const roleSection = element(doc, "section", "hive-settings-section");
-    roleSection.appendChild(element(doc, "div", "hive-settings-section-title", translate("settings.addRole")));
     const roleForm = element(doc, "div", "hive-field-row hive-settings-role-form");
     const roleNameField = element(doc, "label", "hive-field");
     roleNameField.appendChild(element(doc, "span", "hive-field-label", translate("settings.roleName")));
@@ -3674,10 +3733,7 @@ export function mount(root, options = {}) {
       modelInput.disabled = true;
       roleDescriptionInput.disabled = true;
     }
-    body.appendChild(roleSection);
-
     const limitsSection = element(doc, "section", "hive-settings-section");
-    limitsSection.appendChild(element(doc, "div", "hive-settings-section-title", translate("limits.title")));
     limitsSection.appendChild(element(doc, "div", "hive-limits-description", translate("limits.description")));
     const rowNodes = [];
     if (!supervisorAvailable) {
@@ -3734,11 +3790,77 @@ export function mount(root, options = {}) {
     const limitsActions = element(doc, "div", "hive-settings-form-actions hive-settings-limits-actions");
     limitsActions.appendChild(saveButton);
     limitsSection.appendChild(limitsActions);
-    body.appendChild(limitsSection);
 
     const queenSection = element(doc, "section", "hive-settings-section");
     queenSection.appendChild(element(doc, "div", "hive-settings-section-title", translate("help.queen")));
     queenSection.appendChild(element(doc, "div", "hive-help-desc hive-help-queen", translate("help.queenDesc")));
+    const tabs = element(doc, "div", "hive-settings-tabs");
+    setAttr(tabs, "role", "tablist");
+    setAttr(tabs, "aria-label", translate("settings.tabsAria"));
+    const panelWrap = element(doc, "div", "hive-settings-panels");
+    const tabEntries = [
+      { id: "limits", labelKey: "settings.tabLimits", section: limitsSection },
+      { id: "role", labelKey: "settings.tabRole", section: roleSection },
+    ];
+    const tabNodes = new Map();
+    const panelNodes = new Map();
+
+    function selectSettingsTab(name, focusTab) {
+      const active = name === "role" ? "role" : "limits";
+      settingsActiveTab = active;
+      for (const entry of tabEntries) {
+        const selected = entry.id === active;
+        const tab = tabNodes.get(entry.id);
+        const panel = panelNodes.get(entry.id);
+        setAttr(tab, "aria-selected", selected ? "true" : "false");
+        setAttr(tab, "tabindex", selected ? "0" : "-1");
+        setHidden(panel, !selected);
+      }
+      if (focusTab) focusNode(tabNodes.get(active));
+    }
+
+    function onSettingsTabKeydown(event, current) {
+      if (!event) return;
+      if (event.key !== "ArrowLeft" && event.key !== "ArrowRight" && event.key !== "Home" && event.key !== "End") {
+        return;
+      }
+      if (typeof event.preventDefault === "function") event.preventDefault();
+      const index = tabEntries.findIndex((entry) => entry.id === current);
+      let next = index;
+      if (event.key === "ArrowLeft") next = index === 0 ? tabEntries.length - 1 : index - 1;
+      else if (event.key === "ArrowRight") next = index === tabEntries.length - 1 ? 0 : index + 1;
+      else if (event.key === "Home") next = 0;
+      else if (event.key === "End") next = tabEntries.length - 1;
+      selectSettingsTab(tabEntries[next].id, true);
+    }
+
+    for (const entry of tabEntries) {
+      const tabId = "hive-settings-tab-" + entry.id;
+      const panelId = "hive-settings-panel-" + entry.id;
+      const tab = element(doc, "button", "hive-settings-tab", translate(entry.labelKey));
+      setAttr(tab, "type", "button");
+      setAttr(tab, "role", "tab");
+      setAttr(tab, "id", tabId);
+      setAttr(tab, "aria-controls", panelId);
+      setAttr(tab, "aria-selected", "false");
+      setAttr(tab, "tabindex", "-1");
+      tab.addEventListener("click", () => selectSettingsTab(entry.id, true));
+      tab.addEventListener("keydown", (event) => onSettingsTabKeydown(event, entry.id));
+      tabs.appendChild(tab);
+      tabNodes.set(entry.id, tab);
+
+      const panel = element(doc, "div", "hive-settings-tabpanel");
+      setAttr(panel, "role", "tabpanel");
+      setAttr(panel, "id", panelId);
+      setAttr(panel, "aria-labelledby", tabId);
+      setHidden(panel, true);
+      panel.appendChild(entry.section);
+      panelWrap.appendChild(panel);
+      panelNodes.set(entry.id, panel);
+    }
+    body.appendChild(tabs);
+    body.appendChild(panelWrap);
+    selectSettingsTab(settingsActiveTab, false);
     body.appendChild(queenSection);
     dialog.appendChild(body);
 

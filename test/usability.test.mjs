@@ -1406,11 +1406,12 @@ test("settings roles-add calls roles-add and refreshes roles and limits", async 
   await settle();
   byClass(harness.root, "hive-settings-trigger")[0].dispatch("click");
   let dialog = byClass(harness.root, "hive-dialog")[0];
+  byClass(dialog, "hive-settings-tab")[1].dispatch("click");
   byClass(harness.root, "hive-settings-role-name")[0].value = "reviewer";
   byClass(harness.root, "hive-settings-role-adapter")[0].value = "claude";
   byClass(harness.root, "hive-settings-role-model")[0].value = "claude-x";
   byClass(harness.root, "hive-settings-role-description-input")[0].value = "Reviews pull requests";
-  buttonByText(dialog, "Add role").dispatch("click");
+  byClass(dialog, "hive-settings-add-role")[0].dispatch("click");
   await settle();
 
   assert.equal(actionUrl, "/api/hive?op=action&name=roles-add&sessionId=s1");
@@ -1461,7 +1462,7 @@ test("settings roles-add failure shows the stderr summary", async () => {
   byClass(harness.root, "hive-settings-trigger")[0].dispatch("click");
   const dialog = byClass(harness.root, "hive-dialog")[0];
   byClass(harness.root, "hive-settings-role-name")[0].value = "reviewer";
-  buttonByText(dialog, "Add role").dispatch("click");
+  byClass(dialog, "hive-settings-add-role")[0].dispatch("click");
   await settle();
 
   assert.ok(collectText(dialog).includes("write failed"));
@@ -1503,7 +1504,7 @@ test("roles-add rejects descriptions over 2000 characters", async () => {
   const dialog = byClass(harness.root, "hive-dialog")[0];
   byClass(harness.root, "hive-settings-role-name")[0].value = "reviewer";
   byClass(harness.root, "hive-settings-role-description-input")[0].value = "x".repeat(2001);
-  buttonByText(dialog, "Add role").dispatch("click");
+  byClass(dialog, "hive-settings-add-role")[0].dispatch("click");
   await settle();
 
   assert.equal(posted, false);
@@ -1637,6 +1638,55 @@ test("card details open in a centered modal and close with Esc, mask or focus re
   scrim.dispatch("click", { target: scrim });
   assert.equal(byClass(harness.root, "hive-card-dialog").length, 0);
   assert.equal(harness.doc.activeElement, card, "mask click returns focus to the card");
+
+  panel.destroy();
+});
+
+test("settings tabs switch with arrows and remember the active tab", async () => {
+  const harness = createHarness();
+  const panel = mount(harness.root, {
+    fetch: snapshotFetch(createSnapshot(), async () => response({ ok: true, stdout: "", stderr: "" })),
+    intervalMs: 60000,
+  });
+  await settle();
+
+  byClass(harness.root, "hive-settings-trigger")[0].dispatch("click");
+  let dialog = byClass(harness.root, "hive-dialog")[0];
+  const tablist = byClass(dialog, "hive-settings-tabs")[0];
+  assert.equal(tablist.attributes.role, "tablist");
+  const tabs = byClass(dialog, "hive-settings-tab");
+  assert.equal(tabs.length, 2);
+  assert.equal(tabs[0].attributes.role, "tab");
+  assert.equal(tabs[1].attributes.role, "tab");
+  assert.equal(tabs[0].textContent, messages.en["settings.tabLimits"]);
+  assert.equal(tabs[1].textContent, messages.en["settings.tabRole"]);
+  assert.equal(tabs[0].attributes["aria-selected"], "true");
+  assert.equal(tabs[1].attributes["aria-selected"], "false");
+  const panels = byClass(dialog, "hive-settings-tabpanel");
+  assert.equal(panels.length, 2);
+  assert.equal(panels[0].attributes.role, "tabpanel");
+  assert.equal(panels[0].attributes.hidden, undefined);
+  assert.equal(panels[1].attributes.hidden, "");
+
+  tabs[0].dispatch("keydown", {
+    key: "ArrowRight",
+    preventDefault() {},
+  });
+  await settle();
+  assert.equal(tabs[0].attributes["aria-selected"], "false");
+  assert.equal(tabs[1].attributes["aria-selected"], "true");
+  assert.equal(panels[0].attributes.hidden, "");
+  assert.equal(panels[1].attributes.hidden, undefined);
+  assert.equal(harness.doc.activeElement, tabs[1], "focus follows the selected tab");
+  assert.ok(byClass(panels[1], "hive-settings-add-role")[0], "Add role button lives in its panel");
+  assert.ok(byClass(panels[0], "hive-settings-save")[0], "Save limits button lives in its panel");
+
+  buttonByText(dialog, "Close").dispatch("click");
+  byClass(harness.root, "hive-settings-trigger")[0].dispatch("click");
+  dialog = byClass(harness.root, "hive-dialog")[0];
+  const reopenedTabs = byClass(dialog, "hive-settings-tab");
+  assert.equal(reopenedTabs[1].attributes["aria-selected"], "true", "the dialog remembers the last tab");
+  assert.equal(byClass(dialog, "hive-settings-tabpanel")[1].attributes.hidden, undefined);
 
   panel.destroy();
 });
