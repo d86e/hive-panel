@@ -404,6 +404,14 @@ const PANEL_STYLES = `.hive { position: relative; }
   font-size: 12px;
 }
 
+.hive-agents-error {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  color: var(--hive-danger);
+  font-family: var(--hive-mono);
+  font-size: 12px;
+}
+
 .hive-stage-chips {
   display: flex;
   flex: 0 0 auto;
@@ -2671,6 +2679,7 @@ function toolbarActions(writable, mode) {
  *   laneOrder: string[],
  *   stats: {total:number, byState:Record<string,number>, byRole:Record<string,number>, oldestPending:{id:string,createdAt:string}|null},
  *   agents: Array<{agent:string,state:string,task:string,files:string[],updatedAt:string}>,
+ *   boardError: string|null,
  *   events: Array<{ts:string,kind:string,task:string,actor:string}>,
  *   actions: Array<{name:string,labelKey:string,body?:object}>
  * }}
@@ -2749,6 +2758,9 @@ export function renderModel(snapshot) {
     laneOrder: [...LANE_ORDER],
     stats: normalizeStats(source.stats, tasks),
     agents: normalizeAgents(source.board),
+    // A board read that failed is not the same as an idle swarm: keep the
+    // diagnostic so the agents strip can show it instead of "no agents".
+    boardError: asString(source.boardError) || null,
     events: normalizeEvents(source.events),
     actions: initialised ? toolbarActions(writable, mode) : [],
   };
@@ -5098,8 +5110,11 @@ export function mount(root, options = {}) {
     });
     foot.appendChild(copy);
     // Only render the jump-to-chat control when both halves exist: a recorded
-    // worker Session and a host navigation callback. No disabled placeholder.
-    if (run.sessionId && openSession) {
+    // worker Session and a host navigation callback. The status does not matter:
+    // a running card exposes its Session as soon as the worker starts, and the
+    // button must be there while the card is still in progress. No disabled stub.
+    const canOpenChat = asString(run.sessionId) !== "" && typeof openSession === "function";
+    if (canOpenChat) {
       const chat = element(doc, "button", "hive-btn hive-btn-ghost hive-card-run-open", translate("drawer.openChat"));
       setAttr(chat, "type", "button");
       setAttr(chat, "title", translate("drawer.openChat"));
@@ -5758,8 +5773,23 @@ export function mount(root, options = {}) {
       return;
     }
     agentsCount.textContent = String(model.agents.length);
+    // A failed board read must never look like an idle swarm: show the CLI
+    // diagnostic in the strip instead of the "no agents" empty state.
+    if (model.boardError) {
+      const error = element(
+        doc,
+        "span",
+        "hive-agents-error",
+        summarizeActionOutput(model.boardError, 400) || model.boardError,
+      );
+      setAttr(error, "title", model.boardError);
+      setAttr(error, "role", "status");
+      agentPills.appendChild(error);
+    }
     if (model.agents.length === 0) {
-      agentPills.appendChild(element(doc, "span", "hive-agents-empty", translate("agents.empty")));
+      if (!model.boardError) {
+        agentPills.appendChild(element(doc, "span", "hive-agents-empty", translate("agents.empty")));
+      }
       return;
     }
     for (const agent of model.agents) {

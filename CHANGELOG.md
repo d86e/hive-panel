@@ -1,3 +1,15 @@
+## [0.4.1] - 2026-12-04
+
+### Fixed
+
+- The card drawer's "Open agent chat" button is status-agnostic: a running last-run
+  record that has a worker `sessionId` renders it as soon as the host navigation
+  callback exists, instead of waiting for a done/failed record.
+- A snapshot `boardError` (emitted by the DSH panel host when `hive board --json`
+  fails, times out or returns malformed JSON) is shown in the agents strip as a
+  monospace diagnostic; the strip no longer claims "No agents yet" when the board
+  read itself failed.
+
 ## [0.4.0] - 2026-12-04
 
 ### Changed

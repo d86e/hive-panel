@@ -1796,6 +1796,59 @@ test("the Open agent chat button is absent when the host callback or the Session
   second.destroy();
 });
 
+test("a running card with a worker Session shows the Open agent chat button", async () => {
+  const harness = createHarness();
+  const opened = [];
+  const snapshot = createSnapshot();
+  snapshot.tasks[0].lastRun = {
+    cardId: "t-1",
+    agent: "dsh",
+    startedAt: "2026-12-04T01:00:00.000Z",
+    endedAt: null,
+    status: "running",
+    sessionId: "child-7",
+    output: "",
+  };
+  const panel = mount(harness.root, {
+    fetch: snapshotFetch(snapshot, async () => response({ ok: true, stdout: "", stderr: "" })),
+    intervalMs: 60000,
+    openSession(sessionId) {
+      opened.push(sessionId);
+    },
+  });
+  await settle();
+
+  byClass(harness.root, "hive-card")[0].dispatch("click");
+  await settle();
+  const section = byClass(harness.root, "hive-card-run")[0];
+  assert.ok(collectText(section).includes("running"), "the record is rendered as in progress");
+  const chat = buttonByText(section, "Open agent chat");
+  assert.ok(chat, "a running record with a Session id and a host callback shows the chat button");
+  chat.dispatch("click");
+  assert.deepEqual(opened, ["child-7"], "the running card opens its worker Session");
+  panel.destroy();
+});
+
+test("a failed board read shows its diagnostic instead of the empty agents state", async () => {
+  const harness = createHarness();
+  const snapshot = createSnapshot();
+  snapshot.board = [];
+  snapshot.boardError = "hive board exited 127: hive: cannot run hive-consensus: spawn hive-consensus ENOENT";
+  const panel = mount(harness.root, {
+    fetch: snapshotFetch(snapshot, async () => response({ ok: true, stdout: "", stderr: "" })),
+    intervalMs: 60000,
+  });
+  await settle();
+
+  const error = byClass(harness.root, "hive-agents-error")[0];
+  assert.ok(error, "the agents strip must show the board diagnostic");
+  assert.ok(collectText(error).includes("hive board exited 127"), "the diagnostic keeps the CLI failure");
+  assert.ok(collectText(error).includes("hive-consensus"), "the diagnostic keeps the command name");
+  assert.equal(error.attributes.title, snapshot.boardError, "the full diagnostic is available as a tooltip");
+  assert.equal(byClass(harness.root, "hive-agents-empty").length, 0, "a failed board read is not reported as No agents yet");
+  panel.destroy();
+});
+
 test("settings tabs switch with arrows and remember the active tab", async () => {
   const harness = createHarness();
   const panel = mount(harness.root, {
