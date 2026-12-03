@@ -1,0 +1,68 @@
+import assert from "node:assert/strict";
+import { spawn } from "node:child_process";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import test from "node:test";
+import { snapshot } from "../src/data.js";
+
+function fixture() {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "hp-test-"));
+  fs.mkdirSync(path.join(dir, ".hive"), { recursive: true });
+  fs.writeFileSync(path.join(dir, ".hive", "events.jsonl"), JSON.stringify({ ts: new Date().toISOString(), kind: "task_run", task: "a-1", state: "done" }) + "\n");
+
+  const shim = path.join(dir, "tasks.sh");
+  fs.writeFileSync(shim, [
+    "#!/bin/sh",
+    "if [ \"$2\" = \"--json\" ] && [ \"$1\" = \"list\" ]; then",
+    "  echo '[{\"id\":\"a-1\",\"title\":\"one\",\"state\":\"done\",\"role\":\"coder\"}]'",
+    "  exit 0",
+    "fi",
+    "if [ \"$1\" = \"stats\" ]; then echo '{\"total\":1}'; exit 0; fi",
+    "echo '[]'",
+  ].join("\n"));
+  fs.chmodSync(shim, 0o755);
+
+  const hive = path.join(dir, "hive.sh");
+  fs.writeFileSync(hive, "#!/bin/sh\necho '[]'\n");
+  fs.chmodSync(hive, 0o755);
+
+  return { dir, env: { ...process.env, HIVE_TASKS_BIN: shim, HIVE_BIN: hive } };
+}
+
+test("snapshot reads tasks, stats and events", () => {
+  const { dir, env } = fixture();
+  const data = snapshot(dir, env);
+  assert.equal(data.tasks.length, 1);
+  assert.equal(data.tasks[0].id, "a-1");
+  assert.equal(data.stats.total, 1);
+  assert.equal(data.events.length, 1);
+  assert.equal(data.mode.mode, "free");
+});
+
+test("a missing CLI degrades to empty data", () => {
+  const { dir } = fixture();
+  const data = snapshot(dir, { ...process.env, HIVE_TASKS_BIN: "definitely-not-a-binary", HIVE_BIN: "nope" });
+  assert.deepEqual(data.tasks, []);
+  assert.deepEqual(data.board, []);
+});
+
+test("the server answers /api/snapshot and the page", async () => {
+  const { dir, env } = fixture();
+  const { createServer } = await import("../src/server.js");
+  const server = createServer({ repo: dir, publicDir: path.resolve(import.meta.dirname, "..", "public"), env });
+  await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+  const port = server.address().port;
+  try {
+    const api = await fetch("http://127.0.0.1:" + port + "/api/snapshot");
+    const data = await api.json();
+    assert.equal(api.status, 200);
+    assert.equal(data.tasks.length, 1);
+
+    const page = await fetch("http://127.0.0.1:" + port + "/");
+    assert.equal(page.status, 200);
+    assert.match(await page.text(), /Hive panel/);
+  } finally {
+    server.close();
+  }
+});

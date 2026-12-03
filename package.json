@@ -1,0 +1,43 @@
+{
+  "name": "hive-panel",
+  "version": "0.1.0",
+  "description": "A read-only board for a Hive swarm: agents, task lanes and the event tail, served from the refs and files you already have.",
+  "type": "module",
+  "bin": {
+    "hive-panel": "bin/hive-panel.js"
+  },
+  "files": [
+    "bin",
+    "src",
+    "public",
+    "SPEC.md",
+    "README.md",
+    "README.zh-CN.md",
+    "LICENSE"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "test": "node --test test/*.test.mjs",
+    "start": "node bin/hive-panel.js"
+  },
+  "keywords": [
+    "git",
+    "agents",
+    "dashboard",
+    "panel",
+    "hive",
+    "multi-agent"
+  ],
+  "license": "MIT",
+  "author": "Tommy <thf85@qq.com>",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/d86e/hive-panel.git"
+  },
+  "bugs": {
+    "url": "https://github.com/d86e/hive-panel/issues"
+  },
+  "homepage": "https://github.com/d86e/hive-panel#readme"
+}
