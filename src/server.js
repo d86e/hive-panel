@@ -3,6 +3,7 @@ import http from "node:http";
 import path from "node:path";
 import { execFile } from "node:child_process";
 import { snapshot } from "./data.js";
+import { listActions, runAction } from "./actions.js";
 
 const MIME = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8", ".svg": "image/svg+xml" };
 
@@ -44,12 +45,12 @@ export function createServer({ repo, publicDir, env = process.env, writable = fa
       }
       const payload = await body(request);
       let result = { error: "unknown action" };
-      if (url.pathname === "/api/mode") {
-        const mode = payload.mode === "freeze" ? "freeze" : "free";
-        result = await run(hive, ["mode", mode, "--reason", "panel"], repo);
+      const match = url.pathname.match(/^\/api\/actions\/([a-z]+)$/);
+      if (match) result = await runAction(match[1], payload, { cwd: repo, env });
+      else if (url.pathname === "/api/mode") {
+        result = await runAction("mode", { mode: payload.mode }, { cwd: repo, env });
       } else if (url.pathname === "/api/retry") {
-        if (!payload.id) result = { error: "id required" };
-        else result = await run(tasks, ["retry", payload.id], repo);
+        result = payload.id ? await runAction("retry", { id: payload.id }, { cwd: repo, env }) : { error: "id required" };
       }
       response.writeHead(result.ok ? 200 : 400, { "content-type": "application/json" });
       return response.end(JSON.stringify(result));
