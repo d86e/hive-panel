@@ -10,6 +10,7 @@ const MAX_EVENTS = 80;
 const DEFAULT_SNAPSHOT_URL = "/api/snapshot";
 const DEFAULT_ACTIONS_URL = "/api/actions";
 const DEFAULT_SUPERVISOR_URL = "/api/hive-runner";
+const QUEEN_DISMISS_KEY = "hive.queenNoticeDismissed";
 const DEFAULT_INTERVAL_MS = 3000;
 
 const CARD_ACTIONS = Object.freeze({
@@ -692,8 +693,9 @@ const PANEL_STYLES = `.hive { position: relative; }
 .hive-queen-hint {
   display: none;
   flex: 0 0 auto;
-  flex-direction: column;
-  gap: 4px;
+  align-items: flex-start;
+  flex-direction: row;
+  gap: 8px;
   padding: 10px 16px;
   border-bottom: 1px solid color-mix(in srgb, var(--hive-accent, #58c4dc) 32%, var(--hive-line, #232b38));
   background: var(--hive-accent-soft);
@@ -735,6 +737,14 @@ const PANEL_STYLES = `.hive { position: relative; }
   color: var(--hive-fg-soft);
 }
 
+.hive-queen-body {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
 .hive-queen-offer {
   display: flex;
   flex-wrap: wrap;
@@ -743,8 +753,18 @@ const PANEL_STYLES = `.hive { position: relative; }
   max-width: 76ch;
 }
 
-.hive-queen-offer.is-hidden,
-.hive-queen-exit.is-hidden { display: none; }
+.hive-queen-offer.is-hidden { display: none; }
+
+.hive-queen-dismiss {
+  flex: 0 0 auto;
+  min-width: 24px;
+  padding: 0 6px;
+  color: var(--hive-fg-soft);
+  font-size: 16px;
+  line-height: 1.4;
+}
+
+.hive-queen-dismiss.is-hidden { display: none; }
 
 .hive-queen-takeover {
   border-color: color-mix(in srgb, var(--hive-accent, #58c4dc) 45%, var(--hive-line, #232b38));
@@ -762,28 +782,6 @@ const PANEL_STYLES = `.hive { position: relative; }
 .hive-queen-text {
   max-width: 76ch;
   overflow-wrap: anywhere;
-}
-
-.hive-queen-exit {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 5px;
-  max-width: 76ch;
-  color: color-mix(in srgb, var(--hive-accent, #58c4dc) 80%, var(--hive-fg, #e6edf3));
-}
-
-.hive-queen-command {
-  padding: 1px 6px;
-  border: 1px solid color-mix(in srgb, var(--hive-accent, #58c4dc) 30%, var(--hive-line, #232b38));
-  border-radius: 4px;
-  background: color-mix(in srgb, var(--hive-fg, #e6edf3) 10%, transparent);
-  color: var(--hive-fg, #e6edf3);
-  font-family: var(--hive-mono);
-  font-size: 10px;
-  line-height: 1.5;
-  cursor: text;
-  user-select: text;
 }
 
 .hive-queen-output {
@@ -1045,8 +1043,7 @@ const PANEL_STYLES = `.hive { position: relative; }
 .hive-plan-hint,
 .hive-limits-description,
 .hive-limits-hint,
-.hive-queen-text,
-.hive-queen-exit { max-width: 76ch; line-height: 1.55; }
+.hive-queen-text { max-width: 76ch; line-height: 1.55; }
 
 .hive-empty,
 .hive-filter-empty,
@@ -1252,9 +1249,11 @@ export const messages = Object.freeze({
     "init.output": "stdout",
     "init.noOutput": "(no output)",
     "init.queen": "This session's input now routes to the Queen (it splits tasks, it does not do the work).",
-    "init.queenExit": "Exit from the chat window:",
-    "init.queenCommand": "/queen off",
     "init.queenOutput": "Initialisation output",
+    "queen.dismiss": "Dismiss",
+    "queen.dismissAria": "Dismiss the Queen notice for this repository",
+    "help.queen": "Queen mode",
+    "help.queenDesc": "Type /queen off to exit. After exiting, this session returns to normal coding mode. Hiding the notice does not change Queen mode.",
     "queen.status.active": "Queen active",
     "queen.status.inactive": "Queen not active",
     "queen.source.auto": "auto",
@@ -1447,9 +1446,11 @@ export const messages = Object.freeze({
     "init.output": "标准输出",
     "init.noOutput": "（无输出）",
     "init.queen": "本会话输入框已接入女王模式（女王只拆解任务，不亲自干活）。",
-    "init.queenExit": "退出请在聊天窗口输入：",
-    "init.queenCommand": "/queen off",
     "init.queenOutput": "初始化输出",
+    "queen.dismiss": "关闭提示",
+    "queen.dismissAria": "关闭这个仓库的女王提示",
+    "help.queen": "女王模式",
+    "help.queenDesc": "输入 /queen off 退出，退出后本会话恢复普通编码模式；关闭提示不影响女王状态。",
     "queen.status.active": "女王已接管",
     "queen.status.inactive": "女王未接管",
     "queen.source.auto": "自动",
@@ -2261,6 +2262,7 @@ export function mount(root, options = {}) {
   let initRequestSeq = 0;
   let queenNotice = false;
   let queenBusy = false;
+  const queenDismissedFallback = new Set();
   let supervisorData = [];
   let supervisorRequest = null;
   let limitsOverlay = null;
@@ -2325,15 +2327,11 @@ export function mount(root, options = {}) {
 
   const freezeSlot = element(doc, "div", "hive-freeze-slot");
 
-  // Queen-mode notice, shown only after a successful init in this mount.
+  // Queen-mode notice, driven by snapshot.queen.
   const queenHint = element(doc, "section", "hive-queen-hint");
   setAttr(queenHint, "role", "status");
+  const queenBody = element(doc, "div", "hive-queen-body");
   const queenHintText = element(doc, "div", "hive-queen-text", "");
-  const queenExit = element(doc, "div", "hive-queen-exit");
-  const queenExitText = element(doc, "span", "hive-queen-exit-text", "");
-  const queenCommand = element(doc, "code", "hive-queen-command", "");
-  queenExit.appendChild(queenExitText);
-  queenExit.appendChild(queenCommand);
   const queenOffer = element(doc, "div", "hive-queen-offer is-hidden");
   const queenTakeoverButton = element(doc, "button", "hive-btn hive-queen-takeover", translate("queen.takeover"));
   setAttr(queenTakeoverButton, "type", "button");
@@ -2348,10 +2346,18 @@ export function mount(root, options = {}) {
   const queenOutputPre = element(doc, "pre", "hive-output-pre", "");
   queenOutputDetails.appendChild(queenOutputSummary);
   queenOutputDetails.appendChild(queenOutputPre);
-  queenHint.appendChild(queenHintText);
-  queenHint.appendChild(queenOffer);
-  queenHint.appendChild(queenExit);
-  queenHint.appendChild(queenOutputDetails);
+  queenBody.appendChild(queenHintText);
+  queenBody.appendChild(queenOffer);
+  queenBody.appendChild(queenOutputDetails);
+  const queenDismissButton = element(doc, "button", "hive-btn hive-btn-ghost hive-queen-dismiss is-hidden", "×");
+  setAttr(queenDismissButton, "type", "button");
+  setAttr(queenDismissButton, "title", translate("queen.dismissAria"));
+  setAttr(queenDismissButton, "aria-label", translate("queen.dismissAria"));
+  queenDismissButton.addEventListener("click", () => {
+    dismissQueenNotice();
+  });
+  queenHint.appendChild(queenBody);
+  queenHint.appendChild(queenDismissButton);
 
   const main = element(doc, "main", "hive-main");
 
@@ -2597,6 +2603,8 @@ export function mount(root, options = {}) {
         body.appendChild(item);
       }
     }
+    body.appendChild(element(doc, "div", "hive-help-section", translate("help.queen")));
+    body.appendChild(element(doc, "div", "hive-help-desc hive-help-queen", translate("help.queenDesc")));
     body.appendChild(element(doc, "div", "hive-help-hint", translate("help.hint")));
   }
 
@@ -3665,11 +3673,57 @@ export function mount(root, options = {}) {
     initOutputPre.textContent = initOutput && initOutput.stdout ? initOutput.stdout : translate("init.noOutput");
   }
 
+  function queenStorage() {
+    try {
+      const storage = view && view.localStorage;
+      if (storage && typeof storage.getItem === "function" && typeof storage.setItem === "function") {
+        return storage;
+      }
+    } catch {
+      // A blocked localStorage must not break the panel.
+    }
+    return null;
+  }
+
+  function queenDismissStorageKey(repo) {
+    return QUEEN_DISMISS_KEY + "=" + repo;
+  }
+
+  function isQueenNoticeDismissed(repo) {
+    if (!repo) return false;
+    if (queenDismissedFallback.has(repo)) return true;
+    const storage = queenStorage();
+    if (!storage) return false;
+    try {
+      if (storage.getItem(queenDismissStorageKey(repo)) !== null) return true;
+      return storage.getItem(QUEEN_DISMISS_KEY) === repo;
+    } catch {
+      return false;
+    }
+  }
+
+  function dismissQueenNotice() {
+    const repo = lastModel ? lastModel.repo : "";
+    if (!repo) return;
+    queenDismissedFallback.add(repo);
+    const storage = queenStorage();
+    if (storage) {
+      try {
+        storage.setItem(queenDismissStorageKey(repo), "1");
+        storage.setItem(QUEEN_DISMISS_KEY, repo);
+      } catch {
+        // The in-memory fallback above still hides it for this mount.
+      }
+    }
+    if (!destroyed && lastModel) renderQueenHint(lastModel);
+  }
+
   function renderQueenHint(model) {
     const initialised = Boolean(model && model.initialised !== false);
     const state = model && isRecord(model.queen) ? model.queen : null;
     const active = state ? state.active === true : Boolean(queenNotice);
-    const show = initialised && Boolean(state || queenNotice);
+    const dismissed = active && isQueenNoticeDismissed(model ? model.repo : "");
+    const show = initialised && Boolean(state || queenNotice) && !dismissed;
     const offer = show && !active;
 
     if (initialised && state) {
@@ -3698,15 +3752,16 @@ export function mount(root, options = {}) {
     queenHint.className = "hive-queen-hint" + (show ? " is-visible" : "") + (offer ? " is-offer" : "");
     queenHintText.textContent = active ? translate("init.queen") : translate("queen.offer");
     queenOffer.className = "hive-queen-offer" + (offer ? "" : " is-hidden");
+    queenDismissButton.className =
+      "hive-btn hive-btn-ghost hive-queen-dismiss" + (active && show ? "" : " is-hidden");
+    setAttr(queenDismissButton, "title", translate("queen.dismissAria"));
+    setAttr(queenDismissButton, "aria-label", translate("queen.dismissAria"));
     queenTakeoverButton.disabled = queenBusy;
     queenTakeoverButton.textContent = queenBusy ? translate("queen.takeoverBusy") : translate("queen.takeover");
     const takeoverAria = queenBusy ? translate("queen.takeoverBusy") : translate("queen.takeoverAria");
     setAttr(queenTakeoverButton, "title", takeoverAria);
     setAttr(queenTakeoverButton, "aria-label", takeoverAria);
 
-    queenExit.className = "hive-queen-exit" + (active ? "" : " is-hidden");
-    queenExitText.textContent = translate("init.queenExit");
-    queenCommand.textContent = translate("init.queenCommand");
     queenOutputSummary.textContent = translate("init.queenOutput");
     setAttr(queenOutputSummary, "title", translate("init.queenOutput"));
     const output = initOutput && initOutput.stdout ? initOutput.stdout : translate("init.noOutput");

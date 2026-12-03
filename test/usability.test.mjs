@@ -115,8 +115,29 @@ function createHarness() {
 
   doc.head = makeNode("head");
   doc.documentElement = makeNode("html");
+  const stored = new Map();
+  view.localStorage = {
+    getItem(key) {
+      return stored.has(String(key)) ? stored.get(String(key)) : null;
+    },
+    setItem(key, value) {
+      stored.set(String(key), String(value));
+    },
+    removeItem(key) {
+      stored.delete(String(key));
+    },
+    clear() {
+      stored.clear();
+    },
+    key(index) {
+      return [...stored.keys()][index] ?? null;
+    },
+    get length() {
+      return stored.size;
+    },
+  };
   const root = makeNode("div");
-  return { doc, root, intervals, cleared };
+  return { doc, root, view, intervals, cleared };
 }
 
 function collectText(node) {
@@ -644,16 +665,14 @@ test("an uninitialised repo shows the init card, progress, stdout and queen hint
   const hint = byClass(harness.root, "hive-queen-hint")[0];
   assert.ok(hint.className.includes("is-visible"));
   const hintText = collectText(hint);
-  assert.ok(hintText.includes("/queen off"));
+  assert.ok(!hintText.includes("/queen off"));
+  assert.ok(!hintText.includes(messages.en["queen.dismiss"]));
   assert.ok(hintText.includes("hive init complete"));
   assert.ok(byClass(hint, "hive-queen-text")[0].textContent.includes("input now routes"));
-  const exit = byClass(hint, "hive-queen-exit")[0];
-  assert.ok(exit, "queen hint must show the exit line separately");
-  const command = byClass(hint, "hive-queen-command")[0];
-  assert.equal(command.tagName, "CODE");
-  assert.equal(command.textContent, "/queen off");
-  assert.equal(command.listeners.size, 0);
-  assert.ok(!command.className.includes("btn"));
+  const dismiss = byClass(hint, "hive-queen-dismiss")[0];
+  assert.ok(dismiss, "active queen notice must expose a dismiss control");
+  assert.equal(dismiss.textContent, "×");
+  assert.equal(dismiss.listeners.size > 0, true);
   assert.ok(byClass(harness.root, "hive-card").length > 0);
 
   panel.destroy();
@@ -1084,8 +1103,8 @@ test("a stale overlay style tag is refreshed on mount", async () => {
 
   assert.ok(byClass(harness.root, "hive-init-button").length > 0);
   assert.ok(stale.textContent.includes(".hive-init-pane"));
-  assert.ok(stale.textContent.includes(".hive-queen-exit"));
-  assert.ok(stale.textContent.includes(".hive-queen-command"));
+  assert.ok(stale.textContent.includes(".hive-queen-dismiss"));
+  assert.ok(stale.textContent.includes(".hive-queen-body"));
   assert.equal(harness.doc.head.children.filter((child) => child.tagName === "STYLE").length, 1);
   panel.destroy();
 });
@@ -1136,7 +1155,7 @@ test("oldestPending objects render elapsed time and a monospace id", async () =>
   panel.destroy();
 });
 
-test("queen snapshots show the active header badge and exit hint", async () => {
+test("queen snapshots show the active header badge and dismiss control", async () => {
   const harness = createHarness();
   const snapshot = createSnapshot();
   snapshot.queen = { active: true, source: "auto", repo: snapshot.repo };
@@ -1156,8 +1175,12 @@ test("queen snapshots show the active header badge and exit hint", async () => {
   assert.ok(hint.className.includes("is-visible"));
   assert.ok(!hint.className.includes("is-offer"));
   assert.ok(byClass(hint, "hive-queen-offer")[0].className.includes("is-hidden"));
-  assert.ok(collectText(hint).includes("/queen off"));
-  assert.equal(byClass(hint, "hive-queen-command")[0].tagName, "CODE");
+  const hintText = collectText(hint);
+  assert.ok(!hintText.includes("/queen off"));
+  assert.ok(!hintText.includes("Exit from the chat window"));
+  const dismiss = byClass(hint, "hive-queen-dismiss")[0];
+  assert.ok(!dismiss.className.includes("is-hidden"));
+  assert.equal(dismiss.textContent, "×");
 
   panel.destroy();
 });
@@ -1198,6 +1221,7 @@ test("an inactive queen offers takeover even when the panel is read-only", async
   assert.ok(hint.className.includes("is-offer"));
   const offer = byClass(hint, "hive-queen-offer")[0];
   assert.ok(!offer.className.includes("is-hidden"));
+  assert.ok(byClass(hint, "hive-queen-dismiss")[0].className.includes("is-hidden"));
   const takeover = byClass(hint, "hive-queen-takeover")[0];
   assert.equal(takeover.textContent, "Let the Queen take over");
   assert.equal(takeover.disabled, false);
@@ -1238,5 +1262,59 @@ test("uninitialised repos hide queen status and takeover", async () => {
   assert.ok(!byClass(harness.root, "hive-queen-hint")[0].className.includes("is-visible"));
   assert.ok(byClass(harness.root, "hive-queen-offer")[0].className.includes("is-hidden"));
 
+  panel.destroy();
+});
+
+test("dismissing the queen notice persists per repository", async () => {
+  const harness = createHarness();
+  const snapshotA = createSnapshot();
+  snapshotA.repo = "/repo/a";
+  snapshotA.queen = { active: true, source: "auto", repo: "/repo/a" };
+  const snapshotB = createSnapshot();
+  snapshotB.repo = "/repo/b";
+  snapshotB.queen = { active: true, source: "manual", repo: "/repo/b" };
+  const fetch = async (url) => {
+    const textUrl = String(url);
+    if (textUrl.includes("/api/hive-runner")) throw new Error("no supervisor");
+    if (textUrl.endsWith("/snapshot")) return response(snapshotA);
+    throw new Error("unexpected url: " + textUrl);
+  };
+  const first = mount(harness.root, { fetch, intervalMs: 60000 });
+  await settle();
+  const hint = byClass(harness.root, "hive-queen-hint")[0];
+  assert.ok(hint.className.includes("is-visible"));
+  byClass(hint, "hive-queen-dismiss")[0].dispatch("click");
+  assert.ok(!hint.className.includes("is-visible"));
+  assert.ok(byClass(harness.root, "hive-queen-badge")[0].className.includes("is-active"));
+  assert.equal(harness.view.localStorage.getItem("hive.queenNoticeDismissed=/repo/a"), "1");
+  assert.equal(harness.view.localStorage.getItem("hive.queenNoticeDismissed"), "/repo/a");
+  first.destroy();
+
+  const second = mount(harness.root, { fetch, intervalMs: 60000 });
+  await settle();
+  assert.ok(!byClass(harness.root, "hive-queen-hint")[0].className.includes("is-visible"));
+
+  second.setSnapshot(snapshotB);
+  assert.ok(byClass(harness.root, "hive-queen-hint")[0].className.includes("is-visible"));
+  assert.ok(byClass(harness.root, "hive-queen-dismiss")[0].className.includes("is-hidden") === false);
+  second.destroy();
+});
+
+test("the menu documents queen exit and notice dismissal", async () => {
+  const harness = createHarness();
+  const snapshot = createSnapshot();
+  snapshot.queen = { active: true, source: "auto", repo: snapshot.repo };
+  const panel = mount(harness.root, {
+    fetch: snapshotFetch(snapshot, async () => response({ ok: true, stdout: "", stderr: "" })),
+    intervalMs: 60000,
+  });
+  await settle();
+  byClass(harness.root, "hive-menu-trigger")[0].dispatch("click");
+  const help = byClass(harness.root, "hive-help")[0];
+  const text = collectText(help);
+  assert.ok(text.includes("Queen mode"));
+  assert.ok(text.includes("Type /queen off to exit"));
+  assert.ok(text.includes("normal coding mode"));
+  assert.ok(text.includes("does not change Queen mode"));
   panel.destroy();
 });
