@@ -987,12 +987,18 @@ test("agent concurrency settings edit per-role limits and save through op=limits
   for (const expected of ["coder", "reviewer", "2", "4"]) {
     assert.ok(dialogText.includes(expected), "settings panel is missing " + expected);
   }
-  const actions = byClass(dialog, "hive-settings-actions")[0];
-  assert.equal(actions.children.length, 2);
-  assert.ok(actions.children[0].className.includes("hive-settings-add-role"));
-  assert.ok(actions.children[0].className.includes("hive-settings-secondary"));
-  assert.ok(actions.children[1].className.includes("hive-settings-save"));
-  assert.ok(actions.children[1].className.includes("hive-settings-primary"));
+  const roleActions = byClass(dialog, "hive-settings-role-actions")[0];
+  assert.ok(roleActions, "the add-role form has its own action row");
+  assert.equal(roleActions.children.length, 1);
+  assert.ok(roleActions.children[0].className.includes("hive-settings-add-role"));
+  assert.ok(roleActions.children[0].className.includes("hive-settings-secondary"));
+  const limitsActions = byClass(dialog, "hive-settings-limits-actions")[0];
+  assert.ok(limitsActions, "the limits form has its own action row");
+  assert.equal(limitsActions.children.length, 1);
+  assert.ok(limitsActions.children[0].className.includes("hive-settings-save"));
+  assert.ok(limitsActions.children[0].className.includes("hive-settings-primary"));
+  assert.equal(byClass(dialog, "hive-settings-actions").length, 0, "forms must not share one footer bar");
+  assert.equal(byClass(dialog, "hive-dialog-foot").length, 0, "the settings dialog has no shared footer");
 
   inputs[0].value = "7";
   buttonByText(dialog, "Save limits").dispatch("click");

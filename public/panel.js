@@ -1255,15 +1255,16 @@ const PANEL_STYLES = `.hive { position: relative; }
   .hive-toast { right: 8px; bottom: 8px; width: calc(100% - 16px); }
 }
 
-.hive-settings-actions {
+.hive-settings-form-actions {
   display: flex;
   align-items: center;
   justify-content: flex-end;
   gap: 8px;
   width: 100%;
+  margin-top: 2px;
 }
 
-.hive-settings-actions .hive-btn {
+.hive-settings-form-actions .hive-btn {
   display: inline-flex;
   flex: 0 0 auto;
   align-items: center;
@@ -1274,6 +1275,11 @@ const PANEL_STYLES = `.hive { position: relative; }
   border-radius: 7px;
   font-size: 11.5px;
   line-height: 1;
+}
+
+.hive-settings-form-actions .hive-btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
 }
 
 .hive-settings-primary {
@@ -1300,19 +1306,9 @@ const PANEL_STYLES = `.hive { position: relative; }
   color: var(--hive-fg, #e6edf3);
 }
 
-.hive-settings-actions .hive-btn:disabled {
+.hive-settings-form-actions .hive-btn:disabled {
   opacity: 0.55;
   cursor: not-allowed;
-}
-
-@media (max-width: 420px) {
-  .hive-settings-actions { justify-content: stretch; }
-  .hive-settings-actions .hive-btn { flex: 1 1 0; }
-}
-
-@container hiveboard (max-width: 419px) {
-  .hive-settings-actions { justify-content: stretch; }
-  .hive-settings-actions .hive-btn { flex: 1 1 0; }
 }
 
 .hive-card-scrim { padding: 12px; }
@@ -3656,7 +3652,12 @@ export function mount(root, options = {}) {
 
     const roleErrorNode = element(doc, "div", "hive-limits-error is-hidden", "");
     roleSection.appendChild(roleErrorNode);
-    const addRoleButton = element(doc, "button", "hive-btn hive-settings-add-role", translate("settings.addRoleButton"));
+    const addRoleButton = element(
+      doc,
+      "button",
+      "hive-btn hive-settings-add-role hive-settings-secondary",
+      translate("settings.addRoleButton"),
+    );
     setAttr(addRoleButton, "type", "button");
     setAttr(addRoleButton, "title", translate("settings.addRoleAria"));
     setAttr(addRoleButton, "aria-label", translate("settings.addRoleAria"));
@@ -3664,6 +3665,9 @@ export function mount(root, options = {}) {
     addRoleButton.addEventListener("click", () => {
       void saveRole();
     });
+    const roleActions = element(doc, "div", "hive-settings-form-actions hive-settings-role-actions");
+    roleActions.appendChild(addRoleButton);
+    roleSection.appendChild(roleActions);
     if (!writable) {
       roleNameInput.disabled = true;
       adapterInput.disabled = true;
@@ -3714,18 +3718,12 @@ export function mount(root, options = {}) {
 
     const errorNode = element(doc, "div", "hive-limits-error is-hidden", "");
     limitsSection.appendChild(errorNode);
-    body.appendChild(limitsSection);
-
-    const queenSection = element(doc, "section", "hive-settings-section");
-    queenSection.appendChild(element(doc, "div", "hive-settings-section-title", translate("help.queen")));
-    queenSection.appendChild(element(doc, "div", "hive-help-desc hive-help-queen", translate("help.queenDesc")));
-    body.appendChild(queenSection);
-    dialog.appendChild(body);
-
-    const foot = element(doc, "div", "hive-dialog-foot");
-    const settingsActions = element(doc, "div", "hive-settings-actions");
-    addRoleButton.className = "hive-btn hive-settings-add-role hive-settings-secondary";
-    const saveButton = element(doc, "button", "hive-btn hive-settings-save hive-settings-primary", translate("settings.saveLimits"));
+    const saveButton = element(
+      doc,
+      "button",
+      "hive-btn hive-settings-save hive-settings-primary",
+      translate("settings.saveLimits"),
+    );
     setAttr(saveButton, "type", "button");
     setAttr(saveButton, "title", translate("limits.saveAria").replace("{repo}", repo));
     setAttr(saveButton, "aria-label", translate("limits.saveAria").replace("{repo}", repo));
@@ -3733,10 +3731,16 @@ export function mount(root, options = {}) {
     saveButton.addEventListener("click", () => {
       void saveBeeCounts();
     });
-    settingsActions.appendChild(addRoleButton);
-    settingsActions.appendChild(saveButton);
-    foot.appendChild(settingsActions);
-    dialog.appendChild(foot);
+    const limitsActions = element(doc, "div", "hive-settings-form-actions hive-settings-limits-actions");
+    limitsActions.appendChild(saveButton);
+    limitsSection.appendChild(limitsActions);
+    body.appendChild(limitsSection);
+
+    const queenSection = element(doc, "section", "hive-settings-section");
+    queenSection.appendChild(element(doc, "div", "hive-settings-section-title", translate("help.queen")));
+    queenSection.appendChild(element(doc, "div", "hive-help-desc hive-help-queen", translate("help.queenDesc")));
+    body.appendChild(queenSection);
+    dialog.appendChild(body);
 
     overlay.appendChild(dialog);
     frame.appendChild(overlay);
