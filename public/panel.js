@@ -2050,6 +2050,9 @@ export const messages = Object.freeze({
     "drawer.removeClaimed": "A claimed task must be released or reopened before it can be deleted.",
     "drawer.rawJson": "raw json",
     "drawer.lastRun": "Last run",
+    "drawer.runOverlaps": "Also writing",
+    "drawer.runLessons": "Read {count} lessons",
+    "drawer.runNoLessons": "No lessons to read",
     "drawer.noRuns": "No runs yet",
     "drawer.copyOutput": "Copy output",
     "drawer.openChat": "Open agent chat",
@@ -2289,6 +2292,9 @@ export const messages = Object.freeze({
     "drawer.removeClaimed": "已认领的任务必须先释放或重开才能删除。",
     "drawer.rawJson": "原始 JSON",
     "drawer.lastRun": "最近一次执行",
+    "drawer.runOverlaps": "同时写入",
+    "drawer.runLessons": "读取了 {count} 条经验",
+    "drawer.runNoLessons": "没有可读取的经验",
     "drawer.noRuns": "还没有执行记录",
     "drawer.copyOutput": "复制输出",
     "drawer.openChat": "打开智能体对话",
@@ -2502,11 +2508,55 @@ function normalizeScope(scope) {
 }
 
 /**
+ * Normalize the optional `overlaps` announcements of a run record: other agents
+ * have declared they are writing the same paths too. An entry without a
+ * non-empty agent is dropped; a missing or malformed list is empty, so the
+ * drawer renders no overlap row.
+ * @param {unknown} value
+ * @returns {Array<{key:string,agent:string,task:string,expiresAt:string}>}
+ */
+function normalizeOverlaps(value) {
+  const overlaps = [];
+  for (const entry of asArray(value)) {
+    if (!isRecord(entry)) continue;
+    const agent = asString(entry.agent);
+    if (agent.trim() === "") continue;
+    overlaps.push({
+      key: asString(entry.key),
+      agent,
+      task: asString(entry.task),
+      expiresAt: asString(entry.expiresAt),
+    });
+  }
+  return overlaps;
+}
+
+/**
+ * Normalize the optional `lessons` recall summary of a run record. A missing
+ * or malformed record is null; a count-only, scopes-only or error-only record
+ * survives so the drawer can still render its "no lessons" line.
+ * @param {unknown} value
+ * @returns {null|{count:number,scopes:string[],error?:string}}
+ */
+function normalizeLessons(value) {
+  if (!isRecord(value)) return null;
+  const lessons = {
+    count: asCount(value.count, 0),
+    scopes: asArray(value.scopes)
+      .map((scope) => asString(scope))
+      .filter((scope) => scope.trim() !== ""),
+  };
+  const error = asString(value.error);
+  if (error !== "") lessons.error = error;
+  return lessons;
+}
+
+/**
  * Normalize `lastRun` (written by hive-runner to .hive/runs/<cardId>.json).
  * A missing record is null; a malformed one is dropped instead of leaking
  * half-parsed values into the drawer.
  * @param {unknown} value
- * @returns {null|{agent:string,startedAt:string,endedAt:string,status:string,commit:string,exitCode:number|null,sessionId:string,output:string}}
+ * @returns {null|{agent:string,startedAt:string,endedAt:string,status:string,commit:string,exitCode:number|null,sessionId:string,output:string,overlaps:Array<{key:string,agent:string,task:string,expiresAt:string}>,lessons:null|{count:number,scopes:string[],error?:string}}}
  */
 function normalizeLastRun(value) {
   if (!isRecord(value)) return null;
@@ -2523,6 +2573,10 @@ function normalizeLastRun(value) {
     // navigate can open that conversation, an older record simply has none.
     sessionId: asString(value.sessionId),
     output: asString(value.output),
+    // Merge-on-commit announcements from the other writers of these paths.
+    overlaps: normalizeOverlaps(value.overlaps),
+    // Memory recall summary: how many lessons the worker read before its run.
+    lessons: normalizeLessons(value.lessons),
   };
 }
 
@@ -5078,8 +5132,10 @@ export function mount(root, options = {}) {
    * The card drawer's "Last run" block. With no record it is one muted line;
    * with a record it shows status, agent, timestamps and the short commit above
    * the worker output (monospace, internally scrollable) and a copy button.
-   * A record whose worker Session is known, on a host that provides
-   * `openSession`, also gets the "Open agent chat" button.
+   * A record with overlapping writers adds one "Also writing" row, a record with
+   * a lessons summary adds one recall row, and a record whose worker Session is
+   * known, on a host that provides `openSession`, also gets the "Open agent
+   * chat" button.
    * @param {object|null} run - normalized `lastRun` (see normalizeLastRun)
    * @returns {HTMLElement}
    */
@@ -5099,6 +5155,30 @@ export function mount(root, options = {}) {
     const meta = element(doc, "div", "hive-card-run-meta", metaPartsText);
     setAttr(meta, "title", metaPartsText);
     section.appendChild(meta);
+    // Merge-on-commit: the other agents that announced the same paths. Invalid
+    // entries are dropped by normalizeLastRun, duplicates collapse to one name,
+    // and no overlapping writer means no row at all.
+    const writers = [];
+    for (const overlap of run.overlaps) {
+      const agent = asString(overlap.agent);
+      if (agent !== "" && !writers.includes(agent)) writers.push(agent);
+    }
+    if (writers.length > 0) {
+      const overlapsLabel = translate("drawer.runOverlaps");
+      // The zh dictionary copy uses the full-width colon elsewhere in the panel.
+      const separator = /[\u4e00-\u9fff]/.test(overlapsLabel) ? "：" : ": ";
+      section.appendChild(
+        element(doc, "div", "hive-card-run-meta", overlapsLabel + separator + writers.join(", ")),
+      );
+    }
+    // Memory recall: the worker always reports whether it read lessons, so the
+    // block keeps one line even when the record predates that field.
+    const lessonCount = run.lessons ? asCount(run.lessons.count, 0) : 0;
+    const lessonsText =
+      lessonCount > 0
+        ? translate("drawer.runLessons").replace("{count}", String(lessonCount))
+        : translate("drawer.runNoLessons");
+    section.appendChild(element(doc, "div", "hive-card-run-meta", lessonsText));
     section.appendChild(element(doc, "pre", "hive-card-run-output", run.output));
     const foot = element(doc, "div", "hive-card-run-foot");
     const copy = element(doc, "button", "hive-btn hive-btn-ghost hive-card-run-copy", translate("drawer.copyOutput"));

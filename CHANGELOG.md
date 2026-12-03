@@ -1,3 +1,20 @@
+## [0.4.2] - 2026-12-04
+
+### Added
+
+- The card drawer's "Last run" block shows merge-on-commit announcements: when the
+  run record carries `overlaps`, one "Also writing" (同时写入) row lists the other
+  agents that announced the same paths, each agent once and joined with ", ".
+- The same block reports the worker's memory recall from the run record's
+  `lessons` summary: "Read N lessons" (读取了 N 条经验) when the count is positive,
+  otherwise "No lessons to read" (没有可读取的经验).
+
+### Tests
+
+- The dictionary test asserts all new en/zh copy; the usability suite covers an
+  overlapping record (duplicate agent collapsed, quiet record adds no row) and the
+  recall count/empty cases, including the zh row copy.
+
 ## [0.4.1] - 2026-12-04
 
 ### Fixed

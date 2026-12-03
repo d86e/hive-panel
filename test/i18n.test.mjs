@@ -199,6 +199,12 @@ test("en and zh dictionaries carry the same keys", () => {
   assert.equal(messages.en["drawer.noRuns"], "No runs yet");
   assert.equal(messages.en["drawer.copyOutput"], "Copy output");
   assert.equal(messages.en["drawer.openChat"], "Open agent chat");
+  assert.equal(messages.zh["drawer.runOverlaps"], "同时写入");
+  assert.equal(messages.en["drawer.runOverlaps"], "Also writing");
+  assert.equal(messages.zh["drawer.runLessons"], "读取了 {count} 条经验");
+  assert.equal(messages.en["drawer.runLessons"], "Read {count} lessons");
+  assert.equal(messages.zh["drawer.runNoLessons"], "没有可读取的经验");
+  assert.equal(messages.en["drawer.runNoLessons"], "No lessons to read");
 });
 
 test("without a translator the panel stays on the built-in English copy", async () => {
@@ -271,3 +277,83 @@ test("the disconnected status follows the active language", async () => {
   assert.ok(collectText(root).includes("连接断开"));
   panel.destroy();
 });
+
+test("the last-run overlaps and lessons rows follow the locale", async () => {
+  const locale = createLocale();
+  const doc = createDocument();
+  const root = doc.createElement("div");
+  const snapshot = {
+    ...SNAPSHOT,
+    tasks: [
+      {
+        id: "t-1",
+        title: "First card",
+        state: "pending",
+        role: "coder",
+        lastRun: {
+          agent: "agent-a",
+          status: "done",
+          output: "",
+          overlaps: [
+            { key: "src/a.ts", agent: "agent-b", task: "t-2", expiresAt: "2026-12-04T07:00:00.000Z" },
+            { key: "src/a.ts", agent: "agent-b", task: "t-3", expiresAt: "2026-12-04T07:00:00.000Z" },
+            { key: "src/a.ts", agent: "agent-c", task: "t-4", expiresAt: "2026-12-04T07:00:00.000Z" },
+          ],
+          lessons: { count: 2, scopes: ["docs/a.md"] },
+        },
+      },
+    ],
+  };
+  const panel = mount(root, {
+    fetch: okFetch(snapshot),
+    intervalMs: 60000,
+    t: locale.t,
+    subscribeLocale: locale.subscribeLocale,
+  });
+  await settle();
+  const card = findClass(root, "hive-card");
+  assert.ok(card, "a card should render");
+  card.listeners.get("click")[0]();
+
+  const english = collectText(root);
+  assert.ok(english.includes("Also writing: agent-b, agent-c"), "the en row lists each unique writer");
+  assert.ok(english.includes("Read 2 lessons"), "the en lesson count is rendered");
+
+  locale.set("zh");
+  const chinese = collectText(root);
+  assert.ok(chinese.includes("同时写入：agent-b, agent-c"), "the zh row lists each unique writer");
+  assert.ok(chinese.includes("读取了 2 条经验"), "the zh lesson count is rendered");
+  panel.destroy();
+});
+
+test("a last run without lessons renders the zh no-lessons copy", async () => {
+  const locale = createLocale();
+  locale.set("zh");
+  const doc = createDocument();
+  const root = doc.createElement("div");
+  const snapshot = {
+    ...SNAPSHOT,
+    tasks: [
+      {
+        id: "t-1",
+        title: "First card",
+        state: "pending",
+        role: "coder",
+        lastRun: { agent: "agent-a", status: "done", output: "" },
+      },
+    ],
+  };
+  const panel = mount(root, {
+    fetch: okFetch(snapshot),
+    intervalMs: 60000,
+    t: locale.t,
+    subscribeLocale: locale.subscribeLocale,
+  });
+  await settle();
+  const card = findClass(root, "hive-card");
+  assert.ok(card, "a card should render");
+  card.listeners.get("click")[0]();
+  assert.ok(collectText(root).includes("没有可读取的经验"), "a record without lessons shows the zh empty copy");
+  panel.destroy();
+});
+

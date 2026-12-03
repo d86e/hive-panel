@@ -1829,6 +1829,79 @@ test("a running card with a worker Session shows the Open agent chat button", as
   panel.destroy();
 });
 
+test("a last run with overlapping writers shows one Also writing row", async () => {
+  const harness = createHarness();
+  const snapshot = createSnapshot();
+  snapshot.tasks[0].lastRun = {
+    cardId: "t-1",
+    agent: "dsh",
+    status: "done",
+    output: "",
+    overlaps: [
+      { key: "src/a.ts", agent: "agent-b", task: "t-2", expiresAt: "2026-12-04T07:00:00.000Z" },
+      { key: "src/a.ts", agent: "agent-b", task: "t-3", expiresAt: "2026-12-04T07:00:00.000Z" },
+      { key: "src/b.ts", agent: "agent-c", task: "t-4", expiresAt: "2026-12-04T07:00:00.000Z" },
+      { key: "src/c.ts", agent: "", task: "t-5", expiresAt: "2026-12-04T07:00:00.000Z" },
+    ],
+  };
+  const panel = mount(harness.root, {
+    fetch: snapshotFetch(snapshot, async () => response({ ok: true, stdout: "", stderr: "" })),
+    intervalMs: 60000,
+  });
+  await settle();
+
+  byClass(harness.root, "hive-card")[0].dispatch("click");
+  await settle();
+  const section = byClass(harness.root, "hive-card-run")[0];
+  assert.ok(section, "the last-run section renders");
+  const text = collectText(section);
+  assert.ok(text.includes("Also writing: agent-b, agent-c"), "two unique writers are listed once each");
+  assert.equal(text.includes("agent-b, agent-b"), false, "a duplicate announcement collapses to one name");
+  panel.destroy();
+
+  const quiet = createHarness();
+  const quietSnapshot = createSnapshot();
+  quietSnapshot.tasks[0].lastRun = { cardId: "t-1", agent: "dsh", status: "done", output: "" };
+  const second = mount(quiet.root, {
+    fetch: snapshotFetch(quietSnapshot, async () => response({ ok: true, stdout: "", stderr: "" })),
+    intervalMs: 60000,
+  });
+  await settle();
+  byClass(quiet.root, "hive-card")[0].dispatch("click");
+  await settle();
+  const quietSection = byClass(quiet.root, "hive-card-run")[0];
+  assert.equal(collectText(quietSection).includes("Also writing"), false, "no overlapping writer means no row");
+  second.destroy();
+});
+
+test("a last run reports how many lessons it read, or that none were available", async () => {
+  async function openRunSection(run) {
+    const harness = createHarness();
+    const snapshot = createSnapshot();
+    snapshot.tasks[0].lastRun = { cardId: "t-1", agent: "dsh", status: "done", output: "", ...run };
+    const panel = mount(harness.root, {
+      fetch: snapshotFetch(snapshot, async () => response({ ok: true, stdout: "", stderr: "" })),
+      intervalMs: 60000,
+    });
+    await settle();
+    byClass(harness.root, "hive-card")[0].dispatch("click");
+    await settle();
+    return { panel, section: byClass(harness.root, "hive-card-run")[0] };
+  }
+
+  const counted = await openRunSection({ lessons: { count: 2, scopes: ["docs/a.md"] } });
+  assert.ok(collectText(counted.section).includes("Read 2 lessons"), "a positive count is rendered");
+  counted.panel.destroy();
+
+  for (const run of [{ lessons: { count: 0 } }, { lessons: { error: "recall offline" } }, {}]) {
+    const empty = await openRunSection(run);
+    const text = collectText(empty.section);
+    assert.ok(text.includes("No lessons to read"), "no lessons uses the empty copy: " + JSON.stringify(run));
+    assert.equal(text.includes("Read 0 lessons"), false, "the count copy is never rendered for zero");
+    empty.panel.destroy();
+  }
+});
+
 test("a failed board read shows its diagnostic instead of the empty agents state", async () => {
   const harness = createHarness();
   const snapshot = createSnapshot();
