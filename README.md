@@ -79,7 +79,7 @@ initialised" to ready without treating it as an error.
 ## Write mode
 
 ```bash
-npx @d86e/hive-panel --repo ~/Codes/project --write
+npx @d86e/hive-panel --repo /path/to/repo --write
 ```
 
 Adds a freeze toggle, `New task` (add), `Give the Queen a goal` (plan),
