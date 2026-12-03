@@ -219,7 +219,7 @@ test("all action buttons expose dictionary tooltips and aria-labels", async () =
   const toolbar = byClass(harness.root, "hive-actions")[0];
   assert.ok(toolbar, "toolbar should render");
   const toolbarButtons = toolbar.children.filter((node) => node.tagName === "BUTTON");
-  assert.equal(toolbarButtons.length, 6);
+  assert.equal(toolbarButtons.length, 3);
   for (const button of toolbarButtons) {
     assert.ok(button.attributes.title, "toolbar button is missing title: " + button.textContent);
     assert.ok(button.attributes["aria-label"], "toolbar button is missing aria-label: " + button.textContent);
@@ -270,6 +270,7 @@ test("help popover explains actions, parameters and closes through scrim or Esca
   assert.ok(text.includes("Freeze:"), "help should explain freeze");
   assert.ok(text.includes("task actions"), "help should group task actions");
   assert.equal(byClass(harness.root, "hive-help-note").length, 0, "writable help has no read-only note");
+  assert.equal(buttons(help).some((button) => /run|learn|recall/i.test(button.textContent)), false);
   for (const button of buttons(help)) {
     assert.ok(button.attributes.title, "help button is missing title: " + button.textContent);
     assert.ok(button.attributes["aria-label"], "help button is missing aria-label: " + button.textContent);
@@ -406,7 +407,7 @@ test("the Queen goal dialog previews the plan and writes it with apply=true", as
   const toast = byClass(harness.root, "hive-toast")[0];
   assert.ok(toast, "success toast should appear");
   assert.ok(collectText(toast).includes("Tasks written"));
-  assert.ok(collectText(toast).includes("You can run a round now."));
+  assert.ok(collectText(toast).includes("The supervisor will pick them up automatically."));
 
   panel.destroy();
 });
@@ -569,6 +570,237 @@ test("state chips filter the narrow card list", async () => {
 
   const all = byClass(harness.root, "hive-stage-chip").find((chip) => chip.textContent.startsWith("all"));
   all.dispatch("click");
+  assert.ok(!byClass(harness.root, "hive-lane").some((lane) => lane.className.includes("is-filtered-out")));
+
+  panel.destroy();
+});
+
+test("an uninitialised repo shows the init card, progress, stdout and queen hint", async () => {
+  const harness = createHarness();
+  const base = createSnapshot();
+  const uninitialised = {
+    ...base,
+    initialised: false,
+    board: [],
+    tasks: [],
+    stats: null,
+    events: [],
+  };
+  let initialised = false;
+  let resolveInit;
+  const gate = new Promise((resolve) => { resolveInit = resolve; });
+  const calls = [];
+  const fetch = async (url, init = {}) => {
+    const textUrl = String(url);
+    if (textUrl.includes("/api/hive-runner")) throw new Error("no supervisor");
+    if (textUrl.endsWith("/snapshot")) {
+      return response(initialised ? { ...base, initialised: true } : uninitialised);
+    }
+    if (textUrl.endsWith("/actions/init")) {
+      calls.push(JSON.parse(init.body || "{}"));
+      return gate;
+    }
+    throw new Error("unexpected url: " + textUrl);
+  };
+  const panel = mount(harness.root, { fetch, intervalMs: 60000 });
+  await settle();
+
+  const frame = byClass(harness.root, "hive")[0];
+  assert.ok(frame.className.includes("is-uninitialised"));
+  const initCard = byClass(harness.root, "hive-init-card")[0];
+  assert.ok(initCard);
+  assert.ok(collectText(initCard).includes(base.repo));
+  assert.ok(collectText(initCard).includes(messages.en["init.title"]));
+  assert.equal(byClass(harness.root, "hive-actions")[0].children.filter((node) => node.tagName === "BUTTON").length, 0);
+
+  const initButton = byClass(harness.root, "hive-init-button")[0];
+  assert.equal(initButton.disabled, false);
+  initButton.dispatch("click");
+  assert.equal(initButton.disabled, true);
+  assert.equal(byClass(harness.root, "hive-init-progress")[0].className.includes("is-hidden"), false);
+
+  initialised = true;
+  resolveInit(response({ ok: true, code: 0, stdout: "hive init complete", stderr: "" }));
+  await settle();
+
+  assert.deepEqual(calls, [{}]);
+  assert.equal(frame.className.includes("is-uninitialised"), false);
+  const hint = byClass(harness.root, "hive-queen-hint")[0];
+  assert.ok(hint.className.includes("is-visible"));
+  const hintText = collectText(hint);
+  assert.ok(hintText.includes("/queen off"));
+  assert.ok(hintText.includes("hive init complete"));
+  assert.ok(byClass(harness.root, "hive-card").length > 0);
+
+  panel.destroy();
+});
+
+test("the init button is disabled with a reason in read-only mode", async () => {
+  const harness = createHarness();
+  const snapshot = createSnapshot();
+  snapshot.initialised = false;
+  snapshot.writable = false;
+  snapshot.board = [];
+  snapshot.tasks = [];
+  snapshot.stats = null;
+  snapshot.events = [];
+  const panel = mount(harness.root, {
+    fetch: snapshotFetch(snapshot, async () => response({ ok: true, stdout: "", stderr: "" })),
+    intervalMs: 60000,
+  });
+  await settle();
+
+  const button = byClass(harness.root, "hive-init-button")[0];
+  assert.equal(button.disabled, true);
+  assert.equal(button.getAttribute("aria-label"), messages.en["init.readOnlyAria"]);
+  assert.ok(collectText(byClass(harness.root, "hive-init-readonly")[0]).includes(messages.en["init.readOnly"]));
+  assert.equal(byClass(harness.root, "hive-actions")[0].children.filter((node) => node.tagName === "BUTTON").length, 0);
+
+  panel.destroy();
+});
+
+test("init failures stay in the card and show stderr plus stdout", async () => {
+  const harness = createHarness();
+  const base = createSnapshot();
+  const uninitialised = { ...base, initialised: false, board: [], tasks: [], stats: null, events: [] };
+  const panel = mount(harness.root, {
+    fetch: async (url) => {
+      const textUrl = String(url);
+      if (textUrl.includes("/api/hive-runner")) throw new Error("no supervisor");
+      if (textUrl.endsWith("/snapshot")) return response(uninitialised);
+      if (textUrl.endsWith("/actions/init")) {
+        return response({ ok: false, code: 1, stdout: "half-written", stderr: "init exploded" });
+      }
+      throw new Error("unexpected url: " + textUrl);
+    },
+    intervalMs: 60000,
+  });
+  await settle();
+
+  byClass(harness.root, "hive-init-button")[0].dispatch("click");
+  await settle();
+
+  const frame = byClass(harness.root, "hive")[0];
+  assert.ok(frame.className.includes("is-uninitialised"));
+  const error = byClass(harness.root, "hive-init-error")[0];
+  assert.ok(collectText(error).includes("init exploded"));
+  assert.ok(collectText(byClass(harness.root, "hive-init-output")[0]).includes("half-written"));
+  assert.equal(byClass(harness.root, "hive-init-button")[0].disabled, false);
+
+  panel.destroy();
+});
+
+test("supervisor status lists repositories and resumes a paused one", async () => {
+  const harness = createHarness();
+  const snapshot = createSnapshot();
+  let status = {
+    repos: [
+      { repo: "/repo/a", state: "running", running: 2 },
+      { repo: "/repo/b", state: "paused" },
+      { repo: "/repo/c", state: "backoff" },
+      { repo: "/repo/d", state: "idle" },
+    ],
+  };
+  let resumeBody = null;
+  const fetch = async (url, init = {}) => {
+    const textUrl = String(url);
+    if (textUrl.includes("/api/hive-runner")) {
+      if (textUrl.includes("op=resume")) {
+        resumeBody = JSON.parse(init.body || "{}");
+        status = {
+          repos: status.repos.map((row) => (row.repo === "/repo/b" ? { ...row, state: "idle" } : row)),
+        };
+        return response({ ok: true });
+      }
+      return response(status);
+    }
+    if (textUrl.endsWith("/snapshot")) return response(snapshot);
+    if (textUrl.includes("/actions/")) return response({ ok: true, stdout: "", stderr: "" });
+    throw new Error("unexpected url: " + textUrl);
+  };
+  const panel = mount(harness.root, { fetch, supervisorUrl: "/api/hive-runner", intervalMs: 60000 });
+  await settle();
+
+  const bar = byClass(harness.root, "hive-supervisor")[0];
+  assert.ok(!bar.className.includes("is-hidden"));
+  const text = collectText(bar);
+  for (const expected of ["running 2", "paused", "backoff", "idle", "/repo/a"]) {
+    assert.ok(text.includes(expected), "supervisor bar is missing " + expected);
+  }
+  const resume = buttonByText(bar, "resume");
+  assert.ok(resume, "paused repositories need a resume button");
+  assert.ok(resume.attributes.title.includes("/repo/b"));
+  assert.ok(resume.attributes["aria-label"].includes("/repo/b"));
+  resume.dispatch("click");
+  await settle();
+
+  assert.deepEqual(resumeBody, { repo: "/repo/b" });
+  const updated = byClass(harness.root, "hive-supervisor")[0];
+  assert.equal(buttonByText(updated, "resume"), undefined);
+
+  panel.destroy();
+});
+
+test("a missing supervisor status hides the strip silently", async () => {
+  const harness = createHarness();
+  const errors = [];
+  const panel = mount(harness.root, {
+    fetch: async (url) => {
+      const textUrl = String(url);
+      if (textUrl.includes("/api/hive-runner")) throw new Error("supervisor offline");
+      if (textUrl.endsWith("/snapshot")) return response(createSnapshot());
+      if (textUrl.includes("/actions/")) return response({ ok: true, stdout: "", stderr: "" });
+      throw new Error("unexpected url: " + textUrl);
+    },
+    intervalMs: 60000,
+    onError: (error) => errors.push(error),
+  });
+  await settle();
+
+  assert.equal(byClass(harness.root, "hive-supervisor")[0].className.includes("is-hidden"), true);
+  assert.equal(errors.length, 0);
+
+  panel.destroy();
+});
+
+test("a repo change resets the drawer, event expansion and state filter", async () => {
+  const harness = createHarness();
+  const snapshotA = createSnapshot();
+  snapshotA.events = Array.from({ length: 5 }, (_, index) => ({
+    ts: new Date(Date.UTC(2026, 11, 4, 3, 0, index)).toISOString(),
+    kind: "event-" + index,
+    task: "t-" + index,
+    actor: "w1",
+  }));
+  const snapshotB = createSnapshot();
+  snapshotB.repo = "/tmp/hive-other";
+  snapshotB.events = Array.from({ length: 5 }, (_, index) => ({
+    ts: new Date(Date.UTC(2026, 11, 4, 4, 0, index)).toISOString(),
+    kind: "other-" + index,
+    task: "u-" + index,
+    actor: "w2",
+  }));
+  const panel = mount(harness.root, {
+    fetch: snapshotFetch(snapshotA, async () => response({ ok: true, stdout: "", stderr: "" })),
+    intervalMs: 60000,
+  });
+  await settle();
+
+  byClass(harness.root, "hive-card")[0].dispatch("click");
+  assert.ok(byClass(harness.root, "hive-drawer").length > 0);
+  const pendingChip = byClass(harness.root, "hive-stage-chip").find((chip) => chip.textContent.startsWith("pending"));
+  pendingChip.dispatch("click");
+  byClass(harness.root, "hive-events-toggle")[0].dispatch("click");
+  assert.equal(byClass(harness.root, "hive-event").length, 5);
+
+  panel.setSnapshot(snapshotB);
+
+  assert.equal(byClass(harness.root, "hive-drawer").length, 0);
+  assert.equal(byClass(harness.root, "hive-event").length, 3);
+  assert.equal(byClass(harness.root, "hive-events-toggle")[0].attributes["aria-expanded"], "false");
+  const chips = byClass(harness.root, "hive-stage-chip");
+  const all = chips.find((chip) => chip.textContent.startsWith("all"));
+  assert.ok(all.className.includes("is-active"));
   assert.ok(!byClass(harness.root, "hive-lane").some((lane) => lane.className.includes("is-filtered-out")));
 
   panel.destroy();

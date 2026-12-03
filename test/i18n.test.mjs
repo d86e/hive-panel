@@ -156,7 +156,8 @@ test("en and zh dictionaries carry the same keys", () => {
   assert.equal(messages.en["action.add"], "New task");
   assert.equal(messages.zh["help.readOnly"], "面板以只读启动，加 --write 才有写操作按钮。");
   assert.equal(messages.zh["action.plan"], "给女王下目标");
-  assert.equal(messages.zh["action.run"], "跑一轮");
+  assert.equal(messages.zh["action.run"], undefined);
+  assert.equal(messages.zh["help.action.run"], undefined);
   assert.equal(messages.zh["action.retry"], "重试");
   assert.equal(messages.zh["status.disconnected"], "连接断开");
 });
@@ -192,7 +193,7 @@ test("a locale subscription re-renders the whole panel and its drawer", async ()
 
   locale.set("zh");
   const text = collectText(root);
-  for (const phrase of ["代理", "任务", "事件", "待办", "已完成", "新建任务", "跑一轮", "认领"]) {
+  for (const phrase of ["代理", "任务", "事件", "待办", "已完成", "新建任务", "认领"]) {
     assert.ok(text.includes(phrase), "zh copy is missing: " + phrase);
   }
 

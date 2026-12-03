@@ -9,6 +9,7 @@ const LANE_ORDER = Object.freeze(["pending", "claimed", "done", "blocked", "fail
 const MAX_EVENTS = 80;
 const DEFAULT_SNAPSHOT_URL = "/api/snapshot";
 const DEFAULT_ACTIONS_URL = "/api/actions";
+const DEFAULT_SUPERVISOR_URL = "/api/hive-runner";
 const DEFAULT_INTERVAL_MS = 3000;
 
 const CARD_ACTIONS = Object.freeze({
@@ -24,9 +25,6 @@ const ACTION_META = Object.freeze({
   unfreeze: { labelKey: "action.unfreeze", helpKey: "help.action.unfreeze", paramsKey: "help.params.mode" },
   add: { labelKey: "action.add", helpKey: "help.action.add", paramsKey: "help.params.add" },
   plan: { labelKey: "action.plan", helpKey: "help.action.plan", paramsKey: "help.params.plan" },
-  run: { labelKey: "action.run", helpKey: "help.action.run", paramsKey: "help.params.run" },
-  learn: { labelKey: "action.learn", helpKey: "help.action.learn", paramsKey: "help.params.learn" },
-  recall: { labelKey: "action.recall", helpKey: "help.action.recall", paramsKey: "help.params.recall" },
   commit: { labelKey: "action.commit", helpKey: "help.action.commit", paramsKey: "help.params.commit" },
   claim: { labelKey: "action.claim", helpKey: "help.action.claim", paramsKey: "help.params.claim" },
   done: { labelKey: "action.done", helpKey: "help.action.done", paramsKey: "help.params.done" },
@@ -534,6 +532,253 @@ const PANEL_STYLES = `.hive { position: relative; }
   .hive-hint { display: inline; }
 }
 
+.hive-init-pane {
+  display: none;
+  flex: 1 1 auto;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  min-height: 0;
+  padding: 20px;
+  overflow: auto;
+}
+
+.hive.is-uninitialised .hive-init-pane { display: flex; }
+
+.hive.is-uninitialised .hive-agents-strip,
+.hive.is-uninitialised .hive-board,
+.hive.is-uninitialised .hive-events-drawer,
+.hive.is-uninitialised .hive-freeze-slot,
+.hive.is-uninitialised .hive-queen-hint { display: none; }
+
+.hive-init-card {
+  width: min(520px, 100%);
+  padding: 20px;
+  border: 1px solid var(--hive-line, #232b38);
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--hive-bg, #0b0f17) 96%, var(--hive-fg, #e6edf3) 4%);
+  color: var(--hive-fg, #e6edf3);
+  box-shadow: 0 18px 50px rgb(0 0 0 / 28%);
+}
+
+.hive-init-repo-row {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+  color: var(--hive-fg-soft);
+}
+
+.hive-init-repo-label {
+  flex: 0 0 auto;
+  font-size: 9.5px;
+  font-weight: 650;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.hive-init-repo {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  color: var(--hive-fg, #e6edf3);
+  font-family: var(--hive-mono);
+  font-size: 11px;
+}
+
+.hive-init-title {
+  margin: 10px 0 0;
+  font-size: 16px;
+  font-weight: 650;
+  line-height: 1.35;
+}
+
+.hive-init-description {
+  margin: 6px 0 0;
+  color: var(--hive-fg-soft);
+  font-size: 11.5px;
+  line-height: 1.55;
+}
+
+.hive-init-button { margin-top: 14px; }
+
+.hive-init-button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.hive-init-readonly {
+  margin-top: 8px;
+  color: var(--hive-warn);
+  font-size: 11px;
+  line-height: 1.5;
+}
+
+.hive-init-progress {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin-top: 10px;
+  color: var(--hive-accent, #58c4dc);
+  font-size: 11px;
+  line-height: 1.5;
+}
+
+.hive-spinner {
+  width: 12px;
+  height: 12px;
+  flex: 0 0 auto;
+  border: 2px solid color-mix(in srgb, var(--hive-accent, #58c4dc) 25%, transparent);
+  border-top-color: var(--hive-accent, #58c4dc);
+  border-radius: 50%;
+  animation: hive-spin 0.8s linear infinite;
+}
+
+@keyframes hive-spin {
+  to { transform: rotate(360deg); }
+}
+
+.hive-init-error {
+  margin-top: 10px;
+  padding: 8px 9px;
+  border-left: 2px solid var(--hive-danger);
+  border-radius: 0 5px 5px 0;
+  background: color-mix(in srgb, var(--hive-danger) 10%, transparent);
+  color: color-mix(in srgb, var(--hive-danger) 82%, var(--hive-fg, #e6edf3));
+  font-family: var(--hive-mono);
+  font-size: 10.5px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.hive-init-output {
+  margin-top: 10px;
+  border: 1px solid var(--hive-line, #232b38);
+  border-radius: 7px;
+  background: var(--hive-surface);
+}
+
+.hive-output-summary {
+  padding: 6px 8px;
+  color: var(--hive-fg-soft);
+  font-size: 10px;
+  line-height: 1.5;
+  cursor: pointer;
+  user-select: none;
+}
+
+.hive-output-pre {
+  max-height: 160px;
+  margin: 0;
+  padding: 8px;
+  overflow: auto;
+  color: var(--hive-fg-soft);
+  font-family: var(--hive-mono);
+  font-size: 10px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.hive-init-output.is-hidden,
+.hive-init-readonly.is-hidden,
+.hive-init-progress.is-hidden,
+.hive-init-error.is-hidden { display: none; }
+
+.hive-queen-hint {
+  display: none;
+  flex: 0 0 auto;
+  padding: 7px 12px;
+  border-bottom: 1px solid color-mix(in srgb, var(--hive-accent, #58c4dc) 32%, var(--hive-line, #232b38));
+  background: var(--hive-accent-soft);
+  color: var(--hive-accent, #58c4dc);
+  font-size: 10.5px;
+  line-height: 1.5;
+}
+
+.hive-queen-hint.is-visible { display: block; }
+
+.hive-queen-text { overflow-wrap: anywhere; }
+
+.hive-queen-output {
+  margin-top: 6px;
+  border-color: color-mix(in srgb, var(--hive-accent, #58c4dc) 32%, var(--hive-line, #232b38));
+  background: color-mix(in srgb, var(--hive-bg, #0b0f17) 80%, transparent);
+}
+
+.hive-queen-output .hive-output-summary { color: var(--hive-accent, #58c4dc); }
+.hive-queen-output .hive-output-pre { max-height: 120px; }
+
+.hive-supervisor {
+  display: flex;
+  flex: 0 0 auto;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px 8px;
+  min-width: 0;
+  padding: 6px 12px;
+  border-bottom: 1px solid var(--hive-line, #232b38);
+  background: color-mix(in srgb, var(--hive-fg, #e6edf3) 2%, transparent);
+  font-size: 10.5px;
+}
+
+.hive-supervisor.is-hidden { display: none; }
+
+.hive-supervisor-label {
+  color: var(--hive-fg-soft);
+  font-size: 9.5px;
+  font-weight: 650;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.hive-supervisor-repos {
+  display: flex;
+  flex: 1 1 auto;
+  flex-wrap: wrap;
+  gap: 5px;
+  min-width: 0;
+}
+
+.hive-supervisor-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  max-width: 100%;
+  padding: 1px 7px;
+  border: 1px solid var(--hive-line, #232b38);
+  border-radius: 999px;
+  background: var(--hive-surface);
+}
+
+.hive-supervisor-path {
+  max-width: 170px;
+  overflow: hidden;
+  color: var(--hive-fg-soft);
+  font-family: var(--hive-mono);
+  font-size: 9.5px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.hive-supervisor-state {
+  font-size: 9.5px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.hive-supervisor-state.is-running { color: var(--hive-ok); }
+.hive-supervisor-state.is-idle { color: var(--hive-fg-soft); }
+.hive-supervisor-state.is-backoff { color: var(--hive-warn); }
+.hive-supervisor-state.is-paused { color: var(--hive-danger); }
+
+.hive-supervisor-resume {
+  margin-left: 2px;
+  padding: 2px 6px;
+  font-size: 9.5px;
+  line-height: 1.3;
+}
+
 @media (max-width: 520px) {
   .hive-dialog-scrim { padding: 8px; }
   .hive-dialog-foot { justify-content: stretch; }
@@ -565,11 +810,8 @@ export const messages = Object.freeze({
     "action.done": "done",
     "action.fail": "fail",
     "action.freeze": "freeze",
-    "action.learn": "learn",
     "action.modeTitle": "Toggle board mode",
-    "action.recall": "recall",
     "action.retry": "retry",
-    "action.run": "run round",
     "action.unfreeze": "unfreeze",
     "pane.agents": "agents",
     "pane.board": "board",
@@ -607,11 +849,8 @@ export const messages = Object.freeze({
     "card.openAria": "Open task",
     "card.role": "role",
     "card.owner": "owner",
-    "drawer.actionOutput": "action output",
     "drawer.close": "close",
     "drawer.closeAria": "Close details",
-    "drawer.output": "output",
-    "drawer.noOutput": "(no output)",
     "drawer.cardAria": "Task",
     "drawer.cardActions": "task actions",
     "drawer.noActions": "No actions for this state.",
@@ -620,14 +859,21 @@ export const messages = Object.freeze({
     "events.empty": "No events yet.",
     "events.showAll": "Show all events",
     "events.collapse": "Collapse events",
+    "supervisor.aria": "Supervisor status",
+    "supervisor.label": "supervisor",
+    "supervisor.running": "running",
+    "supervisor.runningCount": "running {count}",
+    "supervisor.idle": "idle",
+    "supervisor.backoff": "backoff",
+    "supervisor.paused": "paused",
+    "supervisor.resume": "resume",
+    "supervisor.resumeAria": "Resume the supervisor for {repo}",
+    "supervisor.resumeFailed": "Could not resume the supervisor",
     "event.unknown": "event",
     "prompt.newTitle": "New task title",
     "prompt.role": "Role",
     "prompt.scope": "Scope (comma separated, optional)",
     "prompt.after": "After task ids (comma separated, optional)",
-    "prompt.lessonScope": "Lesson scope",
-    "prompt.lessonText": "Lesson text",
-    "prompt.recallScope": "Recall scope",
     "prompt.commitMessage": "Commit message",
     "prompt.paths": "Paths (comma separated, optional)",
     "prompt.claimAgent": "Claim as agent",
@@ -644,14 +890,25 @@ export const messages = Object.freeze({
     "help.tasks": "task actions",
     "help.params": "Parameters: ",
     "help.readOnly": "The panel started read-only; add --write to show the write-action buttons.",
+    "help.uninitialised": "Initialise Hive with the button in the main area before using board actions.",
+    "init.repo": "repository",
+    "init.title": "This repo hasn't been initialised for Hive.",
+    "init.description": "Initialise Hive to create the role files, hooks and task refs this board reads.",
+    "init.button": "Initialise Hive",
+    "init.buttonAria": "Initialise Hive in this repository",
+    "init.busy": "Initialising Hive…",
+    "init.readOnly": "Read-only mode cannot initialise; enable writes on the host first.",
+    "init.readOnlyAria": "Initialisation is disabled in read-only mode",
+    "init.failed": "Initialisation failed",
+    "init.output": "stdout",
+    "init.noOutput": "(no output)",
+    "init.queen": "This session is in Queen mode (plan tasks only, no code changes). Exit with /queen off.",
+    "init.queenOutput": "Initialisation output",
     "help.hint": "Open a task to see the actions for that task.",
     "help.action.freeze": "Freeze: nobody can claim new tasks except tasks tagged fix.",
     "help.action.unfreeze": "Unfreeze: agents can claim pending tasks again.",
     "help.action.add": "New task: create a pending task with a role and file scope.",
     "help.action.plan": "Give the Queen a goal: split a goal into tasks, preview the plan, then write it to the board.",
-    "help.action.run": "Run a round: let hive-runner claim tasks in this repo until the concurrency limit or budget runs out.",
-    "help.action.learn": "Learn: store a lesson for a scope so later agents can recall it.",
-    "help.action.recall": "Recall: read the lessons stored for a scope.",
     "help.action.commit": "Commit: commit the selected paths with a message.",
     "help.action.claim": "Claim: lease a pending task for an agent.",
     "help.action.done": "Done: mark a claimed task complete, optionally with a commit sha.",
@@ -660,9 +917,6 @@ export const messages = Object.freeze({
     "help.params.mode": "mode, reason",
     "help.params.add": "title, role, scope[], after[]",
     "help.params.plan": "goal, maxCards",
-    "help.params.run": "concurrency = 3, timeout = 15m",
-    "help.params.learn": "scope, text",
-    "help.params.recall": "scope",
     "help.params.commit": "message, set[]",
     "help.params.claim": "id, agent",
     "help.params.done": "id, sha?",
@@ -701,7 +955,7 @@ export const messages = Object.freeze({
     "plan.error": "Plan failed",
     "toast.dismiss": "Dismiss",
     "toast.planWritten": "Tasks written",
-    "toast.runHint": "You can run a round now.",
+    "toast.pickupHint": "The supervisor will pick them up automatically.",
   }),
   zh: Object.freeze({
     "view.label": "蜂群",
@@ -712,11 +966,8 @@ export const messages = Object.freeze({
     "action.done": "完成",
     "action.fail": "标记失败",
     "action.freeze": "冻结",
-    "action.learn": "记录经验",
     "action.modeTitle": "切换看板模式",
-    "action.recall": "召回",
     "action.retry": "重试",
-    "action.run": "跑一轮",
     "action.unfreeze": "解冻",
     "pane.agents": "代理",
     "pane.board": "任务",
@@ -754,11 +1005,8 @@ export const messages = Object.freeze({
     "card.openAria": "打开任务",
     "card.role": "角色",
     "card.owner": "负责人",
-    "drawer.actionOutput": "操作输出",
     "drawer.close": "关闭",
     "drawer.closeAria": "关闭详情",
-    "drawer.output": "输出",
-    "drawer.noOutput": "（无输出）",
     "drawer.cardAria": "任务",
     "drawer.cardActions": "任务操作",
     "drawer.noActions": "该状态没有可用操作。",
@@ -767,14 +1015,21 @@ export const messages = Object.freeze({
     "events.empty": "暂无事件。",
     "events.showAll": "展开全部事件",
     "events.collapse": "收起事件",
+    "supervisor.aria": "Supervisor 状态",
+    "supervisor.label": "监督器",
+    "supervisor.running": "运行中",
+    "supervisor.runningCount": "运行中 {count}",
+    "supervisor.idle": "空闲",
+    "supervisor.backoff": "退避",
+    "supervisor.paused": "已暂停",
+    "supervisor.resume": "恢复",
+    "supervisor.resumeAria": "恢复 {repo} 的 supervisor",
+    "supervisor.resumeFailed": "恢复 supervisor 失败",
     "event.unknown": "事件",
     "prompt.newTitle": "新任务标题",
     "prompt.role": "角色",
     "prompt.scope": "范围（逗号分隔，可选）",
     "prompt.after": "排在哪些任务之后（任务 ID，逗号分隔，可选）",
-    "prompt.lessonScope": "经验范围",
-    "prompt.lessonText": "经验内容",
-    "prompt.recallScope": "召回范围",
     "prompt.commitMessage": "提交信息",
     "prompt.paths": "路径（逗号分隔，可选）",
     "prompt.claimAgent": "以哪个代理认领",
@@ -791,14 +1046,25 @@ export const messages = Object.freeze({
     "help.tasks": "任务操作",
     "help.params": "参数：",
     "help.readOnly": "面板以只读启动，加 --write 才有写操作按钮。",
+    "help.uninitialised": "请先用主区的按钮初始化 Hive，再使用看板操作。",
+    "init.repo": "仓库",
+    "init.title": "这个仓库还没初始化 Hive。",
+    "init.description": "初始化后，Hive 会写入角色文件、hooks 和任务引用，这块看板才能读数据。",
+    "init.button": "初始化 Hive",
+    "init.buttonAria": "在这个仓库初始化 Hive",
+    "init.busy": "正在初始化 Hive…",
+    "init.readOnly": "只读模式无法初始化；请先在宿主开启写权限。",
+    "init.readOnlyAria": "只读模式下不能初始化",
+    "init.failed": "初始化失败",
+    "init.output": "标准输出",
+    "init.noOutput": "（无输出）",
+    "init.queen": "本会话已进入女王模式（只拆卡、不改代码）。退出：/queen off",
+    "init.queenOutput": "初始化输出",
     "help.hint": "点开任务可查看该任务自己的操作。",
     "help.action.freeze": "冻结：除带 fix 标签的任务外，任何人都不再能认领新任务。",
     "help.action.unfreeze": "解冻：恢复认领，代理可以继续接取待办任务。",
     "help.action.add": "新建任务：添加一条带角色和文件范围的待办任务。",
     "help.action.plan": "给女王下目标：让蜂皇把目标拆成任务计划，预览后再写入看板。",
-    "help.action.run": "跑一轮：让 hive-runner 在当前仓库接取任务并执行，直到并发上限或预算用尽。",
-    "help.action.learn": "记录经验：把一条经验存到指定范围，供后续代理召回。",
-    "help.action.recall": "召回：读取指定范围内已保存的经验。",
     "help.action.commit": "提交：按提交信息提交选中的路径。",
     "help.action.claim": "认领：以某个代理的名义短期租下这条待办任务。",
     "help.action.done": "完成：把已认领的任务标为完成，可选填写提交 SHA。",
@@ -807,9 +1073,6 @@ export const messages = Object.freeze({
     "help.params.mode": "mode、reason",
     "help.params.add": "title、role、scope[]、after[]",
     "help.params.plan": "goal、maxCards",
-    "help.params.run": "concurrency = 3、timeout = 15m",
-    "help.params.learn": "scope、text",
-    "help.params.recall": "scope",
     "help.params.commit": "message、set[]",
     "help.params.claim": "id、agent",
     "help.params.done": "id、sha?",
@@ -848,7 +1111,7 @@ export const messages = Object.freeze({
     "plan.error": "计划失败",
     "toast.dismiss": "关闭",
     "toast.planWritten": "任务已写入",
-    "toast.runHint": "现在可以跑一轮了。",
+    "toast.pickupHint": "supervisor 会自动接卡。",
   }),
 });
 
@@ -1005,9 +1268,6 @@ function toolbarActions(writable) {
   return [
     { name: "add", ...ACTION_META.add },
     { name: "plan", ...ACTION_META.plan },
-    { name: "run", ...ACTION_META.run, body: { concurrency: 3, timeout: "15m" } },
-    { name: "learn", ...ACTION_META.learn },
-    { name: "recall", ...ACTION_META.recall },
     { name: "commit", ...ACTION_META.commit },
   ];
 }
@@ -1027,7 +1287,7 @@ function helpGroups(mode) {
  *
  * @param {object} snapshot
  * @returns {{
- *   at: string, repo: string, mode: string, writable: boolean,
+ *   at: string, repo: string, mode: string, initialised: boolean, writable: boolean,
  *   lanes: Record<string, Array<{id:string,title:string,role:string,owner:string,scope:string[],reason:string}>>,
  *   laneOrder: string[],
  *   stats: {total:number, byState:Record<string,number>, byRole:Record<string,number>, oldestPending:string|null},
@@ -1057,19 +1317,90 @@ export function renderModel(snapshot) {
         ? rawMode.mode
         : "free";
   const writable = source.writable === true;
+  const initialised = source.initialised !== false;
 
   return {
     at: asString(source.at),
     repo: asString(source.repo),
     mode,
+    initialised,
     writable,
     lanes,
     laneOrder: [...LANE_ORDER],
     stats: normalizeStats(source.stats, tasks),
     agents: normalizeAgents(source.board),
     events: normalizeEvents(source.events),
-    actions: toolbarActions(writable),
+    actions: initialised ? toolbarActions(writable) : [],
   };
+}
+
+function supervisorCount(value) {
+  if (typeof value === "number" && Number.isFinite(value)) return value;
+  if (Array.isArray(value)) return value.length;
+  if (typeof value === "boolean") return value ? null : 0;
+  return null;
+}
+
+function supervisorMapEntries(value) {
+  if (!isRecord(value)) return [];
+  const entries = Object.entries(value);
+  if (entries.length === 0) return [];
+  const allValues = entries.every(([, entry]) => typeof entry === "string" || isRecord(entry));
+  const pathKeys = entries.some(([key]) => key.includes("/") || key.includes("\\") || key.includes(":"));
+  if (!allValues || !pathKeys) return [];
+  return entries.map(([repo, entry]) => (isRecord(entry) ? { repo, ...entry } : { repo, state: entry }));
+}
+
+function supervisorEntriesFrom(payload, depth = 0) {
+  if (Array.isArray(payload)) return payload;
+  if (!isRecord(payload)) return [];
+  if (payload.repo || payload.path || payload.cwd || payload.directory) return [payload];
+  for (const key of ["repos", "repositories", "supervisors", "workers", "items", "list", "data", "result", "status"]) {
+    if (!Object.prototype.hasOwnProperty.call(payload, key)) continue;
+    const value = payload[key];
+    if (Array.isArray(value)) return value;
+    if (isRecord(value)) {
+      if (value.repo || value.path || value.cwd) return [value];
+      const mapped = supervisorMapEntries(value);
+      if (mapped.length > 0) return mapped;
+      if (depth < 3) {
+        const nested = supervisorEntriesFrom(value, depth + 1);
+        if (nested.length > 0) return nested;
+      }
+    }
+  }
+  const mapped = supervisorMapEntries(payload);
+  if (mapped.length > 0) return mapped;
+  if (payload.state || payload.status || payload.mode || payload.paused || payload.running) return [payload];
+  return [];
+}
+
+/** Normalize the supervisor status endpoint into per-repository rows. */
+function normalizeSupervisorStatus(payload) {
+  const rows = new Map();
+  for (const raw of supervisorEntriesFrom(payload)) {
+    if (!isRecord(raw)) continue;
+    const source = isRecord(raw.supervisor) ? { ...raw, ...raw.supervisor } : raw;
+    const repo = asString(source.repo || source.path || source.cwd || source.directory || source.root || source.name);
+    if (!repo) continue;
+    const rawState = asString(source.state || source.status || source.phase || source.mode).toLowerCase();
+    const paused = source.paused === true || source.suspended === true || /paus|stop|suspend/.test(rawState);
+    const running =
+      supervisorCount(source.running) ??
+      supervisorCount(source.active) ??
+      supervisorCount(source.workers) ??
+      supervisorCount(source.agents) ??
+      supervisorCount(source.inflight) ??
+      supervisorCount(source.count);
+    let state = "idle";
+    if (paused) state = "paused";
+    else if (source.backoff === true || /backoff|back-off|retry|delay|wait/.test(rawState)) state = "backoff";
+    else if (/run|active|busy|working/.test(rawState)) state = "running";
+    else if (/idle|ready|free/.test(rawState)) state = "idle";
+    else if (running !== null && running > 0) state = "running";
+    rows.set(repo, { repo, state, running });
+  }
+  return [...rows.values()].sort((left, right) => left.repo.localeCompare(right.repo));
 }
 
 function element(doc, tag, className, text) {
@@ -1274,6 +1605,7 @@ function extractPlan(payload) {
  * @param {{
  *   snapshotUrl?: string,
  *   actionsUrl?: string,
+ *   supervisorUrl?: string,
  *   intervalMs?: number,
  *   onError?: (error: Error) => void,
  *   fetch?: typeof fetch,
@@ -1300,6 +1632,7 @@ export function mount(root, options = {}) {
   const opts = isRecord(options) ? options : {};
   const view = doc.defaultView || globalThis;
   const snapshotUrl = asString(opts.snapshotUrl) || DEFAULT_SNAPSHOT_URL;
+  const supervisorUrl = asString(opts.supervisorUrl) || DEFAULT_SUPERVISOR_URL;
   const actionsUrl = (asString(opts.actionsUrl) || DEFAULT_ACTIONS_URL).replace(/\/+$/, "");
 
   const requestedInterval = Number(opts.intervalMs);
@@ -1377,6 +1710,13 @@ export function mount(root, options = {}) {
   let stageFilter = "all";
   let stageChipEntries = [];
   let eventsExpanded = false;
+  let initBusy = false;
+  let initOutput = null;
+  let initErrorMessage = "";
+  let initRequestSeq = 0;
+  let queenNotice = false;
+  let supervisorData = [];
+  let supervisorRequest = null;
 
   // --- shell ---------------------------------------------------------------
 
@@ -1414,9 +1754,67 @@ export function mount(root, options = {}) {
   actionGroup.appendChild(helpButton);
   bar.appendChild(actionGroup);
 
+  const supervisorBar = element(doc, "section", "hive-supervisor is-hidden");
+  setAttr(supervisorBar, "aria-label", translate("supervisor.aria"));
+  const supervisorLabel = element(doc, "span", "hive-supervisor-label", "");
+  const supervisorRepos = element(doc, "div", "hive-supervisor-repos");
+  supervisorBar.appendChild(supervisorLabel);
+  supervisorBar.appendChild(supervisorRepos);
+
   const freezeSlot = element(doc, "div", "hive-freeze-slot");
 
+  // Queen-mode notice, shown only after a successful init in this mount.
+  const queenHint = element(doc, "section", "hive-queen-hint");
+  setAttr(queenHint, "role", "status");
+  const queenHintText = element(doc, "div", "hive-queen-text", "");
+  const queenOutputDetails = element(doc, "details", "hive-init-output hive-queen-output is-hidden");
+  const queenOutputSummary = element(doc, "summary", "hive-output-summary", "");
+  const queenOutputPre = element(doc, "pre", "hive-output-pre", "");
+  queenOutputDetails.appendChild(queenOutputSummary);
+  queenOutputDetails.appendChild(queenOutputPre);
+  queenHint.appendChild(queenHintText);
+  queenHint.appendChild(queenOutputDetails);
+
   const main = element(doc, "main", "hive-main");
+
+  // Uninitialised repository card, hidden unless snapshot.initialised === false.
+  const initPane = element(doc, "section", "hive-init-pane");
+  const initCard = element(doc, "div", "hive-init-card");
+  const initRepoRow = element(doc, "div", "hive-init-repo-row");
+  const initRepoLabel = element(doc, "span", "hive-init-repo-label", "");
+  const initRepo = element(doc, "code", "hive-init-repo", "");
+  initRepoRow.appendChild(initRepoLabel);
+  initRepoRow.appendChild(initRepo);
+  initCard.appendChild(initRepoRow);
+  const initTitle = element(doc, "h2", "hive-init-title", "");
+  initCard.appendChild(initTitle);
+  const initDescription = element(doc, "p", "hive-init-description", "");
+  initCard.appendChild(initDescription);
+  const initButton = element(doc, "button", "hive-btn hive-init-button", "");
+  setAttr(initButton, "type", "button");
+  initButton.addEventListener("click", () => {
+    void runInitialise();
+  });
+  initCard.appendChild(initButton);
+  const initReadOnly = element(doc, "div", "hive-init-readonly", "");
+  initCard.appendChild(initReadOnly);
+  const initProgress = element(doc, "div", "hive-init-progress is-hidden");
+  setAttr(initProgress, "role", "status");
+  setAttr(initProgress, "aria-live", "polite");
+  initProgress.appendChild(element(doc, "span", "hive-spinner", ""));
+  const initProgressText = element(doc, "span", "hive-init-progress-text", "");
+  initProgress.appendChild(initProgressText);
+  initCard.appendChild(initProgress);
+  const initError = element(doc, "div", "hive-init-error", "");
+  initCard.appendChild(initError);
+  const initOutputDetails = element(doc, "details", "hive-init-output");
+  const initOutputSummary = element(doc, "summary", "hive-output-summary", "");
+  const initOutputPre = element(doc, "pre", "hive-output-pre", "");
+  initOutputDetails.appendChild(initOutputSummary);
+  initOutputDetails.appendChild(initOutputPre);
+  initCard.appendChild(initOutputDetails);
+  initPane.appendChild(initCard);
+  main.appendChild(initPane);
 
   // Agents strip.
   const agentsStrip = element(doc, "section", "hive-agents-strip");
@@ -1470,7 +1868,9 @@ export function mount(root, options = {}) {
   });
 
   frame.appendChild(bar);
+  frame.appendChild(supervisorBar);
   frame.appendChild(freezeSlot);
+  frame.appendChild(queenHint);
   frame.appendChild(agentsStrip);
   frame.appendChild(main);
   frame.appendChild(eventsDrawer);
@@ -1551,7 +1951,13 @@ export function mount(root, options = {}) {
 
   function helpSignatureOf(model) {
     if (!model) return "none";
-    return (model.writable ? "write" : "read") + ":" + model.mode;
+    return (
+      (model.writable ? "write" : "read") +
+      ":" +
+      model.mode +
+      ":" +
+      (model.initialised === false ? "uninitialised" : "ready")
+    );
   }
 
   function onHelpKeydown(event) {
@@ -1580,6 +1986,9 @@ export function mount(root, options = {}) {
   }
 
   function renderHelpContent(body, model) {
+    if (model && model.initialised === false) {
+      body.appendChild(element(doc, "div", "hive-help-note", translate("help.uninitialised")));
+    }
     if (!model || !model.writable) {
       body.appendChild(element(doc, "div", "hive-help-note", translate("help.readOnly")));
     }
@@ -1594,7 +2003,7 @@ export function mount(root, options = {}) {
         if (params) {
           item.appendChild(element(doc, "div", "hive-help-params", translate("help.params") + params));
         }
-        if (action.name === "mode" && model && model.writable) {
+        if (action.name === "mode" && model && model.writable && model.initialised !== false) {
           const row = element(doc, "div", "hive-help-actionrow");
           const button = element(doc, "button", "hive-btn hive-help-mode-action", translate(action.labelKey));
           setAttr(button, "type", "button");
@@ -2064,7 +2473,7 @@ export function mount(root, options = {}) {
     }
     closePlanDialog();
     if (!destroyed) await refresh();
-    if (!destroyed) showToast("success", translate("toast.planWritten"), translate("toast.runHint"));
+    if (!destroyed) showToast("success", translate("toast.planWritten"), translate("toast.pickupHint"));
   }
 
   // --- drawer --------------------------------------------------------------
@@ -2115,17 +2524,6 @@ export function mount(root, options = {}) {
       doc.addEventListener("keydown", onDrawerKeydown);
     }
     return body;
-  }
-
-  function openResultDrawer(title, output) {
-    const body = mountDrawer(
-      translate("drawer.actionOutput"),
-      title,
-      translate("drawer.actionOutput") + ": " + title,
-    );
-    drawerState = { kind: "output", title, output };
-    body.appendChild(element(doc, "div", "hive-section-label", translate("drawer.output")));
-    body.appendChild(element(doc, "pre", "hive-json", output || translate("drawer.noOutput")));
   }
 
   function openAgentDrawer(agent) {
@@ -2204,7 +2602,12 @@ export function mount(root, options = {}) {
 
   async function requestAction(name, body) {
     if (!fetchImpl) return { ok: false, error: new Error("hive: fetch is not available") };
-    const url = actionsUrl + "/" + encodeURIComponent(name);
+    // The DSH host half advertises actionsUrl as
+    // "/api/hive?op=action&name={name}&sessionId=..."; the standalone page keeps
+    // the historical "/api/actions/<name>" shape.
+    const url = actionsUrl.indexOf("{name}") >= 0
+      ? actionsUrl.replace("{name}", encodeURIComponent(name))
+      : actionsUrl + "/" + encodeURIComponent(name);
     let response;
     try {
       response = await fetchImpl(url, {
@@ -2248,6 +2651,60 @@ export function mount(root, options = {}) {
     return result.payload;
   }
 
+  async function runInitialise() {
+    if (destroyed || initBusy) return;
+    const model = lastModel;
+    if (!model || model.initialised !== false || !model.writable) return;
+
+    initBusy = true;
+    initOutput = null;
+    initErrorMessage = "";
+    initRequestSeq += 1;
+    const requestId = initRequestSeq;
+    renderInit(model);
+    renderQueenHint(model);
+
+    let result;
+    try {
+      result = await requestAction("init", {});
+    } catch (error) {
+      if (destroyed || requestId !== initRequestSeq) return;
+      initBusy = false;
+      initErrorMessage = actionErrorDetail(error) || translate("init.failed");
+      reportError(error);
+      if (lastModel) {
+        renderInit(lastModel);
+        renderQueenHint(lastModel);
+      }
+      return;
+    }
+    if (destroyed || requestId !== initRequestSeq) return;
+
+    initBusy = false;
+    const payload = result.ok ? result.payload : null;
+    const stdout = asString(payload && payload.stdout) || asString(result.error && result.error.stdout);
+    const stderr = asString(payload && payload.stderr) || asString(result.error && result.error.stderr);
+    initOutput = { ok: result.ok, stdout, stderr };
+
+    if (!result.ok) {
+      initErrorMessage = actionErrorDetail(result.error) || translate("init.failed");
+      reportError(result.error);
+      if (lastModel) {
+        renderInit(lastModel);
+        renderQueenHint(lastModel);
+      }
+      return;
+    }
+
+    queenNotice = true;
+    initErrorMessage = "";
+    if (lastModel) {
+      renderInit(lastModel);
+      renderQueenHint(lastModel);
+    }
+    await forceRefresh();
+  }
+
   async function runToolbarAction(action, triggerButton) {
     if (destroyed || !action) return;
     switch (action.name) {
@@ -2274,26 +2731,6 @@ export function mount(root, options = {}) {
       case "plan":
         openPlanDialog(triggerButton);
         break;
-      case "run":
-        await postAction("run", action.body || { concurrency: 3, timeout: "15m" });
-        break;
-      case "learn": {
-        const scope = ask(translate("prompt.lessonScope"), "");
-        if (scope === null || !scope.trim()) return;
-        const text = ask(translate("prompt.lessonText"), "");
-        if (text === null || !text.trim()) return;
-        await postAction("learn", { scope: scope.trim(), text: text.trim() });
-        break;
-      }
-      case "recall": {
-        const scope = ask(translate("prompt.recallScope"), "");
-        if (scope === null || !scope.trim()) return;
-        const result = await postAction("recall", { scope: scope.trim() });
-        if (!result || destroyed) return;
-        const output = [result.stdout, result.stderr].filter(Boolean).join("\n");
-        openResultDrawer(translate("action.recall") + " · " + scope.trim(), output);
-        break;
-      }
       case "commit": {
         const message = ask(translate("prompt.commitMessage"), "panel commit");
         if (message === null) return;
@@ -2345,6 +2782,173 @@ export function mount(root, options = {}) {
 
   // --- rendering -----------------------------------------------------------
 
+  function renderInit(model) {
+    const uninitialised = model.initialised === false;
+    frame.className = "hive" + (uninitialised ? " is-uninitialised" : "");
+    const repo = model.repo || "—";
+    initRepoLabel.textContent = translate("init.repo");
+    initRepo.textContent = repo;
+    setAttr(initRepo, "title", repo);
+    initTitle.textContent = translate("init.title");
+    initDescription.textContent = translate("init.description");
+
+    initButton.disabled = !model.writable || initBusy;
+    const buttonLabel = initBusy ? translate("init.busy") : translate("init.button");
+    const buttonAria = initBusy
+      ? translate("init.busy")
+      : model.writable
+        ? translate("init.buttonAria")
+        : translate("init.readOnlyAria");
+    initButton.textContent = buttonLabel;
+    setAttr(initButton, "title", buttonAria);
+    setAttr(initButton, "aria-label", buttonAria);
+    setAttr(initCard, "aria-busy", initBusy ? "true" : "false");
+
+    initReadOnly.textContent = model.writable ? "" : translate("init.readOnly");
+    initReadOnly.className = "hive-init-readonly" + (model.writable ? " is-hidden" : "");
+    initProgress.className = "hive-init-progress" + (initBusy ? "" : " is-hidden");
+    initProgressText.textContent = translate("init.busy");
+    initError.className = "hive-init-error" + (initErrorMessage ? "" : " is-hidden");
+    initError.textContent = initErrorMessage ? translate("init.failed") + ": " + initErrorMessage : "";
+    initOutputSummary.textContent = translate("init.output");
+    setAttr(initOutputSummary, "title", translate("init.output"));
+    initOutputPre.textContent = initOutput && initOutput.stdout ? initOutput.stdout : translate("init.noOutput");
+  }
+
+  function renderQueenHint(model) {
+    const show = Boolean(model && model.initialised !== false && queenNotice);
+    queenHint.className = "hive-queen-hint" + (show ? " is-visible" : "");
+    queenHintText.textContent = translate("init.queen");
+    queenOutputSummary.textContent = translate("init.queenOutput");
+    setAttr(queenOutputSummary, "title", translate("init.queenOutput"));
+    const output = initOutput && initOutput.stdout ? initOutput.stdout : translate("init.noOutput");
+    queenOutputPre.textContent = output;
+    queenOutputDetails.className =
+      "hive-init-output hive-queen-output" + (show && initOutput ? "" : " is-hidden");
+  }
+
+  function supervisorEndpoint(op) {
+    const base = supervisorUrl.split("#")[0];
+    const separator = !base.includes("?") ? "?" : /[?&]$/.test(base) ? "" : "&";
+    return base + separator + "op=" + op;
+  }
+
+  function renderSupervisor() {
+    clearNode(supervisorRepos);
+    supervisorLabel.textContent = translate("supervisor.label");
+    setAttr(supervisorBar, "aria-label", translate("supervisor.aria"));
+    if (!Array.isArray(supervisorData) || supervisorData.length === 0) {
+      supervisorBar.className = "hive-supervisor is-hidden";
+      return;
+    }
+    supervisorBar.className = "hive-supervisor";
+    for (const row of supervisorData) {
+      const item = element(doc, "span", "hive-supervisor-item");
+      const path = element(doc, "code", "hive-supervisor-path", row.repo);
+      setAttr(path, "title", row.repo);
+      item.appendChild(path);
+
+      let stateLabel = translate("supervisor.idle");
+      if (row.state === "running") {
+        stateLabel =
+          row.running === null || row.running === undefined
+            ? translate("supervisor.running")
+            : translate("supervisor.runningCount").replace("{count}", String(row.running));
+      } else if (row.state === "backoff") {
+        stateLabel = translate("supervisor.backoff");
+      } else if (row.state === "paused") {
+        stateLabel = translate("supervisor.paused");
+      }
+      item.appendChild(element(doc, "span", "hive-supervisor-state is-" + row.state, stateLabel));
+
+      if (row.state === "paused") {
+        const button = element(doc, "button", "hive-btn hive-supervisor-resume", translate("supervisor.resume"));
+        setAttr(button, "type", "button");
+        const aria = translate("supervisor.resumeAria").replace("{repo}", row.repo);
+        setAttr(button, "title", aria);
+        setAttr(button, "aria-label", aria);
+        button.addEventListener("click", () => {
+          void resumeSupervisor(row, button);
+        });
+        item.appendChild(button);
+      }
+      supervisorRepos.appendChild(item);
+    }
+  }
+
+  function setSupervisorData(rows) {
+    supervisorData = Array.isArray(rows) ? rows : [];
+    renderSupervisor();
+  }
+
+  async function refreshSupervisor(force = false) {
+    if (destroyed) return;
+    if (!fetchImpl) {
+      setSupervisorData([]);
+      return;
+    }
+    if (supervisorRequest) {
+      if (!force) return supervisorRequest;
+      try {
+        await supervisorRequest;
+      } catch {
+        // A failed status read is intentionally silent.
+      }
+    }
+    if (destroyed) return;
+    const request = (async () => {
+      try {
+        const response = await fetchImpl(supervisorEndpoint("status"), {
+          cache: "no-store",
+          headers: { accept: "application/json" },
+        });
+        if (!response || response.ok === false) throw new Error("supervisor status failed");
+        let payload = null;
+        try {
+          payload = await response.json();
+        } catch {
+          payload = null;
+        }
+        if (!destroyed) setSupervisorData(normalizeSupervisorStatus(payload));
+      } catch {
+        // The supervisor service is optional; hide the strip without reporting.
+        if (!destroyed) setSupervisorData([]);
+      }
+    })();
+    supervisorRequest = request;
+    try {
+      await request;
+    } finally {
+      if (supervisorRequest === request) supervisorRequest = null;
+    }
+  }
+
+  async function resumeSupervisor(row, button) {
+    if (destroyed || !fetchImpl) return;
+    if (button) button.disabled = true;
+    try {
+      const response = await fetchImpl(supervisorEndpoint("resume"), {
+        method: "POST",
+        headers: { "content-type": "application/json", accept: "application/json" },
+        body: JSON.stringify({ repo: row.repo }),
+      });
+      if (!response || response.ok === false) throw new Error("supervisor resume failed");
+      let payload = null;
+      try {
+        payload = await response.json();
+      } catch {
+        payload = null;
+      }
+      if (payload && payload.ok === false) throw new Error("supervisor resume failed");
+      await refreshSupervisor(true);
+    } catch (error) {
+      if (button) button.disabled = false;
+      if (!destroyed) {
+        showToast("error", translate("supervisor.resumeFailed"), actionErrorDetail(error) || translate("supervisor.resumeFailed"));
+      }
+    }
+  }
+
   function renderStats(model) {
     clearNode(statsNode);
     const total = element(doc, "span", "hive-stat is-total");
@@ -2378,7 +2982,7 @@ export function mount(root, options = {}) {
 
   function renderFreezeBanner(model) {
     clearNode(freezeSlot);
-    if (model.mode !== "freeze") return;
+    if (model.initialised === false || model.mode !== "freeze") return;
     const banner = element(doc, "div", "hive-freeze-banner");
     setAttr(banner, "role", "status");
     banner.appendChild(element(doc, "span", "hive-freeze-text", translate("mode.freeze.banner")));
@@ -2412,6 +3016,10 @@ export function mount(root, options = {}) {
 
   function renderAgents(model) {
     clearNode(agentPills);
+    if (model.initialised === false) {
+      agentsCount.textContent = "0";
+      return;
+    }
     agentsCount.textContent = String(model.agents.length);
     if (model.agents.length === 0) {
       agentPills.appendChild(element(doc, "span", "hive-agents-empty", translate("agents.empty")));
@@ -2495,6 +3103,7 @@ export function mount(root, options = {}) {
     clearNode(stageChips);
     setAttr(stageChips, "aria-label", translate("board.filtersAria"));
     stageChipEntries = [];
+    if (model.initialised === false) return;
     const total = LANE_ORDER.reduce((sum, lane) => sum + (model.lanes[lane] || []).length, 0);
     const addChip = (filter, text, label) => {
       const chip = element(doc, "button", "hive-stage-chip" + (stageFilter === filter ? " is-active" : ""));
@@ -2532,6 +3141,12 @@ export function mount(root, options = {}) {
 
   function renderLanes(model) {
     clearNode(lanesNode);
+    if (model.initialised === false) {
+      boardCount.textContent = "0";
+      filterEmpty.textContent = "";
+      filterEmpty.className = "hive-filter-empty";
+      return;
+    }
     boardCount.textContent = String(model.stats.total);
     for (const lane of LANE_ORDER) {
       const cards = model.lanes[lane] || [];
@@ -2568,6 +3183,13 @@ export function mount(root, options = {}) {
   function renderEvents(model) {
     clearNode(eventsList);
     eventsLabel.textContent = translate("pane.events");
+    if (model.initialised === false) {
+      eventsCount.textContent = "0";
+      eventsCaret.textContent = "▸";
+      eventsDrawer.className = "hive-events-drawer";
+      setAttr(eventsToggle, "aria-expanded", "false");
+      return;
+    }
     eventsCount.textContent = String(model.events.length);
     eventsCaret.textContent = eventsExpanded ? "▾" : "▸";
     eventsDrawer.className = "hive-events-drawer" + (eventsExpanded ? " is-open" : "");
@@ -2601,6 +3223,9 @@ export function mount(root, options = {}) {
     timeNode.textContent = model.at ? formatStamp(model.at) : "—";
     setAttr(timeNode, "datetime", model.at);
 
+    renderInit(model);
+    renderQueenHint(model);
+    renderSupervisor();
     renderStats(model);
     renderActions(model);
     renderFreezeBanner(model);
@@ -2627,8 +3252,7 @@ export function mount(root, options = {}) {
     const state = drawerState;
     if (state) {
       closeDrawer();
-      if (state.kind === "output") openResultDrawer(state.title, state.output);
-      else if (state.kind === "agent") openAgentDrawer(state.agent);
+      if (state.kind === "agent") openAgentDrawer(state.agent);
       else openDrawer(state.card, state.lane);
     }
     if (helpWasOpen) openHelp();
@@ -2636,10 +3260,27 @@ export function mount(root, options = {}) {
 
   // --- data flow -----------------------------------------------------------
 
+  function resetRepoState() {
+    initRequestSeq += 1;
+    initBusy = false;
+    initOutput = null;
+    initErrorMessage = "";
+    queenNotice = false;
+    stageFilter = "all";
+    stageChipEntries = [];
+    eventsExpanded = false;
+    planTriggerButton = null;
+    closeHelp(false);
+    closePlanDialog(false);
+    closeDrawer();
+    closeToast();
+  }
+
   function setSnapshot(snapshot) {
     if (destroyed) return null;
     lastSnapshot = isRecord(snapshot) ? snapshot : {};
     const model = renderModel(lastSnapshot);
+    if (lastModel && lastModel.repo !== model.repo) resetRepoState();
     lastModel = model;
     try {
       render(model);
@@ -2647,7 +3288,7 @@ export function mount(root, options = {}) {
     } catch (error) {
       reportError(error);
     }
-    if (planDialogNode && !model.writable) closePlanDialog(false);
+    if (planDialogNode && (!model.writable || !model.initialised)) closePlanDialog(false);
     if (helpOpen && helpSignature !== helpSignatureOf(model)) {
       closeHelp(false);
       openHelp();
@@ -2684,11 +3325,24 @@ export function mount(root, options = {}) {
 
   function refresh() {
     if (destroyed) return Promise.resolve();
+    void refreshSupervisor();
     if (refreshPromise) return refreshPromise;
     refreshPromise = doRefresh().finally(() => {
       refreshPromise = null;
     });
     return refreshPromise;
+  }
+
+  async function forceRefresh() {
+    if (destroyed) return;
+    if (refreshPromise) {
+      try {
+        await refreshPromise;
+      } catch {
+        // doRefresh already folds failures into the disconnected status.
+      }
+    }
+    if (!destroyed) await refresh();
   }
 
   function destroy() {
