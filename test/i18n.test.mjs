@@ -1,0 +1,226 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { messages, mount } from "../public/panel.js";
+
+/**
+ * Minimal DOM shim: enough of createElement / appendChild / textContent to
+ * drive the renderer without a browser or jsdom.
+ */
+function createDocument() {
+  const doc = {
+    defaultView: {
+      setInterval: () => 1,
+      clearInterval: () => {},
+    },
+    addEventListener() {},
+    removeEventListener() {},
+    createElement(tag) {
+      return createNode(doc, tag);
+    },
+  };
+  return doc;
+}
+
+function createNode(doc, tag) {
+  const node = {
+    ownerDocument: doc,
+    tagName: String(tag).toUpperCase(),
+    className: "",
+    children: [],
+    attributes: {},
+    listeners: new Map(),
+    parentNode: null,
+    _text: "",
+    appendChild(child) {
+      this.children.push(child);
+      child.parentNode = this;
+      return child;
+    },
+    removeChild(child) {
+      const index = this.children.indexOf(child);
+      if (index >= 0) this.children.splice(index, 1);
+      child.parentNode = null;
+      return child;
+    },
+    setAttribute(name, value) {
+      this.attributes[name] = String(value);
+    },
+    addEventListener(type, fn) {
+      if (!this.listeners.has(type)) this.listeners.set(type, []);
+      this.listeners.get(type).push(fn);
+    },
+    removeEventListener(type, fn) {
+      const list = this.listeners.get(type);
+      if (!list) return;
+      const index = list.indexOf(fn);
+      if (index >= 0) list.splice(index, 1);
+    },
+  };
+  Object.defineProperty(node, "textContent", {
+    get() {
+      return this._text + this.children.map((child) => child.textContent).join("");
+    },
+    set(value) {
+      this._text = value === null || value === undefined ? "" : String(value);
+      this.children.length = 0;
+    },
+  });
+  return node;
+}
+
+function collectText(node) {
+  const parts = [];
+  (function walk(current) {
+    if (current._text) parts.push(current._text);
+    for (const child of current.children) walk(child);
+  })(node);
+  return parts.join(" | ");
+}
+
+function findClass(node, wanted) {
+  if (String(node.className).split(/\s+/).includes(wanted)) return node;
+  for (const child of node.children) {
+    const found = findClass(child, wanted);
+    if (found) return found;
+  }
+  return null;
+}
+
+const SNAPSHOT = {
+  at: new Date().toISOString(),
+  repo: "/tmp/hive-repo",
+  mode: "free",
+  writable: true,
+  tasks: [
+    { id: "t-1", title: "First card", state: "pending", role: "coder" },
+    { id: "t-2", title: "Second card", state: "done", role: "coder" },
+  ],
+  board: [{ agent: "w1", state: "idle", task: "t-1" }],
+  events: [{ ts: new Date().toISOString(), kind: "task_add", task: "t-1", actor: "w1" }],
+  stats: {},
+};
+
+function okFetch(snapshot) {
+  return async () => ({ ok: true, json: async () => snapshot });
+}
+
+function failFetch() {
+  return async () => {
+    throw new Error("offline");
+  };
+}
+
+/** A stand-in for ctx.locale: bind + subscribe + a settable active language. */
+function createLocale() {
+  let language = "en";
+  const listeners = new Set();
+  return {
+    t(key) {
+      return messages[language][key] ?? key;
+    },
+    subscribeLocale(listener) {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
+    },
+    set(next) {
+      language = next;
+      for (const listener of [...listeners]) listener();
+    },
+    get language() {
+      return language;
+    },
+    get listenerCount() {
+      return listeners.size;
+    },
+  };
+}
+
+async function settle() {
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  await new Promise((resolve) => setTimeout(resolve, 0));
+}
+
+test("en and zh dictionaries carry the same keys", () => {
+  const enKeys = Object.keys(messages.en).sort();
+  const zhKeys = Object.keys(messages.zh).sort();
+  assert.deepEqual(zhKeys, enKeys);
+  assert.equal(messages.zh["pane.agents"], "代理");
+  assert.equal(messages.zh["pane.board"], "任务");
+  assert.equal(messages.zh["pane.events"], "事件");
+  assert.equal(messages.zh["lane.pending"], "待办");
+  assert.equal(messages.zh["lane.claimed"], "已认领");
+  assert.equal(messages.zh["lane.done"], "已完成");
+  assert.equal(messages.zh["lane.blocked"], "受阻");
+  assert.equal(messages.zh["lane.failed"], "失败");
+  assert.equal(messages.zh["action.add"], "新建卡片");
+  assert.equal(messages.zh["action.run"], "跑一轮");
+  assert.equal(messages.zh["action.retry"], "重试");
+  assert.equal(messages.zh["status.disconnected"], "连接断开");
+});
+
+test("without a translator the panel stays on the built-in English copy", async () => {
+  const doc = createDocument();
+  const root = doc.createElement("div");
+  const panel = mount(root, { fetch: okFetch(SNAPSHOT), intervalMs: 60000 });
+  await settle();
+  const text = collectText(root);
+  assert.ok(text.includes("agents"), "agents pane label");
+  assert.ok(text.includes("board"), "board pane label");
+  assert.ok(text.includes("events"), "events pane label");
+  assert.ok(text.includes("new card"), "toolbar action label");
+  assert.ok(text.includes("First card"), "card title");
+  assert.ok(text.includes("pending"), "lane label");
+  panel.destroy();
+});
+
+test("a locale subscription re-renders the whole panel and its drawer", async () => {
+  const locale = createLocale();
+  const doc = createDocument();
+  const root = doc.createElement("div");
+  const panel = mount(root, {
+    fetch: okFetch(SNAPSHOT),
+    intervalMs: 60000,
+    t: locale.t,
+    subscribeLocale: locale.subscribeLocale,
+  });
+  await settle();
+  assert.equal(locale.listenerCount, 1);
+  assert.ok(collectText(root).includes("new card"));
+
+  locale.set("zh");
+  const text = collectText(root);
+  for (const phrase of ["代理", "任务", "事件", "待办", "已完成", "新建卡片", "跑一轮", "认领"]) {
+    assert.ok(text.includes(phrase), "zh copy is missing: " + phrase);
+  }
+
+  const card = findClass(root, "hive-card");
+  assert.ok(card, "a card should render");
+  assert.equal(typeof card.listeners.get("click")?.[0], "function");
+  card.listeners.get("click")[0]();
+  assert.ok(collectText(root).includes("原始 JSON"), "drawer copy switches to zh");
+
+  locale.set("en");
+  const back = collectText(root);
+  assert.ok(back.includes("raw json"), "open drawer follows the locale back to en");
+  assert.ok(back.includes("close"), "drawer close button follows the locale");
+
+  panel.destroy();
+  assert.equal(locale.listenerCount, 0, "destroy releases the locale subscription");
+});
+
+test("the disconnected status follows the active language", async () => {
+  const locale = createLocale();
+  const doc = createDocument();
+  const root = doc.createElement("div");
+  const panel = mount(root, {
+    fetch: failFetch(),
+    intervalMs: 60000,
+    t: locale.t,
+    subscribeLocale: locale.subscribeLocale,
+  });
+  await settle();
+  assert.ok(collectText(root).includes("disconnected"));
+  locale.set("zh");
+  assert.ok(collectText(root).includes("连接断开"));
+  panel.destroy();
+});

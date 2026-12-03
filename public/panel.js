@@ -1,5 +1,9 @@
 // Hive panel — zero-dependency ESM renderer for hive-panel 0.3.2 snapshots.
 // User-provided values are always written with textContent; no raw HTML is assigned.
+//
+// Visible copy is translated through the built-in \`messages\` dictionaries
+// (en / zh) and, when a host provides one, a \`t(key)\` translate function.
+// Hosts can hot-swap languages by calling \`subscribeLocale\` and re-rendering.
 
 const LANE_ORDER = Object.freeze(["pending", "claimed", "done", "blocked", "failed"]);
 const MAX_EVENTS = 80;
@@ -15,12 +19,165 @@ const CARD_ACTIONS = Object.freeze({
   failed: Object.freeze(["retry"]),
 });
 
-const ACTION_LABELS = Object.freeze({
-  claim: "claim",
-  done: "done",
-  fail: "fail",
-  retry: "retry",
+const ACTION_LABEL_KEYS = Object.freeze({
+  claim: "action.claim",
+  done: "action.done",
+  fail: "action.fail",
+  retry: "action.retry",
 });
+
+const LANE_LABEL_KEYS = Object.freeze({
+  pending: "lane.pending",
+  claimed: "lane.claimed",
+  done: "lane.done",
+  blocked: "lane.blocked",
+  failed: "lane.failed",
+});
+
+/**
+ * Built-in dictionaries. The panel defaults to English; hosts that own a
+ * locale service should reuse these (or pass a \`t\` bound to their own copy).
+ * Both dictionaries carry the same key set.
+ */
+export const messages = Object.freeze({
+  en: Object.freeze({
+    "view.label": "Hive",
+    "actions.aria": "board actions",
+    "action.add": "new card",
+    "action.claim": "claim",
+    "action.commit": "commit",
+    "action.done": "done",
+    "action.fail": "fail",
+    "action.freeze": "freeze",
+    "action.learn": "learn",
+    "action.modeTitle": "Toggle board mode",
+    "action.recall": "recall",
+    "action.retry": "retry",
+    "action.run": "run round",
+    "action.unfreeze": "unfreeze",
+    "pane.agents": "agents",
+    "pane.board": "board",
+    "pane.events": "events",
+    "board.hint": "5 lanes",
+    "lane.pending": "pending",
+    "lane.claimed": "claimed",
+    "lane.done": "done",
+    "lane.blocked": "blocked",
+    "lane.failed": "failed",
+    "mode.free": "free",
+    "mode.freeze": "freeze",
+    "mode.title": "mode:",
+    "stats.cards": "cards",
+    "stats.oldest": "oldest",
+    "stats.byRoleTitle": "by role: ",
+    "status.actionFailed": "action failed",
+    "status.disconnected": "disconnected",
+    "agents.empty": "No agents on the board.",
+    "agent.idle": "idle",
+    "agent.task": "task",
+    "agent.unknown": "unknown",
+    "agent.seen": "seen",
+    "card.untitled": "(untitled)",
+    "card.noId": "no id",
+    "card.openAria": "Open card",
+    "card.role": "role",
+    "card.owner": "owner",
+    "drawer.actionOutput": "action output",
+    "drawer.close": "close",
+    "drawer.closeAria": "Close details",
+    "drawer.output": "output",
+    "drawer.noOutput": "(no output)",
+    "drawer.cardAria": "Card",
+    "drawer.cardActions": "card actions",
+    "drawer.noActions": "No actions for this state.",
+    "drawer.readOnly": "Read-only: writable=false.",
+    "drawer.rawJson": "raw json",
+    "events.empty": "No events yet.",
+    "event.unknown": "event",
+    "prompt.newTitle": "New card title",
+    "prompt.role": "Role",
+    "prompt.scope": "Scope (comma separated, optional)",
+    "prompt.after": "After card ids (comma separated, optional)",
+    "prompt.lessonScope": "Lesson scope",
+    "prompt.lessonText": "Lesson text",
+    "prompt.recallScope": "Recall scope",
+    "prompt.commitMessage": "Commit message",
+    "prompt.paths": "Paths (comma separated, optional)",
+    "prompt.claimAgent": "Claim as agent",
+    "prompt.commitSha": "Commit sha (optional)",
+    "prompt.failReason": "Failure reason",
+  }),
+  zh: Object.freeze({
+    "view.label": "Hive",
+    "actions.aria": "看板操作",
+    "action.add": "新建卡片",
+    "action.claim": "认领",
+    "action.commit": "提交",
+    "action.done": "完成",
+    "action.fail": "标记失败",
+    "action.freeze": "冻结",
+    "action.learn": "记录经验",
+    "action.modeTitle": "切换看板模式",
+    "action.recall": "召回",
+    "action.retry": "重试",
+    "action.run": "跑一轮",
+    "action.unfreeze": "解冻",
+    "pane.agents": "代理",
+    "pane.board": "任务",
+    "pane.events": "事件",
+    "board.hint": "5 条泳道",
+    "lane.pending": "待办",
+    "lane.claimed": "已认领",
+    "lane.done": "已完成",
+    "lane.blocked": "受阻",
+    "lane.failed": "失败",
+    "mode.free": "自由",
+    "mode.freeze": "冻结",
+    "mode.title": "模式：",
+    "stats.cards": "张卡片",
+    "stats.oldest": "最久待办",
+    "stats.byRoleTitle": "按角色：",
+    "status.actionFailed": "操作失败",
+    "status.disconnected": "连接断开",
+    "agents.empty": "看板上暂无代理。",
+    "agent.idle": "空闲",
+    "agent.task": "任务",
+    "agent.unknown": "未知",
+    "agent.seen": "上次活跃",
+    "card.untitled": "（无标题）",
+    "card.noId": "无 ID",
+    "card.openAria": "打开卡片",
+    "card.role": "角色",
+    "card.owner": "负责人",
+    "drawer.actionOutput": "操作输出",
+    "drawer.close": "关闭",
+    "drawer.closeAria": "关闭详情",
+    "drawer.output": "输出",
+    "drawer.noOutput": "（无输出）",
+    "drawer.cardAria": "卡片",
+    "drawer.cardActions": "卡片操作",
+    "drawer.noActions": "该状态没有可用操作。",
+    "drawer.readOnly": "只读：writable=false。",
+    "drawer.rawJson": "原始 JSON",
+    "events.empty": "暂无事件。",
+    "event.unknown": "事件",
+    "prompt.newTitle": "新卡片标题",
+    "prompt.role": "角色",
+    "prompt.scope": "范围（逗号分隔，可选）",
+    "prompt.after": "排在哪些卡片之后（卡片 ID，逗号分隔，可选）",
+    "prompt.lessonScope": "经验范围",
+    "prompt.lessonText": "经验内容",
+    "prompt.recallScope": "召回范围",
+    "prompt.commitMessage": "提交信息",
+    "prompt.paths": "路径（逗号分隔，可选）",
+    "prompt.claimAgent": "以哪个代理认领",
+    "prompt.commitSha": "提交 SHA（可选）",
+    "prompt.failReason": "失败原因",
+  }),
+});
+
+/** Alias kept for hosts that expect the plural name. */
+export const locales = messages;
 
 function isRecord(value) {
   return value !== null && typeof value === "object" && !Array.isArray(value);
@@ -158,7 +315,7 @@ function normalizeEvents(events) {
 function actionsForState(state, writable) {
   if (!writable) return [];
   const names = CARD_ACTIONS[asString(state)] || [];
-  return names.map((name) => ({ name, label: ACTION_LABELS[name] || name }));
+  return names.map((name) => ({ name, labelKey: ACTION_LABEL_KEYS[name] || name }));
 }
 
 function toolbarActions(mode, writable) {
@@ -167,14 +324,14 @@ function toolbarActions(mode, writable) {
   return [
     {
       name: "mode",
-      label: mode === "freeze" ? "unfreeze" : "freeze",
+      labelKey: mode === "freeze" ? "action.unfreeze" : "action.freeze",
       body: { mode: nextMode, reason: "panel" },
     },
-    { name: "add", label: "new card" },
-    { name: "run", label: "run round", body: { concurrency: 3, timeout: "15m" } },
-    { name: "learn", label: "learn" },
-    { name: "recall", label: "recall" },
-    { name: "commit", label: "commit" },
+    { name: "add", labelKey: "action.add" },
+    { name: "run", labelKey: "action.run", body: { concurrency: 3, timeout: "15m" } },
+    { name: "learn", labelKey: "action.learn" },
+    { name: "recall", labelKey: "action.recall" },
+    { name: "commit", labelKey: "action.commit" },
   ];
 }
 
@@ -189,7 +346,7 @@ function toolbarActions(mode, writable) {
  *   stats: {total:number, byState:Record<string,number>, byRole:Record<string,number>, oldestPending:string|null},
  *   agents: Array<{agent:string,state:string,task:string,files:string[],updatedAt:string}>,
  *   events: Array<{ts:string,kind:string,task:string,actor:string}>,
- *   actions: Array<{name:string,label:string,body?:object}>
+ *   actions: Array<{name:string,labelKey:string,body?:object}>
  * }}
  */
 export function renderModel(snapshot) {
@@ -305,9 +462,16 @@ function splitList(value) {
  *   actionsUrl?: string,
  *   intervalMs?: number,
  *   onError?: (error: Error) => void,
- *   fetch?: typeof fetch
+ *   fetch?: typeof fetch,
+ *   t?: (key: string) => string,
+ *   subscribeLocale?: (listener: () => void) => (() => void)
  * }} [options]
- * @returns {{ setSnapshot: (snapshot: object) => object|null, destroy: () => void, refresh: () => Promise<void> }}
+ * @returns {{
+ *   setSnapshot: (snapshot: object) => object|null,
+ *   destroy: () => void,
+ *   refresh: () => Promise<void>,
+ *   rerender: () => void
+ * }}
  */
 export function mount(root, options = {}) {
   if (!root || typeof root.appendChild !== "function") {
@@ -350,12 +514,48 @@ export function mount(root, options = {}) {
   const unschedule =
     typeof view.clearInterval === "function" ? view.clearInterval.bind(view) : globalThis.clearInterval.bind(globalThis);
 
+  const translator = typeof opts.t === "function" ? opts.t : null;
+
+  /**
+   * Resolve one dictionary key. The host translator wins; English and the raw
+   * key are the fallbacks so a broken or partial translator cannot blank the UI.
+   * @param {string} key - dictionary key.
+   * @returns {string}
+   */
+  function translate(key) {
+    if (translator) {
+      try {
+        const value = translator(key);
+        if (typeof value === "string" && value !== "") return value;
+      } catch {
+        // A throwing translator must not break polling or rendering.
+      }
+    }
+    return Object.prototype.hasOwnProperty.call(messages.en, key) ? messages.en[key] : key;
+  }
+
+  /** @param {string} lane - raw lane id. @returns {string} */
+  function laneLabel(lane) {
+    return translate(LANE_LABEL_KEYS[lane] || lane);
+  }
+
+  /** @param {string} mode - raw board mode. @returns {string} */
+  function modeLabel(mode) {
+    const value = asString(mode) || "free";
+    if (value === "free" || value === "freeze") return translate("mode." + value);
+    return value;
+  }
+
   let destroyed = false;
   let timer = null;
   let refreshPromise = null;
   let lastSnapshot = null;
   let lastModel = null;
   let drawerNode = null;
+  let drawerState = null;
+  let unsubscribeLocale = null;
+  let statusKey = null;
+  let statusKind = "info";
 
   // --- shell ---------------------------------------------------------------
 
@@ -371,7 +571,7 @@ export function mount(root, options = {}) {
   const timeNode = element(doc, "time", "hive-time", "");
   bar.appendChild(timeNode);
 
-  const badgeNode = element(doc, "span", "hive-badge is-free", "free");
+  const badgeNode = element(doc, "span", "hive-badge is-free", "");
   bar.appendChild(badgeNode);
 
   const statsNode = element(doc, "div", "hive-stats");
@@ -381,7 +581,6 @@ export function mount(root, options = {}) {
   bar.appendChild(statusNode);
 
   const actionsNode = element(doc, "div", "hive-actions");
-  setAttr(actionsNode, "aria-label", "board actions");
   bar.appendChild(actionsNode);
 
   const main = element(doc, "main", "hive-main");
@@ -389,7 +588,8 @@ export function mount(root, options = {}) {
   // Agents pane.
   const agentsPane = element(doc, "section", "hive-pane hive-agents");
   const agentsHead = element(doc, "div", "hive-pane-head");
-  agentsHead.appendChild(element(doc, "span", null, "agents"));
+  const agentsLabel = element(doc, "span", null, "");
+  agentsHead.appendChild(agentsLabel);
   const agentsCount = element(doc, "span", "hive-count", "0");
   agentsHead.appendChild(agentsCount);
   const agentsList = element(doc, "div", "hive-scroll hive-agent-list");
@@ -399,8 +599,9 @@ export function mount(root, options = {}) {
   // Board pane.
   const boardPane = element(doc, "section", "hive-pane hive-board");
   const boardHead = element(doc, "div", "hive-pane-head");
-  boardHead.appendChild(element(doc, "span", null, "board"));
-  const boardHint = element(doc, "span", "hive-hint", "5 lanes");
+  const boardLabel = element(doc, "span", null, "");
+  boardHead.appendChild(boardLabel);
+  const boardHint = element(doc, "span", "hive-hint", "");
   boardHead.appendChild(boardHint);
   const boardCount = element(doc, "span", "hive-count", "0");
   boardHead.appendChild(boardCount);
@@ -411,7 +612,8 @@ export function mount(root, options = {}) {
   // Events pane.
   const eventsPane = element(doc, "section", "hive-pane hive-events");
   const eventsHead = element(doc, "div", "hive-pane-head");
-  eventsHead.appendChild(element(doc, "span", null, "events"));
+  const eventsLabel = element(doc, "span", null, "");
+  eventsHead.appendChild(eventsLabel);
   const eventsCount = element(doc, "span", "hive-count", "0");
   eventsHead.appendChild(eventsCount);
   const eventsList = element(doc, "div", "hive-scroll hive-event-list");
@@ -438,9 +640,27 @@ export function mount(root, options = {}) {
     }
   }
 
-  function setStatus(text, kind) {
-    statusNode.textContent = text || "";
-    statusNode.className = "hive-status" + (text ? " is-" + (kind || "info") : "");
+  /**
+   * Record one status line and resolve its copy through the active dictionary.
+   * @param {string|null} key - dictionary key, or null to clear.
+   * @param {string} [kind] - visual kind (info/error).
+   */
+  function setStatus(key, kind) {
+    statusKey = key || null;
+    statusKind = kind || "info";
+    const text = statusKey ? translate(statusKey) : "";
+    statusNode.textContent = text;
+    statusNode.className = "hive-status" + (text ? " is-" + statusKind : "");
+  }
+
+  /** Re-resolve every piece of static shell copy (called on locale changes). */
+  function applyChrome() {
+    setAttr(actionsNode, "aria-label", translate("actions.aria"));
+    agentsLabel.textContent = translate("pane.agents");
+    boardLabel.textContent = translate("pane.board");
+    boardHint.textContent = translate("board.hint");
+    eventsLabel.textContent = translate("pane.events");
+    if (statusKey) statusNode.textContent = translate(statusKey);
   }
 
   function ask(message, initial) {
@@ -470,6 +690,7 @@ export function mount(root, options = {}) {
   function closeDrawer() {
     if (drawerNode && drawerNode.parentNode) drawerNode.parentNode.removeChild(drawerNode);
     drawerNode = null;
+    drawerState = null;
     if (typeof doc.removeEventListener === "function") {
       doc.removeEventListener("keydown", onDrawerKeydown);
     }
@@ -488,9 +709,9 @@ export function mount(root, options = {}) {
     titleBox.appendChild(element(doc, "h2", "hive-drawer-title", title));
     head.appendChild(titleBox);
 
-    const closeButton = element(doc, "button", "hive-btn hive-btn-ghost", "close");
+    const closeButton = element(doc, "button", "hive-btn hive-btn-ghost", translate("drawer.close"));
     setAttr(closeButton, "type", "button");
-    setAttr(closeButton, "aria-label", "Close details");
+    setAttr(closeButton, "aria-label", translate("drawer.closeAria"));
     closeButton.addEventListener("click", closeDrawer);
     head.appendChild(closeButton);
     panel.appendChild(head);
@@ -508,25 +729,32 @@ export function mount(root, options = {}) {
   }
 
   function openResultDrawer(title, output) {
-    const body = mountDrawer("action output", title, "Action output: " + title);
-    body.appendChild(element(doc, "div", "hive-section-label", "output"));
-    body.appendChild(element(doc, "pre", "hive-json", output || "(no output)"));
+    const body = mountDrawer(
+      translate("drawer.actionOutput"),
+      title,
+      translate("drawer.actionOutput") + ": " + title,
+    );
+    drawerState = { kind: "output", title, output };
+    body.appendChild(element(doc, "div", "hive-section-label", translate("drawer.output")));
+    body.appendChild(element(doc, "pre", "hive-json", output || translate("drawer.noOutput")));
   }
 
   function openDrawer(card, lane) {
     const raw = findRawTask(card) || { ...card, state: lane };
+    const title = card.title || translate("card.untitled");
     const body = mountDrawer(
-      lane + " · " + (card.id || "no id"),
-      card.title || "(untitled)",
-      "Card " + (card.title || card.id || "details"),
+      laneLabel(lane) + " · " + (card.id || translate("card.noId")),
+      title,
+      translate("drawer.cardAria") + " " + (card.title || card.id || translate("card.untitled")),
     );
+    drawerState = { kind: "card", card, lane };
     const actions = actionsForState(lane, lastModel ? lastModel.writable : false);
 
     if (actions.length > 0) {
       const actionRow = element(doc, "div", "hive-actions-row");
-      setAttr(actionRow, "aria-label", "card actions");
+      setAttr(actionRow, "aria-label", translate("drawer.cardActions"));
       for (const action of actions) {
-        const button = element(doc, "button", "hive-btn", action.label);
+        const button = element(doc, "button", "hive-btn", translate(action.labelKey));
         setAttr(button, "type", "button");
         button.addEventListener("click", () => {
           void runCardAction(action.name, card, lane);
@@ -539,12 +767,12 @@ export function mount(root, options = {}) {
         doc,
         "div",
         "hive-note",
-        lastModel && lastModel.writable ? "No actions for this state." : "Read-only: writable=false.",
+        lastModel && lastModel.writable ? translate("drawer.noActions") : translate("drawer.readOnly"),
       );
       body.appendChild(note);
     }
 
-    const label = element(doc, "div", "hive-section-label", "raw json");
+    const label = element(doc, "div", "hive-section-label", translate("drawer.rawJson"));
     body.appendChild(label);
     const pre = element(doc, "pre", "hive-json", JSON.stringify(raw, null, 2));
     body.appendChild(pre);
@@ -556,7 +784,7 @@ export function mount(root, options = {}) {
     if (destroyed) return false;
     if (!fetchImpl) {
       const missing = new Error("hive: fetch is not available");
-      setStatus("action failed", "error");
+      setStatus("status.actionFailed", "error");
       reportError(missing);
       return false;
     }
@@ -584,7 +812,7 @@ export function mount(root, options = {}) {
       return payload && typeof payload === "object" ? payload : {};
     } catch (error) {
       if (!destroyed) {
-        setStatus("action failed", "error");
+        setStatus("status.actionFailed", "error");
         reportError(error);
       }
       return false;
@@ -598,13 +826,13 @@ export function mount(root, options = {}) {
         await postAction("mode", action.body || { mode: "free", reason: "panel" });
         break;
       case "add": {
-        const title = ask("New card title", "");
+        const title = ask(translate("prompt.newTitle"), "");
         if (title === null || !title.trim()) return;
-        const role = ask("Role", "coder");
+        const role = ask(translate("prompt.role"), "coder");
         if (role === null) return;
-        const scope = ask("Scope (comma separated, optional)", "");
+        const scope = ask(translate("prompt.scope"), "");
         if (scope === null) return;
-        const after = ask("After card ids (comma separated, optional)", "");
+        const after = ask(translate("prompt.after"), "");
         if (after === null) return;
         await postAction("add", {
           title: title.trim(),
@@ -618,26 +846,26 @@ export function mount(root, options = {}) {
         await postAction("run", action.body || { concurrency: 3, timeout: "15m" });
         break;
       case "learn": {
-        const scope = ask("Lesson scope", "");
+        const scope = ask(translate("prompt.lessonScope"), "");
         if (scope === null || !scope.trim()) return;
-        const text = ask("Lesson text", "");
+        const text = ask(translate("prompt.lessonText"), "");
         if (text === null || !text.trim()) return;
         await postAction("learn", { scope: scope.trim(), text: text.trim() });
         break;
       }
       case "recall": {
-        const scope = ask("Recall scope", "");
+        const scope = ask(translate("prompt.recallScope"), "");
         if (scope === null || !scope.trim()) return;
         const result = await postAction("recall", { scope: scope.trim() });
         if (!result || destroyed) return;
         const output = [result.stdout, result.stderr].filter(Boolean).join("\n");
-        openResultDrawer("recall · " + scope.trim(), output);
+        openResultDrawer(translate("action.recall") + " · " + scope.trim(), output);
         break;
       }
       case "commit": {
-        const message = ask("Commit message", "panel commit");
+        const message = ask(translate("prompt.commitMessage"), "panel commit");
         if (message === null) return;
-        const paths = ask("Paths (comma separated, optional)", "");
+        const paths = ask(translate("prompt.paths"), "");
         if (paths === null) return;
         await postAction("commit", { message: message.trim() || "panel commit", set: splitList(paths) });
         break;
@@ -652,13 +880,13 @@ export function mount(root, options = {}) {
     let ok = false;
     switch (name) {
       case "claim": {
-        const agent = ask("Claim as agent", "panel");
+        const agent = ask(translate("prompt.claimAgent"), "panel");
         if (agent === null) return;
         ok = await postAction("claim", { id: card.id, agent: agent.trim() || "panel" });
         break;
       }
       case "done": {
-        const sha = ask("Commit sha (optional)", "");
+        const sha = ask(translate("prompt.commitSha"), "");
         if (sha === null) return;
         const body = { id: card.id };
         if (sha.trim()) body.sha = sha.trim();
@@ -666,7 +894,7 @@ export function mount(root, options = {}) {
         break;
       }
       case "fail": {
-        const reason = ask("Failure reason", "");
+        const reason = ask(translate("prompt.failReason"), "");
         if (reason === null || !reason.trim()) return;
         ok = await postAction("fail", { id: card.id, reason: reason.trim() });
         break;
@@ -689,18 +917,23 @@ export function mount(root, options = {}) {
     clearNode(statsNode);
     const total = element(doc, "span", "hive-stat is-total");
     total.appendChild(element(doc, "strong", null, String(model.stats.total)));
-    total.appendChild(element(doc, "span", "hive-stat-unit", " cards"));
+    total.appendChild(element(doc, "span", "hive-stat-unit", " " + translate("stats.cards")));
     statsNode.appendChild(total);
 
     for (const state of LANE_ORDER) {
       const count = model.stats.byState[state];
       if (count === undefined || count === null) continue;
-      const pill = element(doc, "span", "hive-stat", state + " " + count);
+      const pill = element(doc, "span", "hive-stat", laneLabel(state) + " " + count);
       statsNode.appendChild(pill);
     }
 
     if (model.stats.oldestPending) {
-      const oldest = element(doc, "span", "hive-stat is-warn", "oldest " + formatTime(model.stats.oldestPending));
+      const oldest = element(
+        doc,
+        "span",
+        "hive-stat is-warn",
+        translate("stats.oldest") + " " + formatTime(model.stats.oldestPending),
+      );
       setAttr(oldest, "title", model.stats.oldestPending);
       statsNode.appendChild(oldest);
     }
@@ -708,15 +941,15 @@ export function mount(root, options = {}) {
     const roleSummary = Object.keys(model.stats.byRole)
       .map((role) => role + " " + model.stats.byRole[role])
       .join(" · ");
-    setAttr(statsNode, "title", roleSummary ? "by role: " + roleSummary : "");
+    setAttr(statsNode, "title", roleSummary ? translate("stats.byRoleTitle") + roleSummary : "");
   }
 
   function renderActions(model) {
     clearNode(actionsNode);
     for (const action of model.actions) {
-      const button = element(doc, "button", "hive-btn", action.label);
+      const button = element(doc, "button", "hive-btn", translate(action.labelKey));
       setAttr(button, "type", "button");
-      if (action.name === "mode") setAttr(button, "title", "Toggle board mode");
+      if (action.name === "mode") setAttr(button, "title", translate("action.modeTitle"));
       button.addEventListener("click", () => {
         void runToolbarAction(action);
       });
@@ -728,21 +961,21 @@ export function mount(root, options = {}) {
     clearNode(agentsList);
     agentsCount.textContent = String(model.agents.length);
     if (model.agents.length === 0) {
-      agentsList.appendChild(emptyState("No agents on the board."));
+      agentsList.appendChild(emptyState(translate("agents.empty")));
       return;
     }
     for (const agent of model.agents) {
       const card = element(doc, "div", "hive-agent");
       const head = element(doc, "div", "hive-agent-head");
       const dot = element(doc, "span", "hive-dot is-" + safeClassToken(agent.state));
-      setAttr(dot, "title", agent.state || "idle");
+      setAttr(dot, "title", agent.state || translate("agent.idle"));
       head.appendChild(dot);
-      head.appendChild(element(doc, "span", "hive-agent-name", agent.agent || "unknown"));
+      head.appendChild(element(doc, "span", "hive-agent-name", agent.agent || translate("agent.unknown")));
       card.appendChild(head);
 
       const bits = [];
       if (agent.state) bits.push(agent.state);
-      if (agent.task) bits.push("task " + agent.task);
+      if (agent.task) bits.push(translate("agent.task") + " " + agent.task);
       if (bits.length) card.appendChild(element(doc, "div", "hive-meta", bits.join(" · ")));
 
       if (agent.files.length) {
@@ -752,7 +985,9 @@ export function mount(root, options = {}) {
         card.appendChild(row);
       }
       if (agent.updatedAt) {
-        card.appendChild(element(doc, "div", "hive-meta", "seen " + formatTime(agent.updatedAt)));
+        card.appendChild(
+          element(doc, "div", "hive-meta", translate("agent.seen") + " " + formatTime(agent.updatedAt)),
+        );
       }
       agentsList.appendChild(card);
     }
@@ -762,13 +997,17 @@ export function mount(root, options = {}) {
     const node = element(doc, "article", "hive-card");
     setAttr(node, "tabindex", "0");
     setAttr(node, "role", "button");
-    setAttr(node, "aria-label", "Open card " + (card.title || card.id || "untitled"));
+    setAttr(
+      node,
+      "aria-label",
+      translate("card.openAria") + " " + (card.title || card.id || translate("card.untitled")),
+    );
 
-    node.appendChild(element(doc, "div", "hive-card-title", card.title || "(untitled)"));
+    node.appendChild(element(doc, "div", "hive-card-title", card.title || translate("card.untitled")));
 
     const meta = [];
-    if (card.role) meta.push("role " + card.role);
-    if (card.owner) meta.push("owner " + card.owner);
+    if (card.role) meta.push(translate("card.role") + " " + card.role);
+    if (card.owner) meta.push(translate("card.owner") + " " + card.owner);
     if (meta.length) node.appendChild(element(doc, "div", "hive-card-meta", meta.join(" · ")));
 
     if (card.scope.length) {
@@ -786,8 +1025,8 @@ export function mount(root, options = {}) {
     }
 
     const foot = element(doc, "div", "hive-card-foot");
-    foot.appendChild(element(doc, "span", "hive-card-id", card.id || "no id"));
-    foot.appendChild(element(doc, "span", "hive-card-state", lane));
+    foot.appendChild(element(doc, "span", "hive-card-id", card.id || translate("card.noId")));
+    foot.appendChild(element(doc, "span", "hive-card-state", laneLabel(lane)));
     node.appendChild(foot);
 
     node.addEventListener("click", () => openDrawer(card, lane));
@@ -806,7 +1045,7 @@ export function mount(root, options = {}) {
       const cards = model.lanes[lane] || [];
       const column = element(doc, "section", "hive-lane hive-lane-" + lane);
       const head = element(doc, "div", "hive-lane-head");
-      head.appendChild(element(doc, "span", "hive-lane-name", lane));
+      head.appendChild(element(doc, "span", "hive-lane-name", laneLabel(lane)));
       head.appendChild(element(doc, "span", "hive-count", String(cards.length)));
       column.appendChild(head);
 
@@ -825,7 +1064,7 @@ export function mount(root, options = {}) {
     clearNode(eventsList);
     eventsCount.textContent = String(model.events.length);
     if (model.events.length === 0) {
-      eventsList.appendChild(emptyState("No events yet."));
+      eventsList.appendChild(emptyState(translate("events.empty")));
       return;
     }
     for (const event of model.events) {
@@ -833,7 +1072,7 @@ export function mount(root, options = {}) {
       const time = element(doc, "time", "hive-event-time", formatTime(event.ts));
       setAttr(time, "datetime", event.ts);
       row.appendChild(time);
-      row.appendChild(element(doc, "span", "hive-event-kind", event.kind || "event"));
+      row.appendChild(element(doc, "span", "hive-event-kind", event.kind || translate("event.unknown")));
       const detail = [];
       if (event.task) detail.push(event.task);
       if (event.actor) detail.push("@" + event.actor);
@@ -848,17 +1087,36 @@ export function mount(root, options = {}) {
     timeNode.textContent = model.at ? formatStamp(model.at) : "—";
     setAttr(timeNode, "datetime", model.at);
 
-    badgeNode.textContent = model.mode || "free";
+    const label = modeLabel(model.mode);
+    badgeNode.textContent = label;
     badgeNode.className =
       "hive-badge " +
       (model.mode === "freeze" ? "is-freeze" : model.mode === "free" ? "is-free" : "is-custom");
-    setAttr(badgeNode, "title", "mode: " + (model.mode || "free"));
+    setAttr(badgeNode, "title", translate("mode.title") + " " + label);
 
     renderStats(model);
     renderActions(model);
     renderAgents(model);
     renderLanes(model);
     renderEvents(model);
+  }
+
+  // --- locale --------------------------------------------------------------
+
+  /** Re-render the current snapshot (and any open drawer) in the active language. */
+  function rerender() {
+    if (destroyed) return;
+    try {
+      applyChrome();
+      if (lastModel) render(lastModel);
+    } catch (error) {
+      reportError(error);
+    }
+    const state = drawerState;
+    if (!state) return;
+    closeDrawer();
+    if (state.kind === "output") openResultDrawer(state.title, state.output);
+    else openDrawer(state.card, state.lane);
   }
 
   // --- data flow -----------------------------------------------------------
@@ -870,7 +1128,7 @@ export function mount(root, options = {}) {
     lastModel = model;
     try {
       render(model);
-      setStatus("");
+      setStatus(null);
     } catch (error) {
       reportError(error);
     }
@@ -881,7 +1139,7 @@ export function mount(root, options = {}) {
     if (!fetchImpl) {
       const missing = new Error("hive: fetch is not available");
       if (!destroyed) {
-        setStatus("disconnected", "error");
+        setStatus("status.disconnected", "error");
         reportError(missing);
       }
       return;
@@ -898,7 +1156,7 @@ export function mount(root, options = {}) {
       if (!destroyed) setSnapshot(data);
     } catch (error) {
       if (!destroyed) {
-        setStatus("disconnected", "error");
+        setStatus("status.disconnected", "error");
         reportError(error);
       }
     }
@@ -916,6 +1174,14 @@ export function mount(root, options = {}) {
   function destroy() {
     if (destroyed) return;
     destroyed = true;
+    if (unsubscribeLocale) {
+      try {
+        unsubscribeLocale();
+      } catch {
+        // Disposal must never throw.
+      }
+      unsubscribeLocale = null;
+    }
     if (timer !== null) {
       unschedule(timer);
       timer = null;
@@ -926,10 +1192,21 @@ export function mount(root, options = {}) {
     lastModel = null;
   }
 
+  applyChrome();
+
+  if (typeof opts.subscribeLocale === "function") {
+    try {
+      const unsubscribe = opts.subscribeLocale(rerender);
+      if (typeof unsubscribe === "function") unsubscribeLocale = unsubscribe;
+    } catch (error) {
+      reportError(error);
+    }
+  }
+
   timer = schedule(() => {
     void refresh();
   }, intervalMs);
   void refresh();
 
-  return { setSnapshot, destroy, refresh };
+  return { setSnapshot, destroy, refresh, rerender };
 }
