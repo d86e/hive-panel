@@ -4,34 +4,10 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Hive panel</title>
-  <link rel="stylesheet" href="/style.css">
+  <link rel="stylesheet" href="/panel.css">
 </head>
 <body>
-  <header>
-    <div class="brand">Hive</div>
-    <div id="meta" class="meta">connecting...</div>
-    <div id="mode" class="badge">free</div>
-    <div id="actions"></div>
-    <div id="stats" class="stats"></div>
-  </header>
-
-  <main>
-    <section class="column">
-      <h2>Agents <span id="agent-count" class="count"></span></h2>
-      <div id="agents" class="list"></div>
-    </section>
-
-    <section class="column wide">
-      <h2>Tasks <span id="task-count" class="count"></span></h2>
-      <div id="lanes" class="lanes"></div>
-    </section>
-
-    <section class="column">
-      <h2>Events</h2>
-      <div id="events" class="list events"></div>
-    </section>
-  </main>
-
-  <script src="/app.js"></script>
+  <div id="hive"></div>
+  <script type="module" src="/app.js"></script>
 </body>
 </html>
