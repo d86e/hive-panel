@@ -62,6 +62,7 @@ one shell-out with a fixed argv builder — the panel never imports the core.
 | `verdict` | HIVE_BIN | `verdict <sha\|HEAD> --result pass\|fail [--note N]` |
 | `run` | HIVE_RUN_BIN | `run --once --agent A --concurrency N [--budget N] [--timeout 15m]` |
 | `commit` | MOC_BIN | `commit -m MSG [--set PATH]...` |
+| `doctor` | HIVE_BIN | `doctor` |
 
 Defaults applied when the body omits a field: agent `panel`, ttl `5m`, concurrency `3`,
 timeout `15m`, message `panel commit`.

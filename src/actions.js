@@ -33,13 +33,14 @@ const ACTIONS = {
   verdict: (p) => ["verdict", String(p.sha || "HEAD"), "--result", String(p.result || "pass"), ...(p.note ? ["--note", String(p.note)] : [])],
   run: (p) => ["run", "--once", "--agent", String(p.agent || "panel"), "--concurrency", String(p.concurrency || 3), ...(p.budget ? ["--budget", String(p.budget)] : []), ...(p.timeout ? ["--timeout", String(p.timeout)] : [])],
   commit: (p) => ["commit", "-m", String(p.message || "panel commit"), ...list(p.set).flatMap((entry) => ["--set", String(entry)])],
+  doctor: () => ["doctor"],
 };
 
 const BIN = {
   init: "HIVE_BIN", add: "HIVE_TASKS_BIN", plan: "HIVE_RUN_BIN", claim: "HIVE_TASKS_BIN",
   done: "HIVE_TASKS_BIN", fail: "HIVE_TASKS_BIN", retry: "HIVE_TASKS_BIN", block: "HIVE_TASKS_BIN",
   renew: "HIVE_TASKS_BIN", mode: "HIVE_BIN", learn: "HIVE_BIN", recall: "HIVE_BIN",
-  verdict: "HIVE_BIN", run: "HIVE_RUN_BIN", commit: "MOC_BIN",
+  verdict: "HIVE_BIN", run: "HIVE_RUN_BIN", commit: "MOC_BIN", doctor: "HIVE_BIN",
 };
 
 const FALLBACK = {
