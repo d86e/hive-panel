@@ -343,7 +343,6 @@
   background: var(--hive-fg-faint);
 }
 
-.hive-dot.is-blocked,
 .hive-dot.is-failed {
   background: var(--hive-danger);
 }
@@ -430,10 +429,6 @@
 
 .hive-lane-done .hive-lane-head::before {
   background: var(--hive-ok);
-}
-
-.hive-lane-blocked .hive-lane-head::before {
-  background: var(--hive-warn);
 }
 
 .hive-lane-failed .hive-lane-head::before {

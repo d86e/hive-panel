@@ -5,7 +5,7 @@
 // (en / zh) and, when a host provides one, a \`t(key)\` translate function.
 // Hosts can hot-swap languages by calling \`subscribeLocale\` and re-rendering.
 
-const LANE_ORDER = Object.freeze(["pending", "claimed", "done", "blocked", "failed"]);
+const LANE_ORDER = Object.freeze(["pending", "claimed", "done", "failed"]);
 const MAX_EVENTS = 80;
 const DEFAULT_SNAPSHOT_URL = "/api/snapshot";
 const DEFAULT_ACTIONS_URL = "/api/actions";
@@ -20,7 +20,6 @@ const CARD_ACTIONS = Object.freeze({
   pending: Object.freeze(["claim", "remove"]),
   claimed: Object.freeze(["done", "fail", "remove"]),
   done: Object.freeze(["remove"]),
-  blocked: Object.freeze(["retry", "remove"]),
   failed: Object.freeze(["retry", "remove"]),
 });
 
@@ -559,20 +558,20 @@ const PANEL_STYLES = `.hive { position: relative; }
   color: var(--hive-fg);
 }
 
-@container hiveboard (max-width: 899px) {
+@container hiveboard (max-width: 819px) {
   .hive-lane.is-empty,
   .hive-lane.is-filtered-out { display: none; }
 
   .hive-hint { display: none; }
 }
 
-@container hiveboard (min-width: 900px) {
+@container hiveboard (min-width: 820px) {
   .hive-stage-chips { display: none; }
   .hive-filter-empty,
   .hive-filter-empty.is-visible { display: none; }
   .hive-lanes {
     display: grid;
-    grid-template-columns: repeat(5, minmax(0, 1fr));
+    grid-template-columns: repeat(4, minmax(200px, 1fr));
     align-items: stretch;
     gap: 9px;
     overflow: hidden;
@@ -1548,6 +1547,7 @@ const PANEL_STYLES = `.hive { position: relative; }
 .hive-plan-preview-head,
 .hive-events-title,
 .hive-lane-head { font-size: 14px; font-weight: 700; line-height: 1.5; }
+.hive-card-title { font-size: 14px; font-weight: 600; line-height: 1.35; }
 .hive-btn,
 .hive-settings-form-actions .hive-btn,
 .hive-settings-tab,
@@ -1578,6 +1578,7 @@ const PANEL_STYLES = `.hive { position: relative; }
 .hive-init-description,
 .hive-queen-text,
 .hive-agent-empty,
+.hive-card-meta,
 .hive-card-reason,
 .hive-card-scope,
 .hive-toast-detail,
@@ -1949,7 +1950,6 @@ const LANE_LABEL_KEYS = Object.freeze({
   pending: "lane.pending",
   claimed: "lane.claimed",
   done: "lane.done",
-  blocked: "lane.blocked",
   failed: "lane.failed",
 });
 
@@ -1974,7 +1974,7 @@ export const messages = Object.freeze({
     "pane.agents": "agents",
     "pane.board": "board",
     "pane.events": "events",
-    "board.hint": "5 lanes",
+    "board.hint": "4 lanes",
     "board.filtersAria": "Filter by state",
     "board.all": "all",
     "board.showAll": "Show all tasks",
@@ -1983,7 +1983,6 @@ export const messages = Object.freeze({
     "lane.pending": "pending",
     "lane.claimed": "claimed",
     "lane.done": "done",
-    "lane.blocked": "blocked",
     "lane.failed": "failed",
     "mode.free": "free",
     "mode.freeze": "freeze",
@@ -2157,7 +2156,7 @@ export const messages = Object.freeze({
     "help.action.claim": "Claim: lease a pending task for an agent.",
     "help.action.done": "Done: mark a claimed task complete, optionally with a commit sha.",
     "help.action.fail": "Fail: mark a claimed task failed and record the reason.",
-    "help.action.retry": "Retry: put a failed or blocked task back in the queue.",
+    "help.action.retry": "Retry: put a failed task back in the queue.",
     "help.action.remove": "Delete this task card permanently. A claimed task has to be released or reopened first.",
     "plan.dialogTitle": "Set the Queen a goal",
     "plan.dialogAria": "Plan tasks from a goal",
@@ -2211,7 +2210,7 @@ export const messages = Object.freeze({
     "pane.agents": "智能体",
     "pane.board": "任务",
     "pane.events": "事件",
-    "board.hint": "5 条泳道",
+    "board.hint": "4 条泳道",
     "board.filtersAria": "按状态筛选",
     "board.all": "全部",
     "board.showAll": "显示全部任务",
@@ -2220,7 +2219,6 @@ export const messages = Object.freeze({
     "lane.pending": "待办",
     "lane.claimed": "已认领",
     "lane.done": "已完成",
-    "lane.blocked": "受阻",
     "lane.failed": "失败",
     "mode.free": "正常",
     "mode.freeze": "冻结",
@@ -5280,7 +5278,7 @@ export function mount(root, options = {}) {
         return storage;
       }
     } catch {
-      // A blocked localStorage must not break the panel.
+      // A failing localStorage must not break the panel.
     }
     return null;
   }

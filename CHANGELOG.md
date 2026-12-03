@@ -1,3 +1,26 @@
+## [0.4.0] - 2026-12-04
+
+### Changed
+
+- The board has four lanes: pending (待办), claimed (已认领), done (已完成) and
+  failed (失败), matching hive-tasks 1.6.0. The blocked lane, its filter chip, its
+  styles and its copy are gone.
+- Wide boards lay the four lanes out from 820px of container width, each lane at least
+  200px; narrower boards keep the state chips and the single card list.
+- A lane card keeps 12px horizontal padding, a 14px title and a 12px meta line, so the
+  wider lanes no longer squeeze a card into one row.
+- Failed cards keep the retry action.
+
+### Removed
+
+- The `block` action (`hive-tasks block`). Mark a failure with `fail` and requeue it
+  with `retry`.
+
+### Tests
+
+- The state-chip test expects the four state chips plus "all"; the i18n dictionary
+  test no longer asserts a blocked lane label.
+
 ## [0.3.11] - 2026-12-04
 
 ### Fixed

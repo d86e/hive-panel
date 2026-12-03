@@ -75,7 +75,6 @@ one shell-out with a fixed argv builder — the panel never imports the core.
 | `fail` | HIVE_TASKS_BIN | `fail <id> --reason R` |
 | `retry` | HIVE_TASKS_BIN | `retry <id>` |
 | `remove` | HIVE_TASKS_BIN | `rm <id>` |
-| `block` | HIVE_TASKS_BIN | `block <id> --reason R` |
 | `renew` | HIVE_TASKS_BIN | `renew <id> --ttl 5m [--agent A]` |
 | `mode` | HIVE_BIN | `mode free\|freeze --reason R` |
 | `learn` | HIVE_BIN | `lesson add --scope G TEXT` |
@@ -100,7 +99,7 @@ POST /api/retry   { "id": "<card>" }                            -> retry
 | Variable | Default | Used for |
 | --- | --- | --- |
 | HIVE_BIN | hive | board, init, mode, learn, recall, verdict |
-| HIVE_TASKS_BIN | hive-tasks | list, stats, add, claim, done, fail, retry, block, renew, remove |
+| HIVE_TASKS_BIN | hive-tasks | list, stats, add, claim, done, fail, retry, renew, remove |
 | HIVE_RUN_BIN | hive-run | plan, run |
 | MOC_BIN | moc | commit |
 

@@ -79,12 +79,12 @@ test("the action API is closed until --write", async () => {
     assert.equal(catalog.writable, false);
     assert.ok(catalog.actions.includes("add"));
 
-    const blocked = await fetch("http://127.0.0.1:" + port + "/api/actions/add", {
+    const refused = await fetch("http://127.0.0.1:" + port + "/api/actions/add", {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({ title: "x" }),
     });
-    assert.equal(blocked.status, 403);
+    assert.equal(refused.status, 403);
   } finally {
     server.close();
   }

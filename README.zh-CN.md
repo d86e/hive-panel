@@ -53,7 +53,7 @@ DSH Web 界面自带 **Hive / 蜂群** 标签页，由另一个插件 `dsh-hive-
 | 列 | 来源 |
 | --- | --- |
 | Agents | `hive board --json`（状态、当前卡、文件、最后出现） |
-| Tasks | `hive-tasks list --json`，分成 pending / claimed / done / blocked / failed |
+| Tasks | `hive-tasks list --json`，分成 pending / claimed / done / failed |
 | Events | `.hive/events.jsonl` 最后 80 行 |
 | 顶部 | 模式（free / freeze）与 `hive-tasks stats --json` |
 

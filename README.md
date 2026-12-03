@@ -61,7 +61,7 @@ CI, or a second browser tab. The two share only the repository — the refs and
 | Column | Source |
 | --- | --- |
 | Agents | `hive board --json` (state, current card, files, last seen) |
-| Tasks | `hive-tasks list --json`, split into pending / claimed / done / blocked / failed |
+| Tasks | `hive-tasks list --json`, split into pending / claimed / done / failed |
 | Events | the last 80 lines of `.hive/events.jsonl` |
 | Header | mode (free / freeze) and `hive-tasks stats --json` |
 

@@ -555,7 +555,7 @@ test("state chips filter the narrow card list", async () => {
   await settle();
 
   const chips = byClass(harness.root, "hive-stage-chip");
-  assert.equal(chips.length, 6);
+  assert.equal(chips.length, 5);
   for (const chip of chips) {
     assert.ok(chip.attributes.title);
     assert.ok(chip.attributes["aria-label"]);

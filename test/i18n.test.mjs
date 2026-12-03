@@ -150,7 +150,6 @@ test("en and zh dictionaries carry the same keys", () => {
   assert.equal(messages.zh["lane.pending"], "待办");
   assert.equal(messages.zh["lane.claimed"], "已认领");
   assert.equal(messages.zh["lane.done"], "已完成");
-  assert.equal(messages.zh["lane.blocked"], "受阻");
   assert.equal(messages.zh["lane.failed"], "失败");
   assert.equal(messages.zh["action.add"], "新建任务");
   assert.equal(messages.zh["init.queen"], "本会话输入框已接入女王模式（女王只拆解任务，不亲自干活）。");
