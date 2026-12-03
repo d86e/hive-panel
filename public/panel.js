@@ -241,11 +241,15 @@ const PANEL_STYLES = `.hive { position: relative; }
   min-height: 0;
 }
 
+.hive-viewport {
+  min-width: 0;
+  container: hiveboard / inline-size;
+}
+
 .hive-board {
   flex: 1 1 auto;
   min-width: 0;
   min-height: 0;
-  container: hiveboard / inline-size;
 }
 
 .hive-stage {
@@ -688,17 +692,44 @@ const PANEL_STYLES = `.hive { position: relative; }
 .hive-queen-hint {
   display: none;
   flex: 0 0 auto;
-  padding: 7px 12px;
+  flex-direction: column;
+  gap: 4px;
+  padding: 10px 16px;
   border-bottom: 1px solid color-mix(in srgb, var(--hive-accent, #58c4dc) 32%, var(--hive-line, #232b38));
   background: var(--hive-accent-soft);
   color: var(--hive-accent, #58c4dc);
   font-size: 10.5px;
-  line-height: 1.5;
+  line-height: 1.55;
 }
 
-.hive-queen-hint.is-visible { display: block; }
+.hive-queen-hint.is-visible { display: flex; }
 
-.hive-queen-text { overflow-wrap: anywhere; }
+.hive-queen-text {
+  max-width: 76ch;
+  overflow-wrap: anywhere;
+}
+
+.hive-queen-exit {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 5px;
+  max-width: 76ch;
+  color: color-mix(in srgb, var(--hive-accent, #58c4dc) 80%, var(--hive-fg, #e6edf3));
+}
+
+.hive-queen-command {
+  padding: 1px 6px;
+  border: 1px solid color-mix(in srgb, var(--hive-accent, #58c4dc) 30%, var(--hive-line, #232b38));
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--hive-fg, #e6edf3) 10%, transparent);
+  color: var(--hive-fg, #e6edf3);
+  font-family: var(--hive-mono);
+  font-size: 10px;
+  line-height: 1.5;
+  cursor: text;
+  user-select: text;
+}
 
 .hive-queen-output {
   margin-top: 6px;
@@ -779,7 +810,226 @@ const PANEL_STYLES = `.hive { position: relative; }
   line-height: 1.3;
 }
 
+.hive-supervisor-limits {
+  flex: 0 0 auto;
+  margin-left: auto;
+  padding: 2px 7px;
+  font-size: 9.5px;
+  line-height: 1.4;
+}
+
+.hive-supervisor-limits.is-hidden { display: none; }
+
+.hive-limits-repo {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px;
+  min-width: 0;
+}
+
+.hive-limits-repo-label {
+  color: var(--hive-fg-faint);
+  font-size: 9.5px;
+  font-weight: 650;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.hive-limits-repo-path {
+  overflow-wrap: anywhere;
+  color: var(--hive-fg, #e6edf3);
+  font-family: var(--hive-mono);
+  font-size: 10px;
+}
+
+.hive-limits-description {
+  color: var(--hive-fg-soft);
+  font-size: 10.5px;
+  line-height: 1.5;
+}
+
+.hive-limits-table {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.hive-limits-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 72px 48px 48px;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  padding: 3px 0;
+  border-top: 1px solid color-mix(in srgb, var(--hive-line, #232b38) 70%, transparent);
+}
+
+.hive-limits-row.is-head {
+  padding: 0 0 2px;
+  border-top: 0;
+  color: var(--hive-fg-faint);
+  font-size: 9px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.hive-limits-cell { min-width: 0; }
+.hive-limits-cell.is-number { text-align: right; color: var(--hive-fg-soft); font-family: var(--hive-mono); font-size: 10px; }
+
+.hive-limits-role {
+  overflow: hidden;
+  color: var(--hive-fg, #e6edf3);
+  font-family: var(--hive-mono);
+  font-size: 10.5px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.hive-limits-input {
+  width: 100%;
+  padding: 4px 5px;
+  font-family: var(--hive-mono);
+  font-size: 10.5px;
+  text-align: right;
+}
+
+.hive-limits-hint {
+  color: var(--hive-fg-faint);
+  font-size: 9.5px;
+  line-height: 1.4;
+}
+
+.hive-limits-empty {
+  color: var(--hive-fg-faint);
+  font-size: 10.5px;
+  line-height: 1.5;
+}
+
+.hive-limits-error {
+  padding: 8px 9px;
+  border-left: 2px solid var(--hive-danger);
+  border-radius: 0 5px 5px 0;
+  background: color-mix(in srgb, var(--hive-danger) 10%, transparent);
+  color: color-mix(in srgb, var(--hive-danger) 82%, var(--hive-fg, #e6edf3));
+  font-family: var(--hive-mono);
+  font-size: 10.5px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.hive-limits-error.is-hidden { display: none; }
+
+.hive-status {
+  padding: 2px 8px;
+  border: 1px solid color-mix(in srgb, var(--hive-danger) 40%, var(--hive-line, #232b38));
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--hive-danger) 9%, transparent);
+}
+
+.hive-field-hint {
+  padding: 4px 7px;
+  border: 1px solid color-mix(in srgb, var(--hive-line, #232b38) 70%, transparent);
+  border-radius: 5px;
+  background: var(--hive-surface);
+  line-height: 1.5;
+}
+
+/* -------------------------------------------------------------------- spacing */
+.hive {
+  gap: 8px;
+  padding: 16px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.hive-bar { padding: 12px 16px; }
+.hive-main { gap: 8px; }
+.hive-supervisor { padding: 10px 16px; }
+.hive-freeze-banner { padding: 10px 16px; }
+.hive-agents-strip { padding: 10px 16px; }
+.hive-stage-chips { padding: 10px 16px 0; }
+.hive-lanes { gap: 10px; padding: 12px 16px; }
+.hive-lane-cards { gap: 9px; }
+.hive-card { padding: 10px 12px; }
+.hive-events-toggle { padding: 10px 16px; }
+.hive-event-list { gap: 6px; padding: 0 16px 12px; }
+.hive-event { padding: 8px 10px; }
+.hive-dialog-head { padding: 16px; }
+.hive-dialog-body { gap: 12px; padding: 16px; }
+.hive-dialog-foot { padding: 12px 16px; }
+.hive-help { padding: 16px; }
+.hive-drawer-head, .hive-drawer-body { padding: 16px; }
+.hive-plan-list { gap: 8px; }
+.hive-plan-item { padding: 10px 12px; }
+.hive-init-pane { padding: 20px; }
+.hive-init-card { padding: 20px; }
+.hive-init-description,
+.hive-help-desc,
+.hive-help-hint,
+.hive-plan-meta,
+.hive-plan-hint,
+.hive-limits-description,
+.hive-limits-hint,
+.hive-queen-text,
+.hive-queen-exit { max-width: 76ch; line-height: 1.55; }
+
+.hive-empty,
+.hive-filter-empty,
+.hive-agents-empty {
+  padding: 12px 14px;
+  border: 1px solid var(--hive-line, #232b38);
+  border-radius: 8px;
+  background: var(--hive-surface);
+  color: var(--hive-fg-soft);
+  font-size: 10.5px;
+  line-height: 1.55;
+  text-align: left;
+}
+
+.hive-plan-empty,
+.hive-help-hint,
+.hive-plan-hint,
+.hive-limits-hint,
+.hive-note {
+  padding: 8px 10px;
+  border: 1px solid color-mix(in srgb, var(--hive-line, #232b38) 80%, transparent);
+  border-radius: 6px;
+  background: var(--hive-surface);
+  color: var(--hive-fg-soft);
+  font-size: 10.5px;
+  line-height: 1.55;
+}
+
+.hive-init-readonly {
+  padding: 8px 10px;
+  border: 1px solid color-mix(in srgb, var(--hive-warn) 38%, var(--hive-line, #232b38));
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--hive-warn) 9%, transparent);
+  line-height: 1.55;
+}
+
 @media (max-width: 520px) {
+  .hive { gap: 6px; padding: 12px; }
+  .hive-bar,
+  .hive-supervisor,
+  .hive-freeze-banner,
+  .hive-queen-hint,
+  .hive-agents-strip,
+  .hive-events-toggle,
+  .hive-dialog-head,
+  .hive-dialog-body,
+  .hive-help,
+  .hive-drawer-head,
+  .hive-drawer-body { padding-left: 12px; padding-right: 12px; }
+  .hive-dialog-foot { padding-left: 12px; padding-right: 12px; }
+  .hive-stage-chips { padding: 10px 12px 0; }
+  .hive-lanes { padding: 12px; }
+  .hive-event-list { padding: 0 12px 10px; }
+  .hive-init-pane { padding: 12px; }
+  .hive-init-card { padding: 16px; }
   .hive-dialog-scrim { padding: 8px; }
   .hive-dialog-foot { justify-content: stretch; }
   .hive-dialog-foot .hive-btn { flex: 1 1 auto; }
@@ -869,6 +1119,26 @@ export const messages = Object.freeze({
     "supervisor.resume": "resume",
     "supervisor.resumeAria": "Resume the supervisor for {repo}",
     "supervisor.resumeFailed": "Could not resume the supervisor",
+    "limits.open": "Settings",
+    "limits.openAria": "Configure bee counts for this repository",
+    "limits.title": "Bee counts",
+    "limits.aria": "Bee counts for this repository",
+    "limits.description": "Concurrency limit per role. 0 pauses that role. Default 5.",
+    "limits.role": "Role",
+    "limits.limit": "Limit",
+    "limits.inFlight": "In flight",
+    "limits.queued": "Queued",
+    "limits.defaultHint": "0-999, default 5",
+    "limits.limitAria": "Concurrency limit for {role}",
+    "limits.save": "Save",
+    "limits.saveAria": "Save bee counts for {repo}",
+    "limits.saving": "Saving...",
+    "limits.saved": "Bee counts saved.",
+    "limits.failed": "Could not save bee counts",
+    "limits.invalid": "Every limit must be an integer from 0 to 999.",
+    "limits.none": "No role data for this repository.",
+    "limits.close": "Close",
+    "limits.closeAria": "Close bee count settings",
     "event.unknown": "event",
     "prompt.newTitle": "New task title",
     "prompt.role": "Role",
@@ -902,7 +1172,9 @@ export const messages = Object.freeze({
     "init.failed": "Initialisation failed",
     "init.output": "stdout",
     "init.noOutput": "(no output)",
-    "init.queen": "This session's input now routes to the Queen (it splits tasks, it does not do the work). Exit with /queen off.",
+    "init.queen": "This session's input now routes to the Queen (it splits tasks, it does not do the work).",
+    "init.queenExit": "Exit from the chat window:",
+    "init.queenCommand": "/queen off",
     "init.queenOutput": "Initialisation output",
     "help.hint": "Open a task to see the actions for that task.",
     "help.action.freeze": "Freeze: nobody can claim new tasks except tasks tagged fix.",
@@ -1025,6 +1297,26 @@ export const messages = Object.freeze({
     "supervisor.resume": "恢复",
     "supervisor.resumeAria": "恢复 {repo} 的 supervisor",
     "supervisor.resumeFailed": "恢复 supervisor 失败",
+    "limits.open": "设置",
+    "limits.openAria": "设置这个仓库的蜂的数量",
+    "limits.title": "蜂的数量",
+    "limits.aria": "按仓库设置蜂的数量",
+    "limits.description": "每个角色的并发上限。0 表示暂停该角色，默认 5。",
+    "limits.role": "角色",
+    "limits.limit": "上限",
+    "limits.inFlight": "在飞",
+    "limits.queued": "排队",
+    "limits.defaultHint": "0–999，默认 5",
+    "limits.limitAria": "{role} 的并发上限",
+    "limits.save": "保存",
+    "limits.saveAria": "保存 {repo} 的蜂的数量",
+    "limits.saving": "正在保存…",
+    "limits.saved": "蜂的数量已保存。",
+    "limits.failed": "保存蜂的数量失败",
+    "limits.invalid": "每个上限都必须是 0–999 的整数。",
+    "limits.none": "这个仓库没有角色数据。",
+    "limits.close": "关闭",
+    "limits.closeAria": "关闭蜂的数量设置",
     "event.unknown": "事件",
     "prompt.newTitle": "新任务标题",
     "prompt.role": "角色",
@@ -1058,7 +1350,9 @@ export const messages = Object.freeze({
     "init.failed": "初始化失败",
     "init.output": "标准输出",
     "init.noOutput": "（无输出）",
-    "init.queen": "本会话输入框已接入女王模式（女王只拆解任务，不亲自干活）。退出：/queen off",
+    "init.queen": "本会话输入框已接入女王模式（女王只拆解任务，不亲自干活）。",
+    "init.queenExit": "退出请在聊天窗口输入：",
+    "init.queenCommand": "/queen off",
     "init.queenOutput": "初始化输出",
     "help.hint": "点开任务可查看该任务自己的操作。",
     "help.action.freeze": "冻结：除带 fix 标签的任务外，任何人都不再能认领新任务。",
@@ -1341,6 +1635,108 @@ function supervisorCount(value) {
   return null;
 }
 
+function supervisorNumber(value) {
+  if (typeof value === "number" && Number.isFinite(value)) return value;
+  if (typeof value === "string" && value.trim() !== "") {
+    const number = Number(value);
+    if (Number.isFinite(number)) return number;
+  }
+  if (Array.isArray(value)) return value.length;
+  if (typeof value === "boolean") return value ? null : 0;
+  return null;
+}
+
+function normalizeSupervisorRoles(source) {
+  if (!isRecord(source)) return [];
+  const rows = new Map();
+  const ensure = (role) => {
+    const name = asString(role).trim();
+    if (!name) return null;
+    if (!rows.has(name)) rows.set(name, { role: name, limit: null, inFlight: null, queued: null });
+    return rows.get(name);
+  };
+  const setLimit = (role, value) => {
+    const row = ensure(role);
+    const number = supervisorNumber(value);
+    if (row && number !== null) row.limit = number;
+  };
+  const setCount = (role, field, value) => {
+    const row = ensure(role);
+    const number = supervisorNumber(value);
+    if (row && number !== null) row[field] = number;
+  };
+  const applyEntry = (raw, fallbackRole) => {
+    if (typeof raw === "number" || typeof raw === "string") {
+      setLimit(fallbackRole, raw);
+      return;
+    }
+    if (!isRecord(raw)) return;
+    const role = asString(raw.role || raw.name || raw.key || raw.id || fallbackRole);
+    const row = ensure(role);
+    if (!row) return;
+    for (const field of ["limit", "max", "concurrency", "concurrencyLimit", "maxConcurrency", "max_concurrency", "concurrency_limit", "maxInFlight", "max_in_flight", "cap", "capacity", "value", "n"]) {
+      if (supervisorNumber(raw[field]) !== null) {
+        row.limit = supervisorNumber(raw[field]);
+        break;
+      }
+    }
+    for (const field of ["inFlight", "inflight", "in_flight", "inFlightCount", "running", "running_count", "active", "active_count", "current", "now", "inProgress", "busy"]) {
+      if (supervisorNumber(raw[field]) !== null) {
+        row.inFlight = supervisorNumber(raw[field]);
+        break;
+      }
+    }
+    for (const field of ["queued", "queue", "queued_count", "pending", "pending_count", "waiting", "waiting_count", "backlog"]) {
+      if (supervisorNumber(raw[field]) !== null) {
+        row.queued = supervisorNumber(raw[field]);
+        break;
+      }
+    }
+    if (row.inFlight === null && supervisorNumber(raw.count) !== null) row.inFlight = supervisorNumber(raw.count);
+  };
+  const applyMap = (value, mode) => {
+    if (!isRecord(value)) return;
+    for (const [role, raw] of Object.entries(value)) {
+      if (mode === "limit") {
+        if (supervisorNumber(raw) !== null) setLimit(role, raw);
+        else if (isRecord(raw)) applyEntry({ role, ...raw }, role);
+      } else if (mode === "entry") {
+        if (typeof raw === "number" || typeof raw === "string") setLimit(role, raw);
+        else if (isRecord(raw)) applyEntry({ role, ...raw }, role);
+      } else {
+        if (supervisorNumber(raw) !== null) setCount(role, mode, raw);
+        else if (isRecord(raw)) {
+          const number = supervisorNumber(raw.count ?? raw.n ?? raw.value ?? raw.running ?? raw.active ?? raw.inFlight ?? raw.queued);
+          if (number !== null) setCount(role, mode, number);
+          else applyEntry({ role, ...raw }, role);
+        }
+      }
+    }
+  };
+
+  for (const key of ["roleLimits", "limits", "caps", "roleCaps", "concurrencyLimits"]) {
+    if (Array.isArray(source[key])) for (const raw of source[key]) applyEntry(raw);
+    else applyMap(source[key], "limit");
+  }
+  if (Array.isArray(source.roles)) for (const raw of source.roles) applyEntry(raw);
+  else applyMap(source.roles, "entry");
+  if (Array.isArray(source.bees)) for (const raw of source.bees) applyEntry(raw);
+  else applyMap(source.bees, "entry");
+  for (const key of ["roleStats", "roleDetails", "rolesStats", "byRole", "roleCounts"]) {
+    if (Array.isArray(source[key])) for (const raw of source[key]) applyEntry(raw);
+    else applyMap(source[key], "entry");
+  }
+  for (const key of ["inFlight", "inflight", "active", "running", "inFlightByRole", "runningByRole", "activeByRole"]) {
+    applyMap(source[key], "inFlight");
+  }
+  for (const key of ["queued", "queue", "pending", "queuedByRole", "pendingByRole", "roleQueues", "backlog"]) {
+    applyMap(source[key], "queued");
+  }
+  if (isRecord(source.concurrency)) applyMap(source.concurrency, "limit");
+
+  return [...rows.values()].sort((left, right) => left.role.localeCompare(right.role));
+}
+
 function supervisorMapEntries(value) {
   if (!isRecord(value)) return [];
   const entries = Object.entries(value);
@@ -1398,7 +1794,7 @@ function normalizeSupervisorStatus(payload) {
     else if (/run|active|busy|working/.test(rawState)) state = "running";
     else if (/idle|ready|free/.test(rawState)) state = "idle";
     else if (running !== null && running > 0) state = "running";
-    rows.set(repo, { repo, state, running });
+    rows.set(repo, { repo, state, running, roles: normalizeSupervisorRoles(source) });
   }
   return [...rows.values()].sort((left, right) => left.repo.localeCompare(right.repo));
 }
@@ -1440,14 +1836,21 @@ function setStyle(node, property, value) {
  * @param {Document} doc
  */
 function ensurePanelStyles(doc) {
-  if (!doc || doc.__hivePanelOverlayStyles) return;
-  if (typeof doc.querySelector === "function" && doc.querySelector("style[data-hive-panel-overlays]")) {
-    doc.__hivePanelOverlayStyles = true;
-    return;
-  }
+  if (!doc) return;
   const host = doc.head || doc.documentElement;
   if (!host || typeof host.appendChild !== "function") return;
   try {
+    // Refresh the style element on every mount by content, not by a document
+    // property alone. A long-lived host page can keep an older style tag from
+    // a previous bundle alive after an update, which used to leave new blocks
+    // (such as the uninitialised card) unstyled.
+    const existing =
+      typeof doc.querySelector === "function" ? doc.querySelector("style[data-hive-panel-overlays]") : null;
+    if (existing) {
+      if (existing.textContent !== PANEL_STYLES) existing.textContent = PANEL_STYLES;
+      doc.__hivePanelOverlayStyles = true;
+      return;
+    }
     const style = doc.createElement("style");
     style.setAttribute("data-hive-panel-overlays", "");
     style.textContent = PANEL_STYLES;
@@ -1627,6 +2030,11 @@ export function mount(root, options = {}) {
   if (!doc || typeof doc.createElement !== "function") {
     throw new TypeError("hive mount: no document available");
   }
+  if (root.classList && typeof root.classList.add === "function") {
+    root.classList.add("hive-viewport");
+  } else {
+    root.className = (root.className ? root.className + " " : "") + "hive-viewport";
+  }
   ensurePanelStyles(doc);
 
   const opts = isRecord(options) ? options : {};
@@ -1717,6 +2125,11 @@ export function mount(root, options = {}) {
   let queenNotice = false;
   let supervisorData = [];
   let supervisorRequest = null;
+  let limitsOverlay = null;
+  let limitsDialogNode = null;
+  let limitsState = null;
+  let limitsTriggerButton = null;
+  let limitsFocusables = [];
 
   // --- shell ---------------------------------------------------------------
 
@@ -1758,8 +2171,16 @@ export function mount(root, options = {}) {
   setAttr(supervisorBar, "aria-label", translate("supervisor.aria"));
   const supervisorLabel = element(doc, "span", "hive-supervisor-label", "");
   const supervisorRepos = element(doc, "div", "hive-supervisor-repos");
+  const supervisorLimitsButton = element(doc, "button", "hive-btn hive-btn-ghost hive-supervisor-limits is-hidden", translate("limits.open"));
+  setAttr(supervisorLimitsButton, "type", "button");
+  setAttr(supervisorLimitsButton, "title", translate("limits.openAria"));
+  setAttr(supervisorLimitsButton, "aria-label", translate("limits.openAria"));
+  supervisorLimitsButton.addEventListener("click", () => {
+    openLimitsDialog(supervisorLimitsButton);
+  });
   supervisorBar.appendChild(supervisorLabel);
   supervisorBar.appendChild(supervisorRepos);
+  supervisorBar.appendChild(supervisorLimitsButton);
 
   const freezeSlot = element(doc, "div", "hive-freeze-slot");
 
@@ -1767,12 +2188,18 @@ export function mount(root, options = {}) {
   const queenHint = element(doc, "section", "hive-queen-hint");
   setAttr(queenHint, "role", "status");
   const queenHintText = element(doc, "div", "hive-queen-text", "");
+  const queenExit = element(doc, "div", "hive-queen-exit");
+  const queenExitText = element(doc, "span", "hive-queen-exit-text", "");
+  const queenCommand = element(doc, "code", "hive-queen-command", "");
+  queenExit.appendChild(queenExitText);
+  queenExit.appendChild(queenCommand);
   const queenOutputDetails = element(doc, "details", "hive-init-output hive-queen-output is-hidden");
   const queenOutputSummary = element(doc, "summary", "hive-output-summary", "");
   const queenOutputPre = element(doc, "pre", "hive-output-pre", "");
   queenOutputDetails.appendChild(queenOutputSummary);
   queenOutputDetails.appendChild(queenOutputPre);
   queenHint.appendChild(queenHintText);
+  queenHint.appendChild(queenExit);
   queenHint.appendChild(queenOutputDetails);
 
   const main = element(doc, "main", "hive-main");
@@ -2392,6 +2819,263 @@ export function mount(root, options = {}) {
     focusNode(goalInput);
   }
 
+  // --- bee count settings -------------------------------------------------
+
+  function currentSupervisorRow() {
+    if (!lastModel) return null;
+    return supervisorData.find((row) => row.repo === lastModel.repo) || null;
+  }
+
+  function roleRowsForCurrentRepo(row) {
+    const roles = new Map();
+    if (row && Array.isArray(row.roles)) {
+      for (const role of row.roles) {
+        if (!isRecord(role)) continue;
+        const name = asString(role.role);
+        if (name) roles.set(name, { ...role, role: name });
+      }
+    }
+    if (roles.size === 0 && lastModel) {
+      for (const cards of Object.values(lastModel.lanes)) {
+        for (const card of cards) {
+          const name = asString(card.role);
+          if (name && !roles.has(name)) roles.set(name, { role: name, limit: null, inFlight: null, queued: null });
+        }
+      }
+      for (const name of Object.keys(lastModel.stats.byRole || {})) {
+        if (name && !roles.has(name)) roles.set(name, { role: name, limit: null, inFlight: null, queued: null });
+      }
+    }
+    return [...roles.values()].sort((left, right) => left.role.localeCompare(right.role));
+  }
+
+  function limitsNumberText(value) {
+    return supervisorNumber(value) === null ? "—" : String(supervisorNumber(value));
+  }
+
+  function setLimitsError(message) {
+    if (!limitsState) return;
+    limitsState.errorNode.textContent = message || "";
+    limitsState.errorNode.className = "hive-limits-error" + (message ? "" : " is-hidden");
+  }
+
+  function limitsFocusableNodes() {
+    return limitsFocusables.filter((node) => node && !node.disabled);
+  }
+
+  function onLimitsKeydown(event) {
+    if (!event) return;
+    if (event.key === "Escape" || event.key === "Esc") {
+      closeLimitsDialog();
+      return;
+    }
+    if (event.key !== "Tab") return;
+    const items = limitsFocusableNodes();
+    if (items.length === 0) return;
+    const active = doc.activeElement;
+    let index = items.indexOf(active);
+    if (index < 0) {
+      if (typeof event.preventDefault === "function") event.preventDefault();
+      focusNode(items[event.shiftKey ? items.length - 1 : 0]);
+      return;
+    }
+    if (!event.shiftKey && index === items.length - 1) {
+      if (typeof event.preventDefault === "function") event.preventDefault();
+      focusNode(items[0]);
+    } else if (event.shiftKey && index === 0) {
+      if (typeof event.preventDefault === "function") event.preventDefault();
+      focusNode(items[items.length - 1]);
+    }
+  }
+
+  function closeLimitsDialog(restoreFocus = true) {
+    if (limitsOverlay && limitsOverlay.parentNode) limitsOverlay.parentNode.removeChild(limitsOverlay);
+    limitsOverlay = null;
+    limitsDialogNode = null;
+    limitsState = null;
+    limitsFocusables = [];
+    if (typeof doc.removeEventListener === "function") {
+      doc.removeEventListener("keydown", onLimitsKeydown);
+    }
+    if (restoreFocus && !destroyed) focusNode(limitsTriggerButton);
+  }
+
+  function openLimitsDialog(trigger) {
+    if (destroyed || !lastModel || !lastModel.writable || supervisorData.length === 0) return;
+    closeHelp(false);
+    closePlanDialog(false);
+    closeDrawer();
+    closeToast();
+    if (limitsDialogNode) closeLimitsDialog(false);
+    limitsTriggerButton = trigger || supervisorLimitsButton;
+
+    const repo = lastModel.repo || "";
+    const rows = roleRowsForCurrentRepo(currentSupervisorRow());
+    const overlay = element(doc, "div", "hive-overlay hive-dialog-scrim");
+    overlay.addEventListener("click", (event) => {
+      if (!event || !event.target || event.target === overlay) closeLimitsDialog();
+    });
+
+    const dialog = element(doc, "div", "hive-dialog");
+    setAttr(dialog, "role", "dialog");
+    setAttr(dialog, "aria-modal", "true");
+    setAttr(dialog, "aria-label", translate("limits.aria"));
+
+    const head = element(doc, "div", "hive-dialog-head");
+    const titleBox = element(doc, "div", "hive-dialog-head-title");
+    titleBox.appendChild(element(doc, "h2", "hive-dialog-title", translate("limits.title")));
+    head.appendChild(titleBox);
+    const closeButton = element(doc, "button", "hive-btn hive-btn-ghost", translate("limits.close"));
+    setAttr(closeButton, "type", "button");
+    setAttr(closeButton, "title", translate("limits.closeAria"));
+    setAttr(closeButton, "aria-label", translate("limits.closeAria"));
+    closeButton.addEventListener("click", () => {
+      closeLimitsDialog();
+    });
+    head.appendChild(closeButton);
+    dialog.appendChild(head);
+
+    const body = element(doc, "div", "hive-dialog-body");
+    const repoLine = element(doc, "div", "hive-limits-repo");
+    repoLine.appendChild(element(doc, "span", "hive-limits-repo-label", translate("init.repo")));
+    const repoPath = element(doc, "code", "hive-limits-repo-path", repo);
+    setAttr(repoPath, "title", repo);
+    repoLine.appendChild(repoPath);
+    body.appendChild(repoLine);
+    body.appendChild(element(doc, "div", "hive-limits-description", translate("limits.description")));
+
+    const rowNodes = [];
+    if (rows.length === 0) {
+      body.appendChild(element(doc, "div", "hive-limits-empty", translate("limits.none")));
+    } else {
+      const table = element(doc, "div", "hive-limits-table");
+      const header = element(doc, "div", "hive-limits-row is-head");
+      header.appendChild(element(doc, "span", "hive-limits-cell", translate("limits.role")));
+      header.appendChild(element(doc, "span", "hive-limits-cell is-number", translate("limits.limit")));
+      header.appendChild(element(doc, "span", "hive-limits-cell is-number", translate("limits.inFlight")));
+      header.appendChild(element(doc, "span", "hive-limits-cell is-number", translate("limits.queued")));
+      table.appendChild(header);
+
+      for (const role of rows) {
+        const roleRow = element(doc, "div", "hive-limits-row");
+        roleRow.appendChild(element(doc, "span", "hive-limits-role", role.role));
+        const input = element(doc, "input", "hive-input hive-limits-input");
+        setAttr(input, "type", "number");
+        setAttr(input, "min", "0");
+        setAttr(input, "max", "999");
+        setAttr(input, "step", "1");
+        setAttr(input, "inputmode", "numeric");
+        setAttr(input, "aria-label", translate("limits.limitAria").replace("{role}", role.role));
+        input.value = supervisorNumber(role.limit) === null ? "5" : String(supervisorNumber(role.limit));
+        roleRow.appendChild(input);
+        roleRow.appendChild(element(doc, "span", "hive-limits-cell is-number", limitsNumberText(role.inFlight)));
+        roleRow.appendChild(element(doc, "span", "hive-limits-cell is-number", limitsNumberText(role.queued)));
+        table.appendChild(roleRow);
+        rowNodes.push({ role: role.role, input });
+      }
+      body.appendChild(table);
+      body.appendChild(element(doc, "div", "hive-limits-hint", translate("limits.defaultHint")));
+    }
+
+    const errorNode = element(doc, "div", "hive-limits-error is-hidden", "");
+    body.appendChild(errorNode);
+    dialog.appendChild(body);
+
+    const foot = element(doc, "div", "hive-dialog-foot");
+    const saveButton = element(doc, "button", "hive-btn", translate("limits.save"));
+    setAttr(saveButton, "type", "button");
+    setAttr(saveButton, "title", translate("limits.saveAria").replace("{repo}", repo));
+    setAttr(saveButton, "aria-label", translate("limits.saveAria").replace("{repo}", repo));
+    saveButton.disabled = rows.length === 0;
+    saveButton.addEventListener("click", () => {
+      void saveBeeCounts();
+    });
+    foot.appendChild(saveButton);
+    dialog.appendChild(foot);
+
+    overlay.appendChild(dialog);
+    frame.appendChild(overlay);
+    limitsOverlay = overlay;
+    limitsDialogNode = dialog;
+    limitsState = {
+      repo,
+      rows: rowNodes,
+      errorNode,
+      saveButton,
+      busy: false,
+    };
+    limitsFocusables = [closeButton, ...rowNodes.map((entry) => entry.input), saveButton];
+    if (typeof doc.addEventListener === "function") {
+      doc.addEventListener("keydown", onLimitsKeydown);
+    }
+    focusNode(rowNodes[0] ? rowNodes[0].input : closeButton);
+  }
+
+  async function saveBeeCounts() {
+    const state = limitsState;
+    if (!state || state.busy) return;
+    const roleLimits = {};
+    let invalid = false;
+    for (const entry of state.rows) {
+      const raw = String(entry.input.value === null || entry.input.value === undefined ? "" : entry.input.value).trim();
+      const number = Number(raw);
+      if (!/^\d+$/.test(raw) || !Number.isInteger(number) || number < 0 || number > 999) {
+        invalid = true;
+        focusNode(entry.input);
+        break;
+      }
+      roleLimits[entry.role] = number;
+    }
+    if (invalid) {
+      setLimitsError(translate("limits.invalid"));
+      return;
+    }
+    if (Object.keys(roleLimits).length === 0) {
+      setLimitsError(translate("limits.none"));
+      return;
+    }
+    if (!fetchImpl) {
+      setLimitsError(translate("limits.failed"));
+      return;
+    }
+
+    state.busy = true;
+    state.saveButton.disabled = true;
+    state.saveButton.textContent = translate("limits.saving");
+    for (const entry of state.rows) entry.input.disabled = true;
+    setLimitsError("");
+
+    try {
+      const response = await fetchImpl(supervisorEndpoint("limits"), {
+        method: "POST",
+        headers: { "content-type": "application/json", accept: "application/json" },
+        body: JSON.stringify({ repo: state.repo, roleLimits }),
+      });
+      let payload = null;
+      try {
+        payload = response && typeof response.json === "function" ? await response.json() : null;
+      } catch {
+        payload = null;
+      }
+      if (!response || response.ok === false || (payload && payload.ok === false)) {
+        const error = new Error("supervisor limits failed");
+        error.stderr = asString(payload && (payload.stderr || payload.message));
+        throw error;
+      }
+      if (destroyed) return;
+      closeLimitsDialog(false);
+      showToast("success", translate("limits.saved"), state.repo);
+      await refreshSupervisor(true);
+    } catch (error) {
+      if (destroyed) return;
+      state.busy = false;
+      state.saveButton.disabled = false;
+      state.saveButton.textContent = translate("limits.save");
+      for (const entry of state.rows) entry.input.disabled = false;
+      setLimitsError(actionErrorDetail(error) || translate("limits.failed"));
+    }
+  }
+
   async function previewPlan() {
     const state = planState;
     if (!state || state.busy) return;
@@ -2819,6 +3503,8 @@ export function mount(root, options = {}) {
     const show = Boolean(model && model.initialised !== false && queenNotice);
     queenHint.className = "hive-queen-hint" + (show ? " is-visible" : "");
     queenHintText.textContent = translate("init.queen");
+    queenExitText.textContent = translate("init.queenExit");
+    queenCommand.textContent = translate("init.queenCommand");
     queenOutputSummary.textContent = translate("init.queenOutput");
     setAttr(queenOutputSummary, "title", translate("init.queenOutput"));
     const output = initOutput && initOutput.stdout ? initOutput.stdout : translate("init.noOutput");
@@ -2834,14 +3520,37 @@ export function mount(root, options = {}) {
   }
 
   function renderSupervisor() {
+    try {
+      renderSupervisorContent();
+    } catch {
+      supervisorData = [];
+      try {
+        supervisorBar.className = "hive-supervisor is-hidden";
+        supervisorLimitsButton.className = "hive-btn hive-btn-ghost hive-supervisor-limits is-hidden";
+        if (limitsDialogNode) closeLimitsDialog(false);
+      } catch {
+        // Supervisor rendering is optional; never let it break the panel.
+      }
+    }
+  }
+
+  function renderSupervisorContent() {
     clearNode(supervisorRepos);
     supervisorLabel.textContent = translate("supervisor.label");
     setAttr(supervisorBar, "aria-label", translate("supervisor.aria"));
     if (!Array.isArray(supervisorData) || supervisorData.length === 0) {
       supervisorBar.className = "hive-supervisor is-hidden";
+      supervisorLimitsButton.className = "hive-btn hive-btn-ghost hive-supervisor-limits is-hidden";
+      if (limitsDialogNode) closeLimitsDialog(false);
       return;
     }
     supervisorBar.className = "hive-supervisor";
+    const canConfigure = Boolean(lastModel && lastModel.writable);
+    supervisorLimitsButton.className = "hive-btn hive-btn-ghost hive-supervisor-limits" + (canConfigure ? "" : " is-hidden");
+    supervisorLimitsButton.textContent = translate("limits.open");
+    setAttr(supervisorLimitsButton, "title", translate("limits.openAria"));
+    setAttr(supervisorLimitsButton, "aria-label", translate("limits.openAria"));
+    if (!canConfigure && limitsDialogNode) closeLimitsDialog(false);
     for (const row of supervisorData) {
       const item = element(doc, "span", "hive-supervisor-item");
       const path = element(doc, "code", "hive-supervisor-path", row.repo);
@@ -3243,6 +3952,7 @@ export function mount(root, options = {}) {
     const helpWasOpen = helpOpen;
     if (helpWasOpen) closeHelp(false);
     if (planDialogNode) closePlanDialog(false);
+    if (limitsDialogNode) closeLimitsDialog(false);
     try {
       applyChrome();
       if (lastModel) render(lastModel);
@@ -3272,6 +3982,7 @@ export function mount(root, options = {}) {
     planTriggerButton = null;
     closeHelp(false);
     closePlanDialog(false);
+    closeLimitsDialog(false);
     closeDrawer();
     closeToast();
   }
@@ -3325,7 +4036,9 @@ export function mount(root, options = {}) {
 
   function refresh() {
     if (destroyed) return Promise.resolve();
-    void refreshSupervisor();
+    void refreshSupervisor().catch(() => {
+      // Status is optional; a rejected read must never surface as a panel error.
+    });
     if (refreshPromise) return refreshPromise;
     refreshPromise = doRefresh().finally(() => {
       refreshPromise = null;
@@ -3362,6 +4075,7 @@ export function mount(root, options = {}) {
     }
     closeHelp(false);
     closePlanDialog(false);
+    closeLimitsDialog(false);
     closeToast();
     closeDrawer();
     if (frame.parentNode) frame.parentNode.removeChild(frame);

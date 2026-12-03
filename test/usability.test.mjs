@@ -91,6 +91,16 @@ function createHarness() {
     createElement(tag) {
       return makeNode(tag);
     },
+    querySelector(selector) {
+      if (selector === "style[data-hive-panel-overlays]") {
+        return (
+          doc.head.children.find(
+            (child) => child.tagName === "STYLE" && child.getAttribute("data-hive-panel-overlays") !== null,
+          ) || null
+        );
+      }
+      return null;
+    },
     addEventListener(type, handler) {
       if (!docListeners.has(type)) docListeners.set(type, []);
       docListeners.get(type).push(handler);
@@ -103,6 +113,8 @@ function createHarness() {
     },
   };
 
+  doc.head = makeNode("head");
+  doc.documentElement = makeNode("html");
   const root = makeNode("div");
   return { doc, root, intervals, cleared };
 }
@@ -630,6 +642,14 @@ test("an uninitialised repo shows the init card, progress, stdout and queen hint
   const hintText = collectText(hint);
   assert.ok(hintText.includes("/queen off"));
   assert.ok(hintText.includes("hive init complete"));
+  assert.ok(byClass(hint, "hive-queen-text")[0].textContent.includes("input now routes"));
+  const exit = byClass(hint, "hive-queen-exit")[0];
+  assert.ok(exit, "queen hint must show the exit line separately");
+  const command = byClass(hint, "hive-queen-command")[0];
+  assert.equal(command.tagName, "CODE");
+  assert.equal(command.textContent, "/queen off");
+  assert.equal(command.listeners.size, 0);
+  assert.ok(!command.className.includes("btn"));
   assert.ok(byClass(harness.root, "hive-card").length > 0);
 
   panel.destroy();
@@ -758,6 +778,7 @@ test("a missing supervisor status hides the strip silently", async () => {
   await settle();
 
   assert.equal(byClass(harness.root, "hive-supervisor")[0].className.includes("is-hidden"), true);
+  assert.ok(byClass(harness.root, "hive-supervisor-limits")[0].className.includes("is-hidden"));
   assert.equal(errors.length, 0);
 
   panel.destroy();
@@ -803,5 +824,264 @@ test("a repo change resets the drawer, event expansion and state filter", async 
   assert.ok(all.className.includes("is-active"));
   assert.ok(!byClass(harness.root, "hive-lane").some((lane) => lane.className.includes("is-filtered-out")));
 
+  panel.destroy();
+});
+
+test("an uninitialised snapshot renders an enabled init button", async () => {
+  const harness = createHarness();
+  const snapshot = {
+    at: "2026-12-04T03:00:00.000Z",
+    repo: "/tmp/hive-uninit",
+    initialised: false,
+    mode: { mode: "free" },
+    board: [],
+    tasks: [],
+    stats: null,
+    events: [],
+    writable: true,
+  };
+  const panel = mount(harness.root, {
+    fetch: snapshotFetch(snapshot, async () => response({ ok: true, stdout: "", stderr: "" })),
+    intervalMs: 60000,
+  });
+  await settle();
+
+  const button = byClass(harness.root, "hive-init-button")[0];
+  assert.ok(button, "uninitialised snapshots must render the init button");
+  assert.equal(button.disabled, false);
+  assert.ok(collectText(byClass(harness.root, "hive-init-card")[0]).includes("/tmp/hive-uninit"));
+  const frame = byClass(harness.root, "hive")[0];
+  assert.ok(frame.className.includes("is-uninitialised"));
+
+  panel.destroy();
+});
+
+test("an initialised snapshot with tasks renders the board", async () => {
+  const harness = createHarness();
+  const panel = mount(harness.root, {
+    fetch: snapshotFetch(createSnapshot(), async () => response({ ok: true, stdout: "", stderr: "" })),
+    intervalMs: 60000,
+  });
+  await settle();
+
+  const frame = byClass(harness.root, "hive")[0];
+  assert.equal(frame.className.includes("is-uninitialised"), false);
+  assert.ok(byClass(harness.root, "hive-board").length > 0);
+  assert.ok(byClass(harness.root, "hive-card").length > 0);
+  assert.ok(collectText(byClass(harness.root, "hive-board")[0]).includes("First task"));
+
+  panel.destroy();
+});
+
+test("init uses the DSH actionsUrl {name} template", async () => {
+  const harness = createHarness();
+  const snapshot = {
+    at: "2026-12-04T03:00:00.000Z",
+    repo: "/tmp/hive-uninit",
+    initialised: false,
+    mode: { mode: "free" },
+    board: [],
+    tasks: [],
+    stats: null,
+    events: [],
+    writable: true,
+  };
+  let initUrl = "";
+  const fetch = async (url, init = {}) => {
+    const textUrl = String(url);
+    if (textUrl.includes("/api/hive-runner")) throw new Error("no supervisor");
+    if (textUrl.endsWith("/snapshot")) return response(snapshot);
+    if (textUrl.includes("op=action&name=init")) {
+      initUrl = textUrl;
+      return response({ ok: true, code: 0, stdout: "", stderr: "" });
+    }
+    throw new Error("unexpected url: " + textUrl);
+  };
+  const panel = mount(harness.root, {
+    fetch,
+    actionsUrl: "/api/hive?op=action&name={name}&sessionId=s-1",
+    intervalMs: 60000,
+  });
+  await settle();
+  byClass(harness.root, "hive-init-button")[0].dispatch("click");
+  await settle();
+
+  assert.equal(initUrl, "/api/hive?op=action&name=init&sessionId=s-1");
+  panel.destroy();
+});
+
+test("a non-200 supervisor response hides the strip silently", async () => {
+  const harness = createHarness();
+  const errors = [];
+  const panel = mount(harness.root, {
+    fetch: async (url) => {
+      const textUrl = String(url);
+      if (textUrl.includes("/api/hive-runner")) return response({ error: "nope" }, 500);
+      if (textUrl.endsWith("/snapshot")) return response(createSnapshot());
+      throw new Error("unexpected url: " + textUrl);
+    },
+    intervalMs: 60000,
+    onError: (error) => errors.push(error),
+  });
+  await settle();
+
+  assert.equal(byClass(harness.root, "hive-supervisor")[0].className.includes("is-hidden"), true);
+  assert.ok(byClass(harness.root, "hive-supervisor-limits")[0].className.includes("is-hidden"));
+  assert.equal(errors.length, 0);
+  panel.destroy();
+});
+
+test("bee count settings edit per-role limits and save through op=limits", async () => {
+  const harness = createHarness();
+  const snapshot = createSnapshot();
+  snapshot.repo = "/repo/a";
+  let limitsUrl = "";
+  let limitsBody = null;
+  let statusFetches = 0;
+  const status = {
+    repos: [
+      {
+        repo: "/repo/a",
+        state: "running",
+        running: 1,
+        roles: [
+          { role: "coder", limit: 3, inFlight: 2, queued: 4 },
+          { role: "reviewer", limit: null, inFlight: 0, queued: 1 },
+        ],
+      },
+    ],
+  };
+  const fetch = async (url, init = {}) => {
+    const textUrl = String(url);
+    if (textUrl.includes("/api/hive-runner")) {
+      if (textUrl.includes("op=limits")) {
+        limitsUrl = textUrl;
+        limitsBody = JSON.parse(init.body || "{}");
+        return response({ ok: true });
+      }
+      statusFetches += 1;
+      return response(status);
+    }
+    if (textUrl.endsWith("/snapshot")) return response(snapshot);
+    if (textUrl.includes("/actions/")) return response({ ok: true, stdout: "", stderr: "" });
+    throw new Error("unexpected url: " + textUrl);
+  };
+  const panel = mount(harness.root, { fetch, supervisorUrl: "/api/hive-runner", intervalMs: 60000 });
+  await settle();
+
+  const bar = byClass(harness.root, "hive-supervisor")[0];
+  const settings = buttonByText(bar, "Settings");
+  assert.ok(settings, "writable supervisor data should expose the bee count settings entry");
+  settings.dispatch("click");
+  const dialog = byClass(harness.root, "hive-dialog")[0];
+  assert.ok(dialog, "settings entry should open the bee count panel");
+  assert.ok(!dialog.className.includes("is-hidden"));
+  const inputs = byClass(harness.root, "hive-limits-input");
+  assert.equal(inputs.length, 2);
+  assert.deepEqual(inputs.map((input) => input.value), ["3", "5"]);
+  const dialogText = collectText(dialog);
+  for (const expected of ["coder", "reviewer", "2", "4"]) {
+    assert.ok(dialogText.includes(expected), "bee count panel is missing " + expected);
+  }
+
+  inputs[0].value = "7";
+  buttonByText(dialog, "Save").dispatch("click");
+  await settle();
+
+  assert.equal(limitsUrl, "/api/hive-runner?op=limits");
+  assert.deepEqual(limitsBody, { repo: "/repo/a", roleLimits: { coder: 7, reviewer: 5 } });
+  assert.equal(byClass(harness.root, "hive-dialog").length, 0);
+  assert.ok(collectText(harness.root).includes("Bee counts saved."));
+  assert.ok(statusFetches >= 2);
+
+  panel.destroy();
+});
+
+test("bee count settings are hidden in read-only mode", async () => {
+  const harness = createHarness();
+  const snapshot = createSnapshot();
+  snapshot.repo = "/repo/a";
+  snapshot.writable = false;
+  const status = {
+    repos: [{ repo: "/repo/a", state: "running", running: 1, roles: [{ role: "coder", limit: 3 }] }],
+  };
+  const panel = mount(harness.root, {
+    fetch: async (url) => {
+      const textUrl = String(url);
+      if (textUrl.includes("/api/hive-runner")) return response(status);
+      if (textUrl.endsWith("/snapshot")) return response(snapshot);
+      if (textUrl.includes("/actions/")) return response({ ok: true, stdout: "", stderr: "" });
+      throw new Error("unexpected url: " + textUrl);
+    },
+    intervalMs: 60000,
+  });
+  await settle();
+
+  const button = byClass(harness.root, "hive-supervisor-limits")[0];
+  assert.ok(button);
+  assert.ok(button.className.includes("is-hidden"));
+
+  panel.destroy();
+});
+
+test("bee count settings reject limits outside 0-999 without posting", async () => {
+  const harness = createHarness();
+  const snapshot = createSnapshot();
+  snapshot.repo = "/repo/a";
+  let posted = null;
+  const fetch = async (url, init = {}) => {
+    const textUrl = String(url);
+    if (textUrl.includes("/api/hive-runner")) {
+      if (textUrl.includes("op=limits")) {
+        posted = JSON.parse(init.body || "{}");
+        return response({ ok: true });
+      }
+      return response({
+        repos: [{ repo: "/repo/a", state: "running", roles: [{ role: "coder", limit: 3 }] }],
+      });
+    }
+    if (textUrl.endsWith("/snapshot")) return response(snapshot);
+    if (textUrl.includes("/actions/")) return response({ ok: true, stdout: "", stderr: "" });
+    throw new Error("unexpected url: " + textUrl);
+  };
+  const panel = mount(harness.root, { fetch, intervalMs: 60000 });
+  await settle();
+  buttonByText(byClass(harness.root, "hive-supervisor")[0], "Settings").dispatch("click");
+  const dialog = byClass(harness.root, "hive-dialog")[0];
+  byClass(harness.root, "hive-limits-input")[0].value = "1000";
+  buttonByText(dialog, "Save").dispatch("click");
+  await settle();
+
+  assert.equal(posted, null);
+  assert.ok(collectText(dialog).includes("Every limit must be an integer from 0 to 999."));
+  assert.equal(byClass(harness.root, "hive-dialog").length, 1);
+
+  panel.destroy();
+});
+
+test("a stale overlay style tag is refreshed on mount", async () => {
+  const harness = createHarness();
+  const stale = harness.doc.createElement("style");
+  stale.setAttribute("data-hive-panel-overlays", "");
+  stale.textContent = ".hive { color: red; }";
+  harness.doc.head.appendChild(stale);
+  harness.doc.__hivePanelOverlayStyles = true;
+
+  const snapshot = createSnapshot();
+  snapshot.initialised = false;
+  snapshot.board = [];
+  snapshot.tasks = [];
+  snapshot.stats = null;
+  const panel = mount(harness.root, {
+    fetch: snapshotFetch(snapshot, async () => response({ ok: true, stdout: "", stderr: "" })),
+    intervalMs: 60000,
+  });
+  await settle();
+
+  assert.ok(byClass(harness.root, "hive-init-button").length > 0);
+  assert.ok(stale.textContent.includes(".hive-init-pane"));
+  assert.ok(stale.textContent.includes(".hive-queen-exit"));
+  assert.ok(stale.textContent.includes(".hive-queen-command"));
+  assert.equal(harness.doc.head.children.filter((child) => child.tagName === "STYLE").length, 1);
   panel.destroy();
 });
