@@ -1602,7 +1602,7 @@ const PANEL_STYLES = `.hive { position: relative; }
 .hive-role-remove { font-size: 16px; line-height: 1; }
 .hive-icon-button { font-size: 0; line-height: 1; }
 /* DSH design-token bridge. Neutral grayscale fallbacks keep standalone pages readable. */
-.hive {
+.hive, .hive-portal {
   --hive-bg: var(--dsw-alias-bg-base, #fff);
   --hive-bg-layer-1: var(--dsw-alias-bg-layer-1, #fff);
   --hive-bg-layer-2: var(--dsw-alias-bg-layer-2, #fff);
@@ -1622,7 +1622,7 @@ const PANEL_STYLES = `.hive { position: relative; }
   --hive-radius-sm: var(--dsw-radius-sm, 4px);
   --hive-radius-md: var(--dsw-radius-md, 8px);
   --hive-radius-lg: var(--dsw-radius-lg, 12px);
-  --hive-elevation: var(--dsw-elevation-panel, 0 8px 24px rgb(0 0 0 / 18%));
+  --hive-elevation: var(--dsw-elevation-panel, 0 12px 32px rgba(0, 0, 0, 0.18));
   --hive-surface: var(--hive-bg-layer-1);
   --hive-surface-strong: var(--hive-bg-layer-2);
   --hive-surface-hover: var(--hive-hover);
@@ -1716,6 +1716,133 @@ const PANEL_STYLES = `.hive { position: relative; }
 .hive-status::before { width: 6px; height: 6px; flex: 0 0 6px; border-radius: 50%; background: var(--hive-danger); content: ""; font-size: 0; }
 .hive-status.is-info::before { background: var(--hive-accent); }
 .hive-queen-badge { color: var(--hive-fg-soft); }
+
+.hive-portal {
+  position: fixed;
+  inset: 0;
+  z-index: 2147483600;
+  pointer-events: none;
+}
+
+.hive-portal > .hive-overlay { pointer-events: auto; }
+
+/* Buttons: two explicit tiers. */
+.hive-btn {
+  height: 28px;
+  padding: 0 12px;
+  border: 1px solid var(--hive-line-2);
+  border-radius: var(--hive-radius-md);
+  background: var(--hive-bg-layer-1);
+  color: var(--hive-fg);
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.5;
+}
+
+.hive-btn:hover {
+  border-color: var(--hive-line-2);
+  background: var(--hive-hover);
+  color: var(--hive-fg);
+}
+
+.hive-btn-ghost {
+  border-color: transparent;
+  background: transparent;
+  color: var(--hive-fg-soft);
+}
+
+.hive-btn-ghost:hover {
+  border-color: transparent;
+  background: var(--hive-hover);
+  color: var(--hive-fg);
+}
+
+.hive-btn-danger {
+  border-color: var(--hive-danger);
+  background: transparent;
+  color: var(--hive-danger);
+}
+
+.hive-btn-danger:hover:not(:disabled) {
+  border-color: var(--hive-danger);
+  background: var(--hive-hover);
+  color: var(--hive-danger);
+}
+
+.hive-settings-primary,
+.hive-add-submit {
+  border-color: var(--hive-accent);
+  background: var(--hive-accent);
+  color: var(--hive-label-on-brand);
+  font-weight: 600;
+}
+
+.hive-settings-primary:hover:not(:disabled),
+.hive-add-submit:hover:not(:disabled) {
+  border-color: var(--hive-accent);
+  background: color-mix(in srgb, var(--hive-accent) 92%, #000);
+  color: var(--hive-label-on-brand);
+}
+
+.hive-settings-primary:active:not(:disabled),
+.hive-add-submit:active:not(:disabled) {
+  border-color: var(--hive-accent);
+  background: color-mix(in srgb, var(--hive-accent) 84%, #000);
+  color: var(--hive-label-on-brand);
+}
+
+.hive-settings-primary:focus-visible,
+.hive-add-submit:focus-visible {
+  outline: 2px solid var(--hive-accent);
+  outline-offset: 2px;
+}
+
+.hive-settings-secondary {
+  border-color: var(--hive-line-2);
+  background: var(--hive-bg-layer-1);
+  color: var(--hive-fg);
+}
+
+.hive-settings-secondary:hover {
+  border-color: var(--hive-line-2);
+  background: var(--hive-hover);
+  color: var(--hive-fg);
+}
+
+.hive-icon-button,
+.hive-dialog-close {
+  height: 28px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--hive-fg-soft);
+}
+
+.hive-icon-button:hover,
+.hive-dialog-close:hover {
+  border: 0;
+  background: var(--hive-hover);
+  color: var(--hive-fg);
+}
+
+.hive-role-remove {
+  height: 28px;
+  min-height: 28px;
+  padding: 0;
+  border-color: transparent;
+  background: transparent;
+  color: var(--hive-danger);
+}
+
+/* Dialogs are portaled to the document body; keep them above the panel. */
+.hive-dialog,
+.hive-add-dialog,
+.hive-settings-dialog,
+.hive-card-dialog {
+  border: 1px solid var(--hive-line);
+  background: var(--hive-bg-layer-2);
+  box-shadow: var(--dsw-elevation-panel, 0 12px 32px rgba(0, 0, 0, 0.18));
+}
 `;
 
 const LANE_LABEL_KEYS = Object.freeze({
@@ -3258,6 +3385,25 @@ export function mount(root, options = {}) {
   root.textContent = "";
   root.appendChild(frame);
 
+  let portalHost = null;
+
+  function ensurePortalHost() {
+    const parent =
+      doc.body && typeof doc.body.appendChild === "function"
+        ? doc.body
+        : frame;
+    if (!portalHost || portalHost.parentNode !== parent) {
+      portalHost = element(doc, "div", "hive-portal");
+      parent.appendChild(portalHost);
+    }
+    return portalHost;
+  }
+
+  function appendPortalOverlay(overlay) {
+    ensurePortalHost().appendChild(overlay);
+  }
+
+
   // --- helpers -------------------------------------------------------------
 
   function reportError(error) {
@@ -3719,7 +3865,7 @@ export function mount(root, options = {}) {
     dialog.appendChild(body);
 
     const foot = element(doc, "div", "hive-dialog-foot");
-    const cancelButton = element(doc, "button", "hive-btn hive-btn-ghost", translate("plan.cancel"));
+    const cancelButton = element(doc, "button", "hive-btn", translate("plan.cancel"));
     setAttr(cancelButton, "type", "button");
     setAttr(cancelButton, "title", translate("plan.cancelAria"));
     setAttr(cancelButton, "aria-label", translate("plan.cancelAria"));
@@ -3739,7 +3885,7 @@ export function mount(root, options = {}) {
     dialog.appendChild(foot);
 
     overlay.appendChild(dialog);
-    frame.appendChild(overlay);
+    appendPortalOverlay(overlay);
     planOverlay = overlay;
     planDialogNode = dialog;
     planFocusables = [closeButton, goalInput, maxInput, previewButton, cancelButton, applyButton];
@@ -4141,7 +4287,7 @@ export function mount(root, options = {}) {
     dialog.appendChild(body);
 
     overlay.appendChild(dialog);
-    frame.appendChild(overlay);
+    appendPortalOverlay(overlay);
     limitsOverlay = overlay;
     limitsDialogNode = dialog;
     limitsState = {
@@ -4523,7 +4669,7 @@ export function mount(root, options = {}) {
     dialog.appendChild(body);
 
     const foot = element(doc, "div", "hive-dialog-foot");
-    const cancelButton = element(doc, "button", "hive-btn hive-btn-ghost", translate("add.cancel"));
+    const cancelButton = element(doc, "button", "hive-btn", translate("add.cancel"));
     setAttr(cancelButton, "type", "button");
     cancelButton.addEventListener("click", () => {
       closeAddDialog();
@@ -4538,7 +4684,7 @@ export function mount(root, options = {}) {
     dialog.appendChild(foot);
 
     overlay.appendChild(dialog);
-    frame.appendChild(overlay);
+    appendPortalOverlay(overlay);
     addOverlay = overlay;
     addDialogNode = dialog;
     addState = {
@@ -4759,7 +4905,7 @@ export function mount(root, options = {}) {
     }
 
     overlay.appendChild(dialog);
-    frame.appendChild(overlay);
+    appendPortalOverlay(overlay);
     drawerNode = overlay;
     drawerState = { kind: "card", card, lane };
     if (typeof doc.addEventListener === "function") {
@@ -5668,12 +5814,53 @@ export function mount(root, options = {}) {
     closeAddDialog(false);
     closeToast();
     closeDrawer();
+    if (portalHost && portalHost.parentNode) portalHost.parentNode.removeChild(portalHost);
+    portalHost = null;
     if (frame.parentNode) frame.parentNode.removeChild(frame);
     lastSnapshot = null;
     lastModel = null;
   }
 
+  const THEME_TOKEN_NAMES = [
+    "--dsw-alias-bg-base",
+    "--dsw-alias-bg-layer-1",
+    "--dsw-alias-bg-layer-2",
+    "--dsw-alias-bg-layer-3",
+    "--dsw-alias-border-l1",
+    "--dsw-alias-border-l2",
+    "--dsw-alias-label-primary",
+    "--dsw-alias-label-secondary",
+    "--dsw-alias-label-tertiary",
+    "--dsw-alias-brand-primary",
+    "--dsw-alias-interactive-bg-hover",
+    "--dsw-alias-border-selected",
+    "--dsw-alias-state-error-primary",
+    "--dsw-alias-state-success-primary",
+    "--dsw-alias-state-warn-primary",
+    "--dsw-radius-sm",
+    "--dsw-radius-md",
+    "--dsw-radius-lg",
+    "--dsw-elevation-panel",
+  ];
+
+  function assertThemeTokens() {
+    if (!view || typeof view.getComputedStyle !== "function") return;
+    let computed = null;
+    try {
+      computed = view.getComputedStyle(frame);
+    } catch {
+      return;
+    }
+    if (!computed) return;
+    for (const token of THEME_TOKEN_NAMES) {
+      if (computed.getPropertyValue(token).trim() === "" && view.console && typeof view.console.warn === "function") {
+        view.console.warn("hive: " + token + " is empty; the neutral fallback keeps the panel visible");
+      }
+    }
+  }
+
   applyChrome();
+  assertThemeTokens();
 
   if (typeof opts.subscribeLocale === "function") {
     try {
