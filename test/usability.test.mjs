@@ -1545,7 +1545,7 @@ test("New task opens a real form instead of window.prompt", async () => {
   assert.ok(byClass(harness.root, "hive-add-acceptance")[0]);
   assert.equal(promptCalls, 0, "the panel must not use window.prompt");
 
-  byClass(harness.root, "hive-add-close")[0].dispatch("click");
+  byClass(harness.root, "hive-dialog-close")[0].dispatch("click");
   await settle();
   assert.equal(byClass(harness.root, "hive-add-dialog").length, 0);
   panel.destroy();
@@ -1623,7 +1623,7 @@ test("card details open in a centered modal and close with Esc, mask or focus re
   const actionButtons = buttons(dialog).filter((button) => button.className.includes("hive-btn"));
   assert.ok(actionButtons.some((button) => button.textContent === "claim"));
   assert.ok(actionButtons.some((button) => button.className.includes("hive-btn-danger")));
-  const close = byClass(harness.root, "hive-card-close")[0];
+  const close = byClass(harness.root, "hive-dialog-close")[0];
   assert.equal(harness.doc.activeElement, close, "focus starts on the close button");
 
   close.dispatch("click");
@@ -1687,12 +1687,151 @@ test("settings tabs switch with arrows and remember the active tab", async () =>
   assert.ok(byClass(panels[1], "hive-settings-add-role")[0], "Add role button lives in its panel");
   assert.ok(byClass(panels[0], "hive-settings-save")[0], "Save limits button lives in its panel");
 
-  buttonByText(dialog, "Close").dispatch("click");
+  byClass(dialog, "hive-dialog-close")[0].dispatch("click");
   byClass(harness.root, "hive-settings-trigger")[0].dispatch("click");
   dialog = byClass(harness.root, "hive-dialog")[0];
   const reopenedTabs = byClass(dialog, "hive-settings-tab");
   assert.equal(reopenedTabs[1].attributes["aria-selected"], "true", "the dialog remembers the last tab");
   assert.equal(byClass(dialog, "hive-settings-tabpanel")[1].attributes.hidden, undefined);
 
+  panel.destroy();
+});
+
+test("settings role rows delete through roles-remove after confirmation", async () => {
+  const harness = createHarness();
+  const snapshot = createSnapshot();
+  snapshot.roles = {
+    list: [
+      { name: "coder", adapter: "dsh", model: null, prompt: null, promptExists: true, limit: 3 },
+      { name: "reviewer", adapter: "claude", model: "claude-x", prompt: null, promptExists: true, limit: 5 },
+    ],
+    limits: { coder: 3, reviewer: 5 },
+    error: null,
+  };
+  let status = {
+    repos: [{
+      repo: "/tmp/hive-usability",
+      state: "running",
+      roles: [
+        { role: "coder", limit: 3, inFlight: 2, queued: 0 },
+        { role: "reviewer", limit: 5, inFlight: 0, queued: 1 },
+      ],
+    }],
+  };
+  let confirmation = "";
+  let actionUrl = "";
+  let actionBody = null;
+  const panel = mount(harness.root, {
+    fetch: async (url, init = {}) => {
+      const textUrl = String(url);
+      if (textUrl.includes("/api/hive-runner")) return response(status);
+      if (textUrl.includes("name=roles-remove")) {
+        actionUrl = textUrl;
+        actionBody = JSON.parse(init.body || "{}");
+        snapshot.roles.list = snapshot.roles.list.filter((role) => role.name !== "coder");
+        snapshot.roles.limits = { reviewer: 5 };
+        status = {
+          repos: [{
+            repo: "/tmp/hive-usability",
+            state: "running",
+            roles: [{ role: "reviewer", limit: 5, inFlight: 0, queued: 1 }],
+          }],
+        };
+        return response({ ok: true, code: 0, stdout: "removed role coder", stderr: "" });
+      }
+      if (textUrl.endsWith("/snapshot")) return response(snapshot);
+      throw new Error("unexpected url: " + textUrl);
+    },
+    actionsUrl: "/api/hive?op=action&name={name}&sessionId=s1",
+    intervalMs: 60000,
+    confirm: (message) => {
+      confirmation = message;
+      return true;
+    },
+    t: (key) => messages.zh[key] ?? key,
+  });
+  await settle();
+  byClass(harness.root, "hive-settings-trigger")[0].dispatch("click");
+  let dialog = byClass(harness.root, "hive-dialog")[0];
+  const removeButtons = byClass(dialog, "hive-role-remove");
+  assert.equal(removeButtons.length, 2);
+  assert.equal(removeButtons[0].attributes.title, "删除角色 coder");
+  assert.equal(removeButtons[0].attributes["aria-label"], "删除角色 coder");
+
+  removeButtons[0].dispatch("click");
+  await settle();
+  assert.ok(confirmation.includes("确定删除角色 coder？已创建的任务不会删除。"));
+  assert.ok(confirmation.includes("该角色已有 2 个任务在跑"), "an in-flight role warns with its count");
+  assert.equal(actionUrl, "/api/hive?op=action&name=roles-remove&sessionId=s1");
+  assert.deepEqual(actionBody, { name: "coder" });
+  dialog = byClass(harness.root, "hive-dialog")[0];
+  assert.ok(!collectText(dialog).includes("coder"), "the deleted role disappears from the list: " + collectText(dialog));
+  assert.ok(collectText(harness.root).includes("coder"), "success toast names the removed role");
+  panel.destroy();
+});
+
+test("a refused role delete keeps the row and shows stderr", async () => {
+  const harness = createHarness();
+  const snapshot = createSnapshot();
+  snapshot.roles = {
+    list: [{ name: "coder", adapter: "dsh", model: null, prompt: null, promptExists: true, limit: 3 }],
+    limits: { coder: 3 },
+    error: null,
+  };
+  const status = {
+    repos: [{ repo: "/tmp/hive-usability", state: "running", roles: [{ role: "coder", limit: 3, inFlight: 0, queued: 0 }] }],
+  };
+  const panel = mount(harness.root, {
+    fetch: async (url) => {
+      const textUrl = String(url);
+      if (textUrl.includes("/api/hive-runner")) return response(status);
+      if (textUrl.includes("name=roles-remove")) {
+        return response({ ok: false, code: 2, stdout: "", stderr: "hive roles: role \"coder\" not found in .hive/roles.yaml" });
+      }
+      if (textUrl.endsWith("/snapshot")) return response(snapshot);
+      throw new Error("unexpected url: " + textUrl);
+    },
+    actionsUrl: "/api/hive?op=action&name={name}&sessionId=s1",
+    intervalMs: 60000,
+    confirm: () => true,
+    t: (key) => messages.zh[key] ?? key,
+  });
+  await settle();
+  byClass(harness.root, "hive-settings-trigger")[0].dispatch("click");
+  const dialog = byClass(harness.root, "hive-dialog")[0];
+  byClass(dialog, "hive-role-remove")[0].dispatch("click");
+  await settle();
+  assert.equal(byClass(harness.root, "hive-dialog").length, 1, "a failure keeps the settings dialog open");
+  assert.ok(collectText(harness.root).includes("role \"coder\" not found in .hive/roles.yaml"));
+  assert.equal(byClass(harness.root, "hive-role-remove").length, 1, "the role row remains after a failure");
+  panel.destroy();
+});
+
+test("all dialogs share one close button", async () => {
+  const harness = createHarness();
+  const panel = mount(harness.root, {
+    fetch: snapshotFetch(createSnapshot(), async () => response({ ok: true, stdout: "", stderr: "" })),
+    intervalMs: 60000,
+  });
+  await settle();
+
+  function assertClose(label) {
+    const buttons = byClass(harness.root, "hive-dialog-close");
+    assert.equal(buttons.length, 1, label + " should have one shared close button");
+    assert.equal(buttons[0].textContent, "×");
+    assert.equal(buttons[0].attributes.title, messages.en["dialog.closeAria"]);
+    assert.equal(buttons[0].attributes["aria-label"], messages.en["dialog.closeAria"]);
+    buttons[0].dispatch("click");
+  }
+
+  buttonByText(harness.root, "New task").dispatch("click");
+  assertClose("new task");
+  byClass(harness.root, "hive-settings-trigger")[0].dispatch("click");
+  assertClose("settings");
+  buttonByText(harness.root, "Set the Queen a goal").dispatch("click");
+  assertClose("plan");
+  byClass(harness.root, "hive-card")[0].dispatch("click");
+  assertClose("card details");
+  assert.equal(byClass(harness.root, "hive-dialog").length, 0);
   panel.destroy();
 });

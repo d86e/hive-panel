@@ -84,7 +84,7 @@ const PANEL_STYLES = `.hive { position: relative; }
   border-bottom: 1px solid color-mix(in srgb, var(--hive-warn) 45%, var(--hive-line, #232b38));
   background: color-mix(in srgb, var(--hive-warn) 10%, transparent);
   color: var(--hive-warn);
-  font-size: 11px;
+  font-size: 12px;
   line-height: 1.5;
 }
 
@@ -96,7 +96,7 @@ const PANEL_STYLES = `.hive { position: relative; }
   border-color: color-mix(in srgb, var(--hive-warn) 45%, var(--hive-line, #232b38));
   background: color-mix(in srgb, var(--hive-warn) 12%, transparent);
   color: var(--hive-warn);
-  font-size: 10.5px;
+  font-size: 12px;
 }
 
 .hive-help-trigger {
@@ -155,16 +155,16 @@ const PANEL_STYLES = `.hive { position: relative; }
 }
 
 .hive-help-head, .hive-dialog-head, .hive-toast-head { display: flex; align-items: flex-start; gap: 8px; }
-.hive-help-title, .hive-dialog-title { margin: 0; overflow-wrap: anywhere; font-size: 13px; font-weight: 650; line-height: 1.4; }
+.hive-help-title, .hive-dialog-title { margin: 0; overflow-wrap: anywhere; font-size: 14px; font-weight: 650; line-height: 1.5; }
 .hive-help-title { padding-top: 3px; }
 .hive-help-head .hive-btn-ghost, .hive-dialog-head .hive-btn-ghost, .hive-toast-head .hive-btn-ghost { flex: 0 0 auto; margin-left: auto; }
 
-.hive-help-section { margin-top: 12px; color: var(--hive-fg-faint); font-size: 9.5px; font-weight: 650; letter-spacing: 0.1em; text-transform: uppercase; }
+.hive-help-section { margin-top: 12px; color: var(--hive-fg-faint); font-size: 12px; font-weight: 650; letter-spacing: 0.1em; text-transform: uppercase; }
 .hive-help-action { padding: 7px 0; border-bottom: 1px solid color-mix(in srgb, var(--hive-line, #232b38) 70%, transparent); }
 .hive-help-action:last-of-type { border-bottom: 0; }
-.hive-help-name { color: var(--hive-fg, #e6edf3); font-size: 11.5px; font-weight: 600; }
-.hive-help-desc { margin-top: 2px; color: var(--hive-fg-soft); font-size: 11px; line-height: 1.5; }
-.hive-help-params { margin-top: 3px; overflow-wrap: anywhere; color: var(--hive-fg-faint); font-family: var(--hive-mono); font-size: 10px; line-height: 1.5; }
+.hive-help-name { color: var(--hive-fg, #e6edf3); font-size: 12px; font-weight: 600; }
+.hive-help-desc { margin-top: 2px; color: var(--hive-fg-soft); font-size: 12px; line-height: 1.5; }
+.hive-help-params { margin-top: 3px; overflow-wrap: anywhere; color: var(--hive-fg-faint); font-family: var(--hive-mono); font-size: 12px; line-height: 1.5; }
 .hive-help-actionrow { margin-top: 7px; }
 .hive-help-note {
   margin-top: 10px;
@@ -173,10 +173,48 @@ const PANEL_STYLES = `.hive { position: relative; }
   border-radius: 6px;
   background: color-mix(in srgb, var(--hive-warn) 10%, transparent);
   color: var(--hive-warn);
-  font-size: 11px;
+  font-size: 12px;
   line-height: 1.5;
 }
-.hive-help-hint { margin-top: 10px; color: var(--hive-fg-faint); font-size: 10px; line-height: 1.5; }
+.hive-help-hint { margin-top: 10px; color: var(--hive-fg-faint); font-size: 12px; line-height: 1.5; }
+
+.hive-dialog {
+  position: relative;
+}
+
+.hive-dialog-head-title { padding-right: 36px; }
+
+.hive-dialog-close {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  min-width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--hive-fg-soft);
+  font-size: 16px;
+  line-height: 1;
+  cursor: pointer;
+  z-index: 1;
+}
+
+.hive-dialog-close:hover {
+  border: 0;
+  background: var(--hive-surface-hover);
+  color: var(--hive-fg, #e6edf3);
+}
+
+.hive-dialog-close:focus-visible {
+  outline: 2px solid var(--hive-accent, #58c4dc);
+  outline-offset: 1px;
+}
 
 .hive-dialog {
   display: flex;
@@ -193,7 +231,7 @@ const PANEL_STYLES = `.hive { position: relative; }
 }
 .hive-dialog-head { flex: 0 0 auto; padding: 12px 14px; border-bottom: 1px solid var(--hive-line, #232b38); }
 .hive-dialog-head-title { min-width: 0; }
-.hive-dialog-eyebrow { margin-bottom: 2px; color: var(--hive-fg-faint); font-family: var(--hive-mono); font-size: 9.5px; letter-spacing: 0.06em; text-transform: uppercase; }
+.hive-dialog-eyebrow { margin-bottom: 2px; color: var(--hive-fg-faint); font-family: var(--hive-mono); font-size: 12px; letter-spacing: 0.06em; text-transform: uppercase; }
 .hive-dialog-body { display: flex; flex: 1 1 auto; flex-direction: column; gap: 10px; min-height: 0; padding: 14px; overflow: auto; scrollbar-color: var(--hive-line, #232b38) transparent; scrollbar-width: thin; }
 .hive-dialog-foot { display: flex; flex: 0 0 auto; flex-wrap: wrap; justify-content: flex-end; gap: 6px; padding: 10px 14px; border-top: 1px solid var(--hive-line, #232b38); }
 
@@ -201,8 +239,8 @@ const PANEL_STYLES = `.hive { position: relative; }
 .hive-field-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-end; }
 .hive-field-row .hive-field { flex: 1 1 220px; }
 .hive-field-row .hive-field.is-narrow { flex: 0 0 110px; }
-.hive-field-label { color: var(--hive-fg-soft); font-size: 10px; font-weight: 600; letter-spacing: 0.04em; }
-.hive-field-hint { color: var(--hive-fg-faint); font-size: 10px; line-height: 1.4; }
+.hive-field-label { color: var(--hive-fg-soft); font-size: 12px; font-weight: 600; letter-spacing: 0.04em; }
+.hive-field-hint { color: var(--hive-fg-faint); font-size: 12px; line-height: 1.5; }
 .hive-input, .hive-textarea {
   width: 100%;
   padding: 6px 8px;
@@ -212,24 +250,24 @@ const PANEL_STYLES = `.hive { position: relative; }
   color: var(--hive-fg, #e6edf3);
   font: inherit;
   font-size: 12px;
-  line-height: 1.45;
+  line-height: 1.5;
 }
 .hive-textarea { min-height: 76px; resize: vertical; }
 .hive-input:focus-visible, .hive-textarea:focus-visible { outline: 2px solid var(--hive-accent, #58c4dc); outline-offset: 1px; }
 
-.hive-plan-preview-head { display: flex; align-items: baseline; gap: 6px; color: var(--hive-fg-soft); font-size: 10px; font-weight: 650; letter-spacing: 0.08em; text-transform: uppercase; }
+.hive-plan-preview-head { display: flex; align-items: baseline; gap: 6px; color: var(--hive-fg-soft); font-size: 12px; font-weight: 650; letter-spacing: 0.08em; text-transform: uppercase; }
 .hive-plan-count { color: var(--hive-fg-faint); font-family: var(--hive-mono); font-weight: 400; letter-spacing: 0; }
 .hive-plan-list { display: flex; flex-direction: column; gap: 6px; }
 .hive-plan-item { padding: 8px 9px; border: 1px solid var(--hive-line, #232b38); border-radius: 8px; background: var(--hive-surface); }
-.hive-plan-item-title { overflow-wrap: anywhere; font-size: 12px; font-weight: 600; line-height: 1.35; }
-.hive-plan-key { margin-left: 6px; color: var(--hive-fg-faint); font-family: var(--hive-mono); font-size: 9.5px; font-weight: 400; }
-.hive-plan-meta { margin-top: 3px; overflow-wrap: anywhere; color: var(--hive-fg-soft); font-size: 10.5px; line-height: 1.5; }
+.hive-plan-item-title { overflow-wrap: anywhere; font-size: 12px; font-weight: 600; line-height: 1.5; }
+.hive-plan-key { margin-left: 6px; color: var(--hive-fg-faint); font-family: var(--hive-mono); font-size: 12px; font-weight: 400; }
+.hive-plan-meta { margin-top: 3px; overflow-wrap: anywhere; color: var(--hive-fg-soft); font-size: 12px; line-height: 1.5; }
 .hive-plan-chips { display: flex; flex-wrap: wrap; gap: 3px; margin-top: 5px; }
-.hive-plan-chip { max-width: 100%; overflow: hidden; padding: 1px 5px; border: 1px solid var(--hive-line, #232b38); border-radius: 4px; background: var(--hive-surface-strong); color: var(--hive-fg-soft); font-family: var(--hive-mono); font-size: 9.5px; text-overflow: ellipsis; white-space: nowrap; }
-.hive-plan-empty, .hive-plan-hint { color: var(--hive-fg-faint); font-size: 10.5px; line-height: 1.5; }
-.hive-plan-error { padding: 8px 9px; border-left: 2px solid var(--hive-danger); border-radius: 0 5px 5px 0; background: color-mix(in srgb, var(--hive-danger) 10%, transparent); color: color-mix(in srgb, var(--hive-danger) 82%, var(--hive-fg, #e6edf3)); font-family: var(--hive-mono); font-size: 10.5px; line-height: 1.5; overflow-wrap: anywhere; white-space: pre-wrap; }
+.hive-plan-chip { max-width: 100%; overflow: hidden; padding: 1px 5px; border: 1px solid var(--hive-line, #232b38); border-radius: 4px; background: var(--hive-surface-strong); color: var(--hive-fg-soft); font-family: var(--hive-mono); font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
+.hive-plan-empty, .hive-plan-hint { color: var(--hive-fg-faint); font-size: 12px; line-height: 1.5; }
+.hive-plan-error { padding: 8px 9px; border-left: 2px solid var(--hive-danger); border-radius: 0 5px 5px 0; background: color-mix(in srgb, var(--hive-danger) 10%, transparent); color: color-mix(in srgb, var(--hive-danger) 82%, var(--hive-fg, #e6edf3)); font-family: var(--hive-mono); font-size: 12px; line-height: 1.5; overflow-wrap: anywhere; white-space: pre-wrap; }
 .hive-plan-error:empty { display: none; }
-.hive-plan-raw { max-height: 180px; margin: 0; padding: 8px; overflow: auto; border: 1px solid var(--hive-line, #232b38); border-radius: 6px; background: var(--hive-surface); color: var(--hive-fg-soft); font-family: var(--hive-mono); font-size: 10px; line-height: 1.5; white-space: pre-wrap; }
+.hive-plan-raw { max-height: 180px; margin: 0; padding: 8px; overflow: auto; border: 1px solid var(--hive-line, #232b38); border-radius: 6px; background: var(--hive-surface); color: var(--hive-fg-soft); font-family: var(--hive-mono); font-size: 12px; line-height: 1.5; white-space: pre-wrap; }
 
 .hive-toast {
   position: absolute;
@@ -251,10 +289,10 @@ const PANEL_STYLES = `.hive { position: relative; }
   color-scheme: dark;
 }
 .hive-toast.is-success { border-color: color-mix(in srgb, var(--hive-ok) 45%, var(--hive-line, #232b38)); border-left-color: var(--hive-ok); }
-.hive-toast-title { padding-top: 1px; font-size: 11.5px; font-weight: 650; }
+.hive-toast-title { padding-top: 1px; font-size: 12px; font-weight: 650; }
 .hive-toast-title.is-error { color: var(--hive-danger); }
 .hive-toast-title.is-success { color: var(--hive-ok); }
-.hive-toast-detail { margin-top: 3px; overflow-wrap: anywhere; color: var(--hive-fg-soft); font-family: var(--hive-mono); font-size: 10px; line-height: 1.5; white-space: pre-wrap; }
+.hive-toast-detail { margin-top: 3px; overflow-wrap: anywhere; color: var(--hive-fg-soft); font-family: var(--hive-mono); font-size: 12px; line-height: 1.5; white-space: pre-wrap; }
 
 .hive-main {
   display: flex;
@@ -297,7 +335,7 @@ const PANEL_STYLES = `.hive { position: relative; }
 
 .hive-strip-label {
   color: var(--hive-fg-soft);
-  font-size: 9.5px;
+  font-size: 12px;
   font-weight: 650;
   letter-spacing: 0.12em;
   text-transform: uppercase;
@@ -324,8 +362,8 @@ const PANEL_STYLES = `.hive { position: relative; }
   background: var(--hive-surface);
   color: var(--hive-fg, #e6edf3);
   font: inherit;
-  font-size: 10.5px;
-  line-height: 1.6;
+  font-size: 12px;
+  line-height: 1.5;
   cursor: pointer;
 }
 
@@ -357,14 +395,14 @@ const PANEL_STYLES = `.hive { position: relative; }
   overflow: hidden;
   color: var(--hive-fg-soft);
   font-family: var(--hive-mono);
-  font-size: 9.5px;
+  font-size: 12px;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
 .hive-agents-empty {
   color: var(--hive-fg-faint);
-  font-size: 10.5px;
+  font-size: 12px;
 }
 
 .hive-stage-chips {
@@ -383,8 +421,8 @@ const PANEL_STYLES = `.hive { position: relative; }
   background: var(--hive-surface);
   color: var(--hive-fg-soft);
   font: inherit;
-  font-size: 10.5px;
-  line-height: 1.6;
+  font-size: 12px;
+  line-height: 1.5;
   cursor: pointer;
   white-space: nowrap;
 }
@@ -445,7 +483,7 @@ const PANEL_STYLES = `.hive { position: relative; }
   flex: 0 0 auto;
   padding: 16px 10px;
   color: var(--hive-fg-faint);
-  font-size: 11px;
+  font-size: 12px;
   text-align: center;
 }
 
@@ -468,10 +506,10 @@ const PANEL_STYLES = `.hive { position: relative; }
   background: transparent;
   color: var(--hive-fg-soft);
   font: inherit;
-  font-size: 10px;
+  font-size: 12px;
   font-weight: 650;
   letter-spacing: 0.12em;
-  line-height: 1.6;
+  line-height: 1.5;
   text-align: left;
   text-transform: uppercase;
   cursor: pointer;
@@ -490,14 +528,14 @@ const PANEL_STYLES = `.hive { position: relative; }
   margin-left: auto;
   color: var(--hive-fg-faint);
   font-family: var(--hive-mono);
-  font-size: 10px;
+  font-size: 12px;
   font-weight: 400;
   letter-spacing: 0;
 }
 
 .hive-events-caret {
   color: var(--hive-fg-faint);
-  font-size: 10px;
+  font-size: 12px;
 }
 
 .hive-event-list {
@@ -598,7 +636,7 @@ const PANEL_STYLES = `.hive { position: relative; }
 
 .hive-init-repo-label {
   flex: 0 0 auto;
-  font-size: 9.5px;
+  font-size: 12px;
   font-weight: 650;
   letter-spacing: 0.1em;
   text-transform: uppercase;
@@ -609,21 +647,21 @@ const PANEL_STYLES = `.hive { position: relative; }
   overflow-wrap: anywhere;
   color: var(--hive-fg, #e6edf3);
   font-family: var(--hive-mono);
-  font-size: 11px;
+  font-size: 12px;
 }
 
 .hive-init-title {
   margin: 10px 0 0;
   font-size: 16px;
   font-weight: 650;
-  line-height: 1.35;
+  line-height: 1.5;
 }
 
 .hive-init-description {
   margin: 6px 0 0;
   color: var(--hive-fg-soft);
-  font-size: 11.5px;
-  line-height: 1.55;
+  font-size: 12px;
+  line-height: 1.5;
 }
 
 .hive-init-button { margin-top: 14px; }
@@ -636,7 +674,7 @@ const PANEL_STYLES = `.hive { position: relative; }
 .hive-init-readonly {
   margin-top: 8px;
   color: var(--hive-warn);
-  font-size: 11px;
+  font-size: 12px;
   line-height: 1.5;
 }
 
@@ -646,7 +684,7 @@ const PANEL_STYLES = `.hive { position: relative; }
   gap: 7px;
   margin-top: 10px;
   color: var(--hive-accent, #58c4dc);
-  font-size: 11px;
+  font-size: 12px;
   line-height: 1.5;
 }
 
@@ -672,7 +710,7 @@ const PANEL_STYLES = `.hive { position: relative; }
   background: color-mix(in srgb, var(--hive-danger) 10%, transparent);
   color: color-mix(in srgb, var(--hive-danger) 82%, var(--hive-fg, #e6edf3));
   font-family: var(--hive-mono);
-  font-size: 10.5px;
+  font-size: 12px;
   line-height: 1.5;
   overflow-wrap: anywhere;
   white-space: pre-wrap;
@@ -688,7 +726,7 @@ const PANEL_STYLES = `.hive { position: relative; }
 .hive-output-summary {
   padding: 6px 8px;
   color: var(--hive-fg-soft);
-  font-size: 10px;
+  font-size: 12px;
   line-height: 1.5;
   cursor: pointer;
   user-select: none;
@@ -701,7 +739,7 @@ const PANEL_STYLES = `.hive { position: relative; }
   overflow: auto;
   color: var(--hive-fg-soft);
   font-family: var(--hive-mono);
-  font-size: 10px;
+  font-size: 12px;
   line-height: 1.5;
   overflow-wrap: anywhere;
   white-space: pre-wrap;
@@ -722,8 +760,8 @@ const PANEL_STYLES = `.hive { position: relative; }
   border-bottom: 1px solid color-mix(in srgb, var(--hive-accent, #58c4dc) 32%, var(--hive-line, #232b38));
   background: var(--hive-accent-soft);
   color: var(--hive-accent, #58c4dc);
-  font-size: 10.5px;
-  line-height: 1.55;
+  font-size: 12px;
+  line-height: 1.5;
 }
 
 .hive-queen-hint.is-visible { display: flex; }
@@ -731,7 +769,7 @@ const PANEL_STYLES = `.hive { position: relative; }
   padding: 2px 8px;
   border: 1px solid var(--hive-line, #232b38);
   border-radius: 999px;
-  font-size: 10px;
+  font-size: 12px;
   font-weight: 650;
   letter-spacing: 0.09em;
   line-height: 1.5;
@@ -783,7 +821,7 @@ const PANEL_STYLES = `.hive { position: relative; }
   padding: 0 6px;
   color: var(--hive-fg-soft);
   font-size: 16px;
-  line-height: 1.4;
+  line-height: 1.5;
 }
 
 .hive-queen-dismiss.is-hidden { display: none; }
@@ -825,14 +863,14 @@ const PANEL_STYLES = `.hive { position: relative; }
   padding: 6px 12px;
   border-bottom: 1px solid var(--hive-line, #232b38);
   background: color-mix(in srgb, var(--hive-fg, #e6edf3) 2%, transparent);
-  font-size: 10.5px;
+  font-size: 12px;
 }
 
 .hive-supervisor.is-hidden { display: none; }
 
 .hive-supervisor-label {
   color: var(--hive-fg-soft);
-  font-size: 9.5px;
+  font-size: 12px;
   font-weight: 650;
   letter-spacing: 0.12em;
   text-transform: uppercase;
@@ -862,13 +900,13 @@ const PANEL_STYLES = `.hive { position: relative; }
   overflow: hidden;
   color: var(--hive-fg-soft);
   font-family: var(--hive-mono);
-  font-size: 9.5px;
+  font-size: 12px;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
 .hive-supervisor-state {
-  font-size: 9.5px;
+  font-size: 12px;
   font-weight: 600;
   white-space: nowrap;
 }
@@ -881,16 +919,16 @@ const PANEL_STYLES = `.hive { position: relative; }
 .hive-supervisor-resume {
   margin-left: 2px;
   padding: 2px 6px;
-  font-size: 9.5px;
-  line-height: 1.3;
+  font-size: 12px;
+  line-height: 1.5;
 }
 
 .hive-supervisor-limits {
   flex: 0 0 auto;
   margin-left: auto;
   padding: 2px 7px;
-  font-size: 9.5px;
-  line-height: 1.4;
+  font-size: 12px;
+  line-height: 1.5;
 }
 
 .hive-supervisor-limits.is-hidden { display: none; }
@@ -905,7 +943,7 @@ const PANEL_STYLES = `.hive { position: relative; }
 
 .hive-limits-repo-label {
   color: var(--hive-fg-faint);
-  font-size: 9.5px;
+  font-size: 12px;
   font-weight: 650;
   letter-spacing: 0.1em;
   text-transform: uppercase;
@@ -915,12 +953,12 @@ const PANEL_STYLES = `.hive { position: relative; }
   overflow-wrap: anywhere;
   color: var(--hive-fg, #e6edf3);
   font-family: var(--hive-mono);
-  font-size: 10px;
+  font-size: 12px;
 }
 
 .hive-limits-description {
   color: var(--hive-fg-soft);
-  font-size: 10.5px;
+  font-size: 12px;
   line-height: 1.5;
 }
 
@@ -933,7 +971,7 @@ const PANEL_STYLES = `.hive { position: relative; }
 
 .hive-limits-row {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 96px 48px 48px;
+  grid-template-columns: minmax(0, 1fr) 96px 48px 48px 28px;
   align-items: center;
   gap: 6px;
   min-width: 0;
@@ -941,23 +979,42 @@ const PANEL_STYLES = `.hive { position: relative; }
   border-top: 1px solid color-mix(in srgb, var(--hive-line, #232b38) 70%, transparent);
 }
 
+.hive-limits-cell.is-action { min-width: 28px; }
+
+.hive-role-remove {
+  width: 28px;
+  min-width: 28px;
+  height: 24px;
+  padding: 0;
+  border-color: transparent;
+  background: transparent;
+  color: var(--hive-danger);
+  font-size: 14px;
+  line-height: 1;
+}
+
+.hive-role-remove:hover:not(:disabled) {
+  border-color: color-mix(in srgb, var(--hive-danger) 55%, var(--hive-line, #232b38));
+  background: color-mix(in srgb, var(--hive-danger) 12%, transparent);
+}
+
 .hive-limits-row.is-head {
   padding: 0 0 2px;
   border-top: 0;
   color: var(--hive-fg-faint);
-  font-size: 9px;
+  font-size: 12px;
   letter-spacing: 0.06em;
   text-transform: uppercase;
 }
 
 .hive-limits-cell { min-width: 0; }
-.hive-limits-cell.is-number { text-align: right; color: var(--hive-fg-soft); font-family: var(--hive-mono); font-size: 10px; }
+.hive-limits-cell.is-number { text-align: right; color: var(--hive-fg-soft); font-family: var(--hive-mono); font-size: 12px; }
 
 .hive-limits-role {
   overflow: hidden;
   color: var(--hive-fg, #e6edf3);
   font-family: var(--hive-mono);
-  font-size: 10.5px;
+  font-size: 12px;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -966,19 +1023,19 @@ const PANEL_STYLES = `.hive { position: relative; }
   width: 100%;
   padding: 4px 5px;
   font-family: var(--hive-mono);
-  font-size: 10.5px;
+  font-size: 12px;
   text-align: right;
 }
 
 .hive-limits-hint {
   color: var(--hive-fg-faint);
-  font-size: 9.5px;
-  line-height: 1.4;
+  font-size: 12px;
+  line-height: 1.5;
 }
 
 .hive-limits-empty {
   color: var(--hive-fg-faint);
-  font-size: 10.5px;
+  font-size: 12px;
   line-height: 1.5;
 }
 
@@ -989,7 +1046,7 @@ const PANEL_STYLES = `.hive { position: relative; }
   background: color-mix(in srgb, var(--hive-danger) 10%, transparent);
   color: color-mix(in srgb, var(--hive-danger) 82%, var(--hive-fg, #e6edf3));
   font-family: var(--hive-mono);
-  font-size: 10.5px;
+  font-size: 12px;
   line-height: 1.5;
   overflow-wrap: anywhere;
   white-space: pre-wrap;
@@ -1024,7 +1081,7 @@ const PANEL_STYLES = `.hive { position: relative; }
 
 .hive-oldest-id {
   font-family: var(--hive-mono);
-  font-size: 9.5px;
+  font-size: 12px;
   font-weight: 400;
   overflow-wrap: anywhere;
 }
@@ -1040,15 +1097,15 @@ const PANEL_STYLES = `.hive { position: relative; }
   border-radius: 999px;
   background: var(--hive-surface);
   color: var(--hive-fg-soft);
-  font-size: 10px;
-  line-height: 1.6;
+  font-size: 12px;
+  line-height: 1.5;
 }
 
 .hive-supervisor-inline.is-hidden { display: none; }
 
 .hive-supervisor-inline-label {
   color: var(--hive-fg-faint);
-  font-size: 9.5px;
+  font-size: 12px;
   font-weight: 650;
   letter-spacing: 0.1em;
   text-transform: uppercase;
@@ -1067,8 +1124,8 @@ const PANEL_STYLES = `.hive { position: relative; }
 
 .hive-supervisor-inline-resume {
   padding: 1px 6px;
-  font-size: 9.5px;
-  line-height: 1.3;
+  font-size: 12px;
+  line-height: 1.5;
 }
 
 .hive-supervisor-inline-resume.is-hidden { display: none; }
@@ -1078,7 +1135,7 @@ const PANEL_STYLES = `.hive { position: relative; }
   min-width: 28px;
   padding-inline: 8px;
   font-size: 14px;
-  line-height: 1.2;
+  line-height: 1.5;
 }
 
 .hive-settings-section {
@@ -1094,7 +1151,7 @@ const PANEL_STYLES = `.hive { position: relative; }
 
 .hive-settings-section-title {
   color: var(--hive-fg, #e6edf3);
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 650;
   letter-spacing: 0.08em;
   text-transform: uppercase;
@@ -1114,8 +1171,8 @@ const PANEL_STYLES = `.hive { position: relative; }
   border-radius: 6px;
   background: color-mix(in srgb, var(--hive-warn) 9%, transparent);
   color: var(--hive-warn);
-  font-size: 10.5px;
-  line-height: 1.55;
+  font-size: 12px;
+  line-height: 1.5;
 }
 
 /* -------------------------------------------------------------------- spacing */
@@ -1154,7 +1211,7 @@ const PANEL_STYLES = `.hive { position: relative; }
 .hive-plan-hint,
 .hive-limits-description,
 .hive-limits-hint,
-.hive-queen-text { max-width: 76ch; line-height: 1.55; }
+.hive-queen-text { max-width: 76ch; line-height: 1.5; }
 
 .hive-empty,
 .hive-filter-empty,
@@ -1164,8 +1221,8 @@ const PANEL_STYLES = `.hive { position: relative; }
   border-radius: 8px;
   background: var(--hive-surface);
   color: var(--hive-fg-soft);
-  font-size: 10.5px;
-  line-height: 1.55;
+  font-size: 12px;
+  line-height: 1.5;
   text-align: left;
 }
 
@@ -1179,8 +1236,8 @@ const PANEL_STYLES = `.hive { position: relative; }
   border-radius: 6px;
   background: var(--hive-surface);
   color: var(--hive-fg-soft);
-  font-size: 10.5px;
-  line-height: 1.55;
+  font-size: 12px;
+  line-height: 1.5;
 }
 
 .hive-init-readonly {
@@ -1188,7 +1245,7 @@ const PANEL_STYLES = `.hive { position: relative; }
   border: 1px solid color-mix(in srgb, var(--hive-warn) 38%, var(--hive-line, #232b38));
   border-radius: 6px;
   background: color-mix(in srgb, var(--hive-warn) 9%, transparent);
-  line-height: 1.55;
+  line-height: 1.5;
 }
 
 .hive-icon-button {
@@ -1276,8 +1333,8 @@ const PANEL_STYLES = `.hive { position: relative; }
   border-bottom: 2px solid transparent;
   background: transparent;
   color: var(--hive-fg-soft);
-  font-size: 11.5px;
-  line-height: 1.3;
+  font-size: 12px;
+  line-height: 1.5;
   cursor: pointer;
 }
 
@@ -1307,7 +1364,7 @@ const PANEL_STYLES = `.hive { position: relative; }
   border-radius: 4px;
   background: var(--hive-surface);
   font-family: var(--hive-mono);
-  font-size: 0.92em;
+  font-size: 12px;
   white-space: nowrap;
 }
 
@@ -1329,7 +1386,7 @@ const PANEL_STYLES = `.hive { position: relative; }
   min-height: 28px;
   padding: 0 14px;
   border-radius: 7px;
-  font-size: 11.5px;
+  font-size: 12px;
   line-height: 1;
 }
 
@@ -1390,7 +1447,7 @@ const PANEL_STYLES = `.hive { position: relative; }
   overflow-wrap: anywhere;
   color: var(--hive-fg-soft);
   font-family: var(--hive-mono);
-  font-size: 10.5px;
+  font-size: 12px;
   line-height: 1.5;
 }
 
@@ -1421,7 +1478,7 @@ const PANEL_STYLES = `.hive { position: relative; }
 .hive-card-json-summary {
   padding: 8px 10px;
   color: var(--hive-fg-soft);
-  font-size: 10px;
+  font-size: 12px;
   font-weight: 650;
   letter-spacing: 0.08em;
   line-height: 1.5;
@@ -1437,7 +1494,7 @@ const PANEL_STYLES = `.hive { position: relative; }
   overflow: auto;
   border-top: 1px solid var(--hive-line, #232b38);
   font-family: var(--hive-mono);
-  font-size: 10.5px;
+  font-size: 12px;
   line-height: 1.5;
   white-space: pre-wrap;
 }
@@ -1481,6 +1538,69 @@ const PANEL_STYLES = `.hive { position: relative; }
   color: var(--hive-bg, #0b0f17);
 }
 
+/* Unified type scale: 12 / 14 / 16 / 18 only. */
+.hive { font-size: 14px; line-height: 1.5; }
+.hive * { font-size: 14px; line-height: 1.5; }
+.hive-dialog-title,
+.hive-help-title { font-size: 16px; line-height: 1.5; }
+.hive-settings-section-title,
+.hive-section-label,
+.hive-plan-preview-head,
+.hive-events-title,
+.hive-lane-head { font-size: 14px; font-weight: 700; line-height: 1.5; }
+.hive-btn,
+.hive-settings-form-actions .hive-btn,
+.hive-settings-tab,
+.hive-stage-chip,
+.hive-agent-pill,
+.hive-events-toggle,
+.hive-supervisor-resume,
+.hive-queen-takeover,
+.hive-queen-dismiss { font-size: 14px; line-height: 1.5; }
+.hive-input,
+.hive-textarea,
+.hive-limits-input { font-size: 14px; line-height: 1.5; }
+.hive-help-desc,
+.hive-help-note,
+.hive-help-hint,
+.hive-field-label,
+.hive-field-hint,
+.hive-limits-description,
+.hive-limits-hint,
+.hive-limits-empty,
+.hive-settings-note,
+.hive-empty,
+.hive-filter-empty,
+.hive-plan-empty,
+.hive-plan-hint,
+.hive-plan-meta,
+.hive-plan-error,
+.hive-init-description,
+.hive-queen-text,
+.hive-agent-empty,
+.hive-card-reason,
+.hive-card-scope,
+.hive-toast-detail,
+.hive-limits-row.is-head,
+.hive-queen-badge { font-size: 12px; line-height: 1.5; }
+.hive-repo,
+.hive-card-subline,
+.hive-card-id,
+.hive-json,
+.hive-plan-raw,
+.hive-plan-key,
+.hive-plan-chip,
+.hive-help-params,
+.hive-toast-detail,
+.hive-oldest-id,
+.hive-scope,
+.hive-supervisor-path,
+.hive-queen-command,
+.hive-dialog-eyebrow,
+.hive-limits-cell.is-number { font-size: 12px; line-height: 1.5; }
+.hive-dialog-close { font-size: 16px; line-height: 1; }
+.hive-role-remove { font-size: 16px; line-height: 1; }
+.hive-icon-button { font-size: 0; line-height: 1; }
 `;
 
 const LANE_LABEL_KEYS = Object.freeze({
@@ -1593,7 +1713,10 @@ export const messages = Object.freeze({
     "limits.none": "No role data for this repository.",
     "limits.close": "Close",
     "limits.closeAria": "Close agent concurrency settings",
+    "limits.removeRoleAria": "Delete role {name}",
+    "limits.removeRoleConfirm": "Delete role {name}? Tasks already created will not be deleted.",
     "settings.openAria": "Open settings for this repository",
+    "dialog.closeAria": "Close",
     "settings.title": "Settings",
     "settings.tabLimits": "Concurrency limit",
     "settings.tabRole": "Add role",
@@ -1827,7 +1950,10 @@ export const messages = Object.freeze({
     "limits.none": "这个仓库没有角色数据。",
     "limits.close": "关闭",
     "limits.closeAria": "关闭智能体的并发上限设置",
+    "limits.removeRoleAria": "删除角色 {name}",
+    "limits.removeRoleConfirm": "确定删除角色 {name}？已创建的任务不会删除。",
     "settings.openAria": "打开这个仓库的设置",
+    "dialog.closeAria": "关闭",
     "settings.title": "设置",
     "settings.tabLimits": "并发上限",
     "settings.tabRole": "添加角色",
@@ -2812,6 +2938,16 @@ export function mount(root, options = {}) {
   let limitsFocusables = [];
   let settingsActiveTab = "limits";
 
+  function dialogCloseButton(onClose) {
+    const button = element(doc, "button", "hive-dialog-close", "×");
+    setAttr(button, "type", "button");
+    const label = translate("dialog.closeAria");
+    setAttr(button, "title", label);
+    setAttr(button, "aria-label", label);
+    button.addEventListener("click", onClose);
+    return button;
+  }
+
   // --- shell ---------------------------------------------------------------
 
   const frame = element(doc, "div", "hive");
@@ -3412,11 +3548,7 @@ export function mount(root, options = {}) {
     titleBox.appendChild(element(doc, "h2", "hive-dialog-title", translate("plan.dialogTitle")));
     head.appendChild(titleBox);
 
-    const closeButton = element(doc, "button", "hive-btn hive-btn-ghost", translate("plan.close"));
-    setAttr(closeButton, "type", "button");
-    setAttr(closeButton, "title", translate("plan.closeAria"));
-    setAttr(closeButton, "aria-label", translate("plan.closeAria"));
-    closeButton.addEventListener("click", () => {
+    const closeButton = dialogCloseButton(() => {
       closePlanDialog();
     });
     head.appendChild(closeButton);
@@ -3657,11 +3789,7 @@ export function mount(root, options = {}) {
     const titleBox = element(doc, "div", "hive-dialog-head-title");
     titleBox.appendChild(element(doc, "h2", "hive-dialog-title", translate("settings.title")));
     head.appendChild(titleBox);
-    const closeButton = element(doc, "button", "hive-btn hive-btn-ghost", translate("settings.close"));
-    setAttr(closeButton, "type", "button");
-    setAttr(closeButton, "title", translate("settings.closeAria"));
-    setAttr(closeButton, "aria-label", translate("settings.closeAria"));
-    closeButton.addEventListener("click", () => {
+    const closeButton = dialogCloseButton(() => {
       closeLimitsDialog();
     });
     head.appendChild(closeButton);
@@ -3766,6 +3894,7 @@ export function mount(root, options = {}) {
       header.appendChild(element(doc, "span", "hive-limits-cell is-number", translate("limits.limit")));
       header.appendChild(element(doc, "span", "hive-limits-cell is-number", translate("limits.inFlight")));
       header.appendChild(element(doc, "span", "hive-limits-cell is-number", translate("limits.queued")));
+      header.appendChild(element(doc, "span", "hive-limits-cell is-action", ""));
       table.appendChild(header);
 
       for (const role of rows) {
@@ -3783,6 +3912,19 @@ export function mount(root, options = {}) {
         roleRow.appendChild(input);
         roleRow.appendChild(element(doc, "span", "hive-limits-cell is-number", limitsNumberText(role.inFlight)));
         roleRow.appendChild(element(doc, "span", "hive-limits-cell is-number", limitsNumberText(role.queued)));
+        if (writable) {
+          const removeButton = element(doc, "button", "hive-btn hive-btn-ghost hive-btn-danger hive-role-remove", "×");
+          setAttr(removeButton, "type", "button");
+          const removeTitle = translate("limits.removeRoleAria").replace("{name}", role.role);
+          setAttr(removeButton, "title", removeTitle);
+          setAttr(removeButton, "aria-label", removeTitle);
+          removeButton.addEventListener("click", () => {
+            void removeRole(role.role, role.inFlight, removeButton);
+          });
+          roleRow.appendChild(removeButton);
+        } else {
+          roleRow.appendChild(element(doc, "span", "hive-limits-cell is-action", ""));
+        }
         table.appendChild(roleRow);
         rowNodes.push({ role: role.role, input });
       }
@@ -3987,6 +4129,33 @@ export function mount(root, options = {}) {
         state.roleButton.disabled = false;
         state.roleButton.textContent = translate("settings.addRoleButton");
       }
+    }
+  }
+
+  async function removeRole(name, inFlight, button) {
+    const state = limitsState;
+    if (!state || !state.writable || state.busy || destroyed) return;
+    const count = supervisorNumber(inFlight) || 0;
+    let message = translate("limits.removeRoleConfirm").replace("{name}", name);
+    if (count > 0) {
+      const zh = String(translate("limits.removeRoleAria")).startsWith("删除角色");
+      message += zh
+        ? " 该角色已有 " + String(count) + " 个任务在跑。"
+        : " This role has " + String(count) + " tasks running.";
+    }
+    if (!askConfirm(message)) return;
+    button.disabled = true;
+    try {
+      const ok = await postAction("roles-remove", { name });
+      if (!ok || destroyed) return;
+      await refreshSupervisor(true);
+      if (destroyed) return;
+      const trigger = limitsTriggerButton;
+      closeLimitsDialog(false);
+      openLimitsDialog(trigger);
+      showToast("success", name, "");
+    } finally {
+      if (!destroyed && button.parentNode) button.disabled = false;
     }
   }
 
@@ -4196,11 +4365,7 @@ export function mount(root, options = {}) {
     const titleBox = element(doc, "div", "hive-dialog-head-title");
     titleBox.appendChild(element(doc, "h2", "hive-dialog-title", translate("add.dialogTitle")));
     head.appendChild(titleBox);
-    const closeButton = element(doc, "button", "hive-btn hive-btn-ghost hive-add-close", "×");
-    setAttr(closeButton, "type", "button");
-    setAttr(closeButton, "title", translate("settings.closeAria"));
-    setAttr(closeButton, "aria-label", translate("settings.closeAria"));
-    closeButton.addEventListener("click", () => {
+    const closeButton = dialogCloseButton(() => {
       closeAddDialog();
     });
     head.appendChild(closeButton);
@@ -4423,11 +4588,7 @@ export function mount(root, options = {}) {
     setAttr(subline, "title", sublineText);
     titleBox.appendChild(subline);
     head.appendChild(titleBox);
-    const closeButton = element(doc, "button", "hive-btn hive-btn-ghost hive-card-close", "×");
-    setAttr(closeButton, "type", "button");
-    setAttr(closeButton, "title", translate("drawer.closeAria"));
-    setAttr(closeButton, "aria-label", translate("drawer.closeAria"));
-    closeButton.addEventListener("click", () => {
+    const closeButton = dialogCloseButton(() => {
       closeDrawer();
     });
     head.appendChild(closeButton);
