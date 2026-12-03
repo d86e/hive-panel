@@ -166,6 +166,10 @@ test("en and zh dictionaries carry the same keys", () => {
   assert.equal(messages.zh["limits.title"], "智能体的并发上限");
   assert.equal(messages.zh["limits.description"], "同时干活的智能体数量上限，按角色分别设置；0 表示暂停该角色");
   assert.equal(messages.zh["limits.limit"], "并发上限");
+  assert.equal(messages.zh["limits.inFlight"], "运行");
+  assert.equal(messages.zh["limits.queued"], "等待");
+  assert.equal(messages.en["limits.inFlight"], "Running");
+  assert.equal(messages.en["limits.queued"], "Waiting");
   assert.equal(messages.zh["limits.save"], "保存");
   assert.equal(messages.en["action.add"], "New task");
   assert.equal(messages.zh["help.readOnly"], "面板以只读启动，加 --write 才有写操作按钮。");
