@@ -1,3 +1,11 @@
+## [0.3.9] - 2026-12-04
+
+### Changed
+
+- Settings now open as two independent tabs, "Concurrency" (并发上限) and "Add role"
+  (新增角色), each with its own bottom-right actions instead of a shared footer; the
+  forms stay right-aligned on narrow screens.
+
 ## [0.3.8] - 2026-12-04
 
 ### Added
