@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.3.6] - 2026-12-04
+
+### Fixed
+
+- Final terminology: 智能体 / Agent labels with the queen kept as 女王, synced with the
+  DSH Hive view.
+
 ## [0.3.5] - 2026-12-04
 
 ### Fixed
