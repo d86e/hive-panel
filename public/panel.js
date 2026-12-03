@@ -3646,12 +3646,6 @@ export function mount(root, options = {}) {
     dialog.appendChild(head);
 
     const body = element(doc, "div", "hive-dialog-body");
-    const repoLine = element(doc, "div", "hive-limits-repo");
-    repoLine.appendChild(element(doc, "span", "hive-limits-repo-label", translate("init.repo")));
-    const repoPath = element(doc, "code", "hive-limits-repo-path", repo);
-    setAttr(repoPath, "title", repo);
-    repoLine.appendChild(repoPath);
-    body.appendChild(repoLine);
     if (!writable) {
       body.appendChild(element(doc, "div", "hive-settings-note", translate("settings.readOnly")));
     }

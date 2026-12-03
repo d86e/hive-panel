@@ -1652,6 +1652,7 @@ test("settings tabs switch with arrows and remember the active tab", async () =>
 
   byClass(harness.root, "hive-settings-trigger")[0].dispatch("click");
   let dialog = byClass(harness.root, "hive-dialog")[0];
+  assert.equal(byClass(dialog, "hive-limits-repo").length, 0, "settings omits the duplicated repository line");
   const tablist = byClass(dialog, "hive-settings-tabs")[0];
   assert.equal(tablist.attributes.role, "tablist");
   const tabs = byClass(dialog, "hive-settings-tab");
