@@ -2098,8 +2098,9 @@ export const messages = Object.freeze({
     "add.titleAria": "New task title",
     "add.role": "Role",
     "add.roleAria": "Role for the new task",
-    "add.scope": "Scope (comma separated, optional)",
+    "add.scope": "File scope",
     "add.scopeAria": "File scope for the new task",
+    "add.scopeHint": "Agents may only modify the listed files or directories (directories end with /); separate with commas. Leave empty for no restriction, at the cost of write protection.",
     "add.after": "After task ids (comma separated, optional)",
     "add.afterAria": "Tasks that must finish first",
     "add.acceptance": "Acceptance criteria (optional)",
@@ -2335,8 +2336,9 @@ export const messages = Object.freeze({
     "add.titleAria": "新任务标题",
     "add.role": "角色",
     "add.roleAria": "新任务角色",
-    "add.scope": "范围（逗号分隔，可选）",
+    "add.scope": "文件范围",
     "add.scopeAria": "新任务的文件范围",
+    "add.scopeHint": "智能体只能修改这里列出的文件或目录（目录以 / 结尾）；多个用逗号分隔。留空表示不限制写入范围，但会失去并发保护。",
     "add.after": "依赖任务（任务 ID，逗号分隔，可选）",
     "add.afterAria": "需要先完成的任务",
     "add.acceptance": "验收标准（可选）",
@@ -4771,8 +4773,13 @@ export function mount(root, options = {}) {
     const scopeInput = element(doc, "input", "hive-input hive-add-scope");
     setAttr(scopeInput, "type", "text");
     setAttr(scopeInput, "autocomplete", "off");
+    setAttr(scopeInput, "placeholder", "src/auth.ts, docs/");
     setAttr(scopeInput, "aria-label", translate("add.scopeAria"));
-    body.appendChild(addField("add.scope", scopeInput));
+    const scopeField = element(doc, "label", "hive-field");
+    scopeField.appendChild(element(doc, "span", "hive-field-label", translate("add.scope")));
+    scopeField.appendChild(element(doc, "span", "hive-field-hint", translate("add.scopeHint")));
+    scopeField.appendChild(scopeInput);
+    body.appendChild(scopeField);
 
     const afterInput = element(doc, "input", "hive-input hive-add-after");
     setAttr(afterInput, "type", "text");

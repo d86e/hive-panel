@@ -1547,7 +1547,9 @@ test("New task opens a real form instead of window.prompt", async () => {
   assert.equal(dialog.attributes["aria-modal"], "true");
   assert.ok(byClass(harness.root, "hive-add-title")[0]);
   assert.ok(byClass(harness.root, "hive-add-role")[0]);
-  assert.ok(byClass(harness.root, "hive-add-scope")[0]);
+  const scope = byClass(harness.root, "hive-add-scope")[0];
+  assert.equal(scope.attributes.placeholder, "src/auth.ts, docs/");
+  assert.ok(collectText(dialog).includes(messages.en["add.scopeHint"]));
   assert.ok(byClass(harness.root, "hive-add-after")[0]);
   assert.ok(byClass(harness.root, "hive-add-acceptance")[0]);
   assert.equal(promptCalls, 0, "the panel must not use window.prompt");
