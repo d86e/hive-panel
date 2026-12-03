@@ -31,13 +31,27 @@ HIVE_BIN=/path/to/hive-consensus/bin/hive.js hive-panel --repo .
 | Events | .hive/events.jsonl 最后 80 行 |
 | 顶部 | 模式（free / freeze）与 hive-tasks stats --json |
 
-页面每 3 秒轮询一次 /api/snapshot，没有任何写操作。
+页面每 3 秒轮询一次 /api/snapshot。不加 `--write` 时它是只读的。
+
+## 写模式
+
+```bash
+hive-panel --repo ~/Codes/project --write
+```
+
+多出冻结开关、`new card`、`run round`、失败/阻塞卡片的 retry，以及 `/api/actions/*`：
+面板认识的每个 CLI 动作一个入口，参数由固定构造函数拼装，别的一概不可调用。
+页面本身仍然只读——它发 POST，然后靠轮询刷新。
 
 ## API
 
 ```
-GET /api/snapshot   -> { at, repo, mode, board, tasks, stats, events }
-GET /                -> 页面
+GET  /api/snapshot   -> { at, repo, mode, board, tasks, stats, events, writable }
+GET  /api/actions    -> { writable, actions: [...] }
+POST /api/actions/<name>   见 SPEC.md 的动作表
+POST /api/mode       { mode, reason }
+POST /api/retry      { id }
+GET  /                -> 页面
 ```
 
 ## 设计

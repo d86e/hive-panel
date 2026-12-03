@@ -38,13 +38,18 @@ export function createServer({ repo, publicDir, env = process.env, writable = fa
       return response.end(JSON.stringify(data));
     }
 
+    if (url.pathname === "/api/actions") {
+      response.writeHead(200, { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" });
+      return response.end(JSON.stringify({ writable, actions: listActions() }));
+    }
+
     if (request.method === "POST" && url.pathname.startsWith("/api/")) {
       if (!writable) {
         response.writeHead(403, { "content-type": "application/json" });
         return response.end(JSON.stringify({ error: "read-only: start with --write" }));
       }
       const payload = await body(request);
-      let result = { error: "unknown action" };
+      let result = { ok: false, code: 2, stdout: "", stderr: "unknown action" };
       const match = url.pathname.match(/^\/api\/actions\/([a-z]+)$/);
       if (match) result = await runAction(match[1], payload, { cwd: repo, env });
       else if (url.pathname === "/api/mode") {

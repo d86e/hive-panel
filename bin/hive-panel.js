@@ -12,7 +12,7 @@ for (let i = 0; i < args.length; i++) {
   else if (args[i] === "--repo") repo = path.resolve(args[++i]);
   else if (args[i] === "--write") writable = true;
   else if (args[i] === "-h" || args[i] === "--help") {
-    process.stdout.write("hive-panel [--port 7717] [--repo PATH]\n");
+    process.stdout.write("hive-panel [--port 7717] [--repo PATH] [--write]\n");
     process.exit(0);
   }
 }

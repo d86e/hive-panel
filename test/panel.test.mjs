@@ -66,3 +66,64 @@ test("the server answers /api/snapshot and the page", async () => {
     server.close();
   }
 });
+test("the action API is closed until --write", async () => {
+  const { dir, env } = fixture();
+  const { createServer } = await import("../src/server.js");
+  const server = createServer({ repo: dir, publicDir: path.resolve(import.meta.dirname, "..", "public"), env });
+  await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+  const port = server.address().port;
+  try {
+    const catalog = await (await fetch("http://127.0.0.1:" + port + "/api/actions")).json();
+    assert.equal(catalog.writable, false);
+    assert.ok(catalog.actions.includes("add"));
+
+    const blocked = await fetch("http://127.0.0.1:" + port + "/api/actions/add", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ title: "x" }),
+    });
+    assert.equal(blocked.status, 403);
+  } finally {
+    server.close();
+  }
+});
+
+test("a write action shells out with a fixed argv", async () => {
+  const { dir, env } = fixture();
+  const log = path.join(dir, "called.txt");
+  const shim = path.join(dir, "tasks.sh");
+  fs.writeFileSync(shim, "#!/bin/sh\nprintf '%s ' \"$@\" >> " + log + "\necho ok\n");
+  fs.chmodSync(shim, 0o755);
+
+  const { createServer } = await import("../src/server.js");
+  const server = createServer({
+    repo: dir,
+    publicDir: path.resolve(import.meta.dirname, "..", "public"),
+    env: { ...env, HIVE_TASKS_BIN: shim },
+    writable: true,
+  });
+  await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+  const port = server.address().port;
+  try {
+    const ok = await fetch("http://127.0.0.1:" + port + "/api/actions/add", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ title: "wire the memory panel", role: "coder", scope: ["src/ui.js"], after: ["a-1"] }),
+    });
+    assert.equal(ok.status, 200);
+    assert.equal((await ok.json()).ok, true);
+
+    const unknown = await fetch("http://127.0.0.1:" + port + "/api/actions/rm-rf", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: "{}",
+    });
+    assert.equal(unknown.status, 400);
+    assert.match((await unknown.json()).stderr, /unknown action/);
+
+    const argv = fs.readFileSync(log, "utf8").trim();
+    assert.equal(argv, "add --title wire the memory panel --role coder --scope src/ui.js --after a-1");
+  } finally {
+    server.close();
+  }
+});

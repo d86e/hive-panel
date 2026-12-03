@@ -31,13 +31,28 @@ HIVE_BIN=/path/to/hive-consensus/bin/hive.js hive-panel --repo .
 | Events | the last 80 lines of .hive/events.jsonl |
 | Header | mode (free / freeze) and hive-tasks stats --json |
 
-The page polls /api/snapshot every 3 seconds. There are no write actions.
+The page polls /api/snapshot every 3 seconds. Without `--write` it is read-only.
+
+## Write mode
+
+```bash
+hive-panel --repo ~/Codes/project --write
+```
+
+Adds a freeze toggle, a `new card` button, a `run round` button, retry on
+failed / blocked cards, and `/api/actions/*` for every CLI verb the panel knows.
+Each action is a fixed argv builder — nothing else is callable. The page still
+only reads: it posts, then polls.
 
 ## API
 
 ```
-GET /api/snapshot   -> { at, repo, mode, board, tasks, stats, events }
-GET /                -> the page
+GET  /api/snapshot   -> { at, repo, mode, board, tasks, stats, events, writable }
+GET  /api/actions    -> { writable, actions: [...] }
+POST /api/actions/<name>   the table in SPEC.md
+POST /api/mode       { mode, reason }
+POST /api/retry      { id }
+GET  /                -> the page
 ```
 
 ## Design
