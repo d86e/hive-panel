@@ -2100,7 +2100,6 @@ export const messages = Object.freeze({
     "add.roleAria": "Role for the new task",
     "add.scope": "File scope",
     "add.scopeAria": "File scope for the new task",
-    "add.scopeHint": "Agents may only modify the listed files or directories (directories end with /); separate with commas. Leave empty for no restriction, at the cost of write protection.",
     "add.after": "After task ids (comma separated, optional)",
     "add.afterAria": "Tasks that must finish first",
     "add.acceptance": "Acceptance criteria (optional)",
@@ -2338,7 +2337,6 @@ export const messages = Object.freeze({
     "add.roleAria": "新任务角色",
     "add.scope": "文件范围",
     "add.scopeAria": "新任务的文件范围",
-    "add.scopeHint": "智能体只能修改这里列出的文件或目录（目录以 / 结尾）；多个用逗号分隔。留空表示不限制写入范围，但会失去并发保护。",
     "add.after": "依赖任务（任务 ID，逗号分隔，可选）",
     "add.afterAria": "需要先完成的任务",
     "add.acceptance": "验收标准（可选）",
@@ -4777,7 +4775,6 @@ export function mount(root, options = {}) {
     setAttr(scopeInput, "aria-label", translate("add.scopeAria"));
     const scopeField = element(doc, "label", "hive-field");
     scopeField.appendChild(element(doc, "span", "hive-field-label", translate("add.scope")));
-    scopeField.appendChild(element(doc, "span", "hive-field-hint", translate("add.scopeHint")));
     scopeField.appendChild(scopeInput);
     body.appendChild(scopeField);
 
