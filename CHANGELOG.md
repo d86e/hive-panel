@@ -22,6 +22,10 @@
   disabled with a "release or reopen it first" hint, because the panel never sends
   `--force`; a read-only panel hides the button entirely.
 
+### Published
+
+- npm: `@d86e/hive-panel@0.3.8` on 2026-12-04.
+
 ## [0.3.7] - 2026-12-04
 
 ### Added
