@@ -12,16 +12,17 @@
 ## 快速开始
 
 ```bash
-npx @d86e/hive-panel --repo ~/Codes/project
+npx @d86e/hive-panel --repo /path/to/repo
 # 打开 http://127.0.0.1:7717
 ```
 
 `--repo` 默认是当前目录，`--port` 默认是 `7717`。服务只绑 `127.0.0.1`；不加 `--write` 时是只读的。
 
-让系统分配一个空闲端口，并从启动输出里读真实端口：
+如果 `7717` 已被占用，服务只打印一行提示后退出，不再抛原始堆栈。让系统分配一个空闲端口，
+并从启动输出里读真实端口（`--port 0`）：
 
 ```bash
-npx @d86e/hive-panel --repo ~/Codes/project --port 0
+npx @d86e/hive-panel --repo /path/to/repo --port 0
 # hive-panel  http://127.0.0.1:52341
 # port        52341
 ```
@@ -32,7 +33,8 @@ npx @d86e/hive-panel --repo ~/Codes/project --port 0
 node bin/hive-panel.js --repo .
 ```
 
-Hive 的 CLI 不在 PATH 上时，指给它们：
+Hive 的 CLI 不在 PATH 上时，用环境变量指给它们（不需要改任何文件；`git` 从 PATH 解析，
+端口只绑 IPv4 回环）：
 
 ```bash
 HIVE_TASKS_BIN=/path/to/hive-tasks/bin/hive-tasks.js \

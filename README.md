@@ -12,17 +12,19 @@
 ## Quick start
 
 ```bash
-npx @d86e/hive-panel --repo ~/Codes/project
+npx @d86e/hive-panel --repo /path/to/repo
 # → http://127.0.0.1:7717
 ```
 
 `--repo` defaults to the current directory and `--port` defaults to `7717`. The
 server binds `127.0.0.1` only and is read-only without `--write`.
 
-Ask the OS for a free port and read the real one from the startup output:
+If `7717` is already taken the server exits with a one-line message instead of a
+stack trace. Ask the OS for a free port and read the real one from the startup
+output (`--port 0`):
 
 ```bash
-npx @d86e/hive-panel --repo ~/Codes/project --port 0
+npx @d86e/hive-panel --repo /path/to/repo --port 0
 # hive-panel  http://127.0.0.1:52341
 # port        52341
 ```
@@ -33,7 +35,8 @@ From a checkout of this repository (the same entry point the npm package ships):
 node bin/hive-panel.js --repo .
 ```
 
-If the Hive CLIs are not on PATH, point at them:
+If the Hive CLIs are not on PATH, point at them with the env vars (no file
+needs editing; `git` is resolved from PATH and the port bind is IPv4 loopback only):
 
 ```bash
 HIVE_TASKS_BIN=/path/to/hive-tasks/bin/hive-tasks.js \
