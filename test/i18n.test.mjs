@@ -144,7 +144,7 @@ test("en and zh dictionaries carry the same keys", () => {
   const enKeys = Object.keys(messages.en).sort();
   const zhKeys = Object.keys(messages.zh).sort();
   assert.deepEqual(zhKeys, enKeys);
-  assert.equal(messages.zh["pane.agents"], "代理");
+  assert.equal(messages.zh["pane.agents"], "工蜂");
   assert.equal(messages.zh["pane.board"], "任务");
   assert.equal(messages.zh["pane.events"], "事件");
   assert.equal(messages.zh["lane.pending"], "待办");
@@ -153,7 +153,7 @@ test("en and zh dictionaries carry the same keys", () => {
   assert.equal(messages.zh["lane.blocked"], "受阻");
   assert.equal(messages.zh["lane.failed"], "失败");
   assert.equal(messages.zh["action.add"], "新建任务");
-  assert.equal(messages.zh["init.queen"], "本会话输入框已接入女王模式（女王只拆解任务，不亲自干活）。");
+  assert.equal(messages.zh["init.queen"], "本会话输入框已接入蜂皇模式（蜂皇只拆解任务，不亲自干活）。");
   assert.equal(messages.zh["init.queenExit"], "退出请在聊天窗口输入：");
   assert.equal(messages.zh["init.queenCommand"], "/queen off");
   assert.equal(messages.zh["limits.open"], "设置");
@@ -161,11 +161,18 @@ test("en and zh dictionaries carry the same keys", () => {
   assert.equal(messages.zh["limits.save"], "保存");
   assert.equal(messages.en["action.add"], "New task");
   assert.equal(messages.zh["help.readOnly"], "面板以只读启动，加 --write 才有写操作按钮。");
-  assert.equal(messages.zh["action.plan"], "给女王下目标");
+  assert.equal(messages.zh["action.plan"], "给蜂皇下目标");
+  assert.equal(messages.zh["agents.empty"], "后台暂无工蜂。");
+  assert.equal(messages.zh["queen.takeover"], "让蜂皇接管");
   assert.equal(messages.zh["action.run"], undefined);
   assert.equal(messages.zh["help.action.run"], undefined);
   assert.equal(messages.zh["action.retry"], "重试");
   assert.equal(messages.zh["status.disconnected"], "连接断开");
+  const zhText = Object.values(messages.zh).join("\n");
+  assert.ok(!zhText.includes("代理"), "zh copy must not use 代理");
+  assert.ok(!zhText.includes("女王"), "zh copy must not use 女王");
+  const enText = Object.values(messages.en).join("\n");
+  assert.ok(!/agent/i.test(enText), "en copy must not use Agent");
 });
 
 test("without a translator the panel stays on the built-in English copy", async () => {
@@ -174,7 +181,7 @@ test("without a translator the panel stays on the built-in English copy", async 
   const panel = mount(root, { fetch: okFetch(SNAPSHOT), intervalMs: 60000 });
   await settle();
   const text = collectText(root);
-  assert.ok(text.includes("agents"), "agents pane label");
+  assert.ok(text.includes("workers"), "workers pane label");
   assert.ok(text.includes("board"), "board pane label");
   assert.ok(text.includes("events"), "events pane label");
   assert.ok(text.includes("New task"), "toolbar action label");
@@ -199,7 +206,7 @@ test("a locale subscription re-renders the whole panel and its drawer", async ()
 
   locale.set("zh");
   const text = collectText(root);
-  for (const phrase of ["代理", "任务", "事件", "待办", "已完成", "新建任务", "认领"]) {
+  for (const phrase of ["工蜂", "任务", "事件", "待办", "已完成", "新建任务", "认领"]) {
     assert.ok(text.includes(phrase), "zh copy is missing: " + phrase);
   }
 

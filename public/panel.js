@@ -703,6 +703,61 @@ const PANEL_STYLES = `.hive { position: relative; }
 }
 
 .hive-queen-hint.is-visible { display: flex; }
+.hive-queen-badge {
+  padding: 2px 8px;
+  border: 1px solid var(--hive-line, #232b38);
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 650;
+  letter-spacing: 0.09em;
+  line-height: 1.5;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.hive-queen-badge.is-hidden { display: none; }
+
+.hive-queen-badge.is-active {
+  border-color: color-mix(in srgb, var(--hive-accent, #58c4dc) 45%, transparent);
+  background: var(--hive-accent-soft);
+  color: var(--hive-accent, #58c4dc);
+}
+
+.hive-queen-badge.is-inactive {
+  border-color: var(--hive-line, #232b38);
+  background: var(--hive-surface);
+  color: var(--hive-fg-soft);
+}
+
+.hive-queen-hint.is-offer {
+  border-bottom-color: var(--hive-line, #232b38);
+  background: var(--hive-surface);
+  color: var(--hive-fg-soft);
+}
+
+.hive-queen-offer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  max-width: 76ch;
+}
+
+.hive-queen-offer.is-hidden,
+.hive-queen-exit.is-hidden { display: none; }
+
+.hive-queen-takeover {
+  border-color: color-mix(in srgb, var(--hive-accent, #58c4dc) 45%, var(--hive-line, #232b38));
+  background: var(--hive-accent-soft);
+  color: var(--hive-accent, #58c4dc);
+}
+
+.hive-queen-takeover:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+
+
 
 .hive-queen-text {
   max-width: 76ch;
@@ -1080,7 +1135,7 @@ export const messages = Object.freeze({
     "action.modeTitle": "Toggle board mode",
     "action.retry": "retry",
     "action.unfreeze": "unfreeze",
-    "pane.agents": "agents",
+    "pane.agents": "workers",
     "pane.board": "board",
     "pane.events": "events",
     "board.hint": "5 lanes",
@@ -1112,8 +1167,8 @@ export const messages = Object.freeze({
     "stats.byRoleTitle": "by role: ",
     "status.actionFailed": "action failed",
     "status.disconnected": "disconnected",
-    "agents.empty": "No agents on the board.",
-    "agents.openAria": "Open agent",
+    "agents.empty": "No workers in the background.",
+    "agents.openAria": "Open worker",
     "agent.idle": "idle",
     "agent.task": "task",
     "agent.unknown": "unknown",
@@ -1170,7 +1225,7 @@ export const messages = Object.freeze({
     "prompt.after": "After task ids (comma separated, optional)",
     "prompt.commitMessage": "Commit message",
     "prompt.paths": "Paths (comma separated, optional)",
-    "prompt.claimAgent": "Claim as agent",
+    "prompt.claimAgent": "Claim as worker",
     "prompt.commitSha": "Commit sha (optional)",
     "prompt.failReason": "Failure reason",
     "action.plan": "Give the Queen a goal",
@@ -1187,7 +1242,7 @@ export const messages = Object.freeze({
     "help.uninitialised": "Initialise Hive with the button in the main area before using board actions.",
     "init.repo": "repository",
     "init.title": "This repo hasn't been initialised for Hive.",
-    "init.description": "Initialising writes the role files, hooks and task refs this board reads, and turns this session into the swarm: the queen splits the goal, and the swarm keeps taking tasks until they are done — as long as the DSH process stays up.",
+    "init.description": "Initialising writes the role files, hooks and task refs this board reads, and turns this session into the swarm: the Queen splits the goal, and the swarm keeps taking tasks until they are done — as long as the DSH process stays up.",
     "init.button": "Initialise Hive",
     "init.buttonAria": "Initialise Hive in this repository",
     "init.busy": "Initialising Hive…",
@@ -1200,13 +1255,23 @@ export const messages = Object.freeze({
     "init.queenExit": "Exit from the chat window:",
     "init.queenCommand": "/queen off",
     "init.queenOutput": "Initialisation output",
+    "queen.status.active": "Queen active",
+    "queen.status.inactive": "Queen not active",
+    "queen.source.auto": "auto",
+    "queen.source.manual": "manual",
+    "queen.activeTitle": "Queen mode is active ({source})",
+    "queen.inactiveTitle": "The Queen has not taken over this session",
+    "queen.offer": "The Queen has not taken over this session.",
+    "queen.takeover": "Let the Queen take over",
+    "queen.takeoverAria": "Let the Queen take over this session",
+    "queen.takeoverBusy": "Taking over...",
     "help.hint": "Open a task to see the actions for that task.",
     "help.action.freeze": "Freeze: nobody can claim new tasks except tasks tagged fix.",
-    "help.action.unfreeze": "Unfreeze: agents can claim pending tasks again.",
+    "help.action.unfreeze": "Unfreeze: workers can claim pending tasks again.",
     "help.action.add": "New task: create a pending task with a role and file scope.",
     "help.action.plan": "Give the Queen a goal: split a goal into tasks, preview the plan, then write it to the board.",
     "help.action.commit": "Commit: commit the selected paths with a message.",
-    "help.action.claim": "Claim: lease a pending task for an agent.",
+    "help.action.claim": "Claim: lease a pending task for a worker.",
     "help.action.done": "Done: mark a claimed task complete, optionally with a commit sha.",
     "help.action.fail": "Fail: mark a claimed task failed and record the reason.",
     "help.action.retry": "Retry: put a failed or blocked task back in the queue.",
@@ -1214,7 +1279,7 @@ export const messages = Object.freeze({
     "help.params.add": "title, role, scope[], after[]",
     "help.params.plan": "goal, maxCards",
     "help.params.commit": "message, set[]",
-    "help.params.claim": "id, agent",
+    "help.params.claim": "id, worker",
     "help.params.done": "id, sha?",
     "help.params.fail": "id, reason",
     "help.params.retry": "id",
@@ -1265,7 +1330,7 @@ export const messages = Object.freeze({
     "action.modeTitle": "切换看板模式",
     "action.retry": "重试",
     "action.unfreeze": "解冻",
-    "pane.agents": "代理",
+    "pane.agents": "工蜂",
     "pane.board": "任务",
     "pane.events": "事件",
     "board.hint": "5 条泳道",
@@ -1297,8 +1362,8 @@ export const messages = Object.freeze({
     "stats.byRoleTitle": "按角色：",
     "status.actionFailed": "操作失败",
     "status.disconnected": "连接断开",
-    "agents.empty": "看板上暂无代理。",
-    "agents.openAria": "打开代理",
+    "agents.empty": "后台暂无工蜂。",
+    "agents.openAria": "打开工蜂",
     "agent.idle": "空闲",
     "agent.task": "任务",
     "agent.unknown": "未知",
@@ -1355,10 +1420,10 @@ export const messages = Object.freeze({
     "prompt.after": "排在哪些任务之后（任务 ID，逗号分隔，可选）",
     "prompt.commitMessage": "提交信息",
     "prompt.paths": "路径（逗号分隔，可选）",
-    "prompt.claimAgent": "以哪个代理认领",
+    "prompt.claimAgent": "以哪个工蜂认领",
     "prompt.commitSha": "提交 SHA（可选）",
     "prompt.failReason": "失败原因",
-    "action.plan": "给女王下目标",
+    "action.plan": "给蜂皇下目标",
     "help.open": "这些按钮是做什么的",
     "menu.open": "更多操作与说明",
     "help.title": "按钮说明",
@@ -1381,17 +1446,27 @@ export const messages = Object.freeze({
     "init.failed": "初始化失败",
     "init.output": "标准输出",
     "init.noOutput": "（无输出）",
-    "init.queen": "本会话输入框已接入女王模式（女王只拆解任务，不亲自干活）。",
+    "init.queen": "本会话输入框已接入蜂皇模式（蜂皇只拆解任务，不亲自干活）。",
     "init.queenExit": "退出请在聊天窗口输入：",
     "init.queenCommand": "/queen off",
     "init.queenOutput": "初始化输出",
+    "queen.status.active": "蜂皇已接管",
+    "queen.status.inactive": "蜂皇未接管",
+    "queen.source.auto": "自动",
+    "queen.source.manual": "手动",
+    "queen.activeTitle": "蜂皇模式已接管（{source}）",
+    "queen.inactiveTitle": "蜂皇尚未接管本会话",
+    "queen.offer": "蜂皇尚未接管本会话。",
+    "queen.takeover": "让蜂皇接管",
+    "queen.takeoverAria": "让蜂皇接管本会话",
+    "queen.takeoverBusy": "正在接管…",
     "help.hint": "点开任务可查看该任务自己的操作。",
     "help.action.freeze": "冻结：除带 fix 标签的任务外，任何人都不再能认领新任务。",
-    "help.action.unfreeze": "解冻：恢复认领，代理可以继续接取待办任务。",
+    "help.action.unfreeze": "解冻：恢复认领，工蜂可以继续接取待办任务。",
     "help.action.add": "新建任务：添加一条带角色和文件范围的待办任务。",
-    "help.action.plan": "给女王下目标：让蜂皇把目标拆成任务计划，预览后再写入看板。",
+    "help.action.plan": "给蜂皇下目标：让蜂皇把目标拆成任务计划，预览后再写入看板。",
     "help.action.commit": "提交：按提交信息提交选中的路径。",
-    "help.action.claim": "认领：以某个代理的名义短期租下这条待办任务。",
+    "help.action.claim": "认领：以某个工蜂的名义短期租下这条待办任务。",
     "help.action.done": "完成：把已认领的任务标为完成，可选填写提交 SHA。",
     "help.action.fail": "标记失败：把已认领的任务标为失败，并写明原因。",
     "help.action.retry": "重试：把失败或受阻的任务放回队列。",
@@ -1399,18 +1474,18 @@ export const messages = Object.freeze({
     "help.params.add": "title、role、scope[]、after[]",
     "help.params.plan": "goal、maxCards",
     "help.params.commit": "message、set[]",
-    "help.params.claim": "id、agent",
+    "help.params.claim": "id、工蜂",
     "help.params.done": "id、sha?",
     "help.params.fail": "id、reason",
     "help.params.retry": "id",
-    "plan.dialogTitle": "给女王下目标",
+    "plan.dialogTitle": "给蜂皇下目标",
     "plan.dialogAria": "按目标规划任务",
     "plan.goal": "目标",
-    "plan.goalHint": "描述想达成的结果，女王会把它拆成任务。",
+    "plan.goalHint": "描述想达成的结果，蜂皇会把它拆成任务。",
     "plan.maxCards": "最大卡数",
     "plan.maxCardsHint": "至少 1",
     "plan.preview": "预览计划",
-    "plan.previewAria": "让女王先给出任务计划，不写入看板",
+    "plan.previewAria": "让蜂皇先给出任务计划，不写入看板",
     "plan.previewing": "规划中…",
     "plan.write": "写入任务",
     "plan.writing": "写入中…",
@@ -1629,6 +1704,7 @@ function helpGroups(mode) {
  * @param {object} snapshot
  * @returns {{
  *   at: string, repo: string, mode: string, initialised: boolean, writable: boolean,
+ *   queen: {active:boolean, source:"auto"|"manual"|null, repo:string}|null,
  *   lanes: Record<string, Array<{id:string,title:string,role:string,owner:string,scope:string[],reason:string}>>,
  *   laneOrder: string[],
  *   stats: {total:number, byState:Record<string,number>, byRole:Record<string,number>, oldestPending:{id:string,createdAt:string}|null},
@@ -1659,12 +1735,26 @@ export function renderModel(snapshot) {
         : "free";
   const writable = source.writable === true;
   const initialised = source.initialised !== false;
+  const rawQueen = isRecord(source.queen) ? source.queen : null;
+  const queenActive = rawQueen !== null && rawQueen.active === true;
+  const queen =
+    rawQueen === null
+      ? null
+      : {
+          active: queenActive,
+          source:
+            queenActive && (rawQueen.source === "auto" || rawQueen.source === "manual")
+              ? rawQueen.source
+              : null,
+          repo: typeof rawQueen.repo === "string" ? rawQueen.repo : "",
+        };
 
   return {
     at: asString(source.at),
     repo: asString(source.repo),
     mode,
     initialised,
+    queen,
     writable,
     lanes,
     laneOrder: [...LANE_ORDER],
@@ -2170,6 +2260,7 @@ export function mount(root, options = {}) {
   let initErrorMessage = "";
   let initRequestSeq = 0;
   let queenNotice = false;
+  let queenBusy = false;
   let supervisorData = [];
   let supervisorRequest = null;
   let limitsOverlay = null;
@@ -2194,6 +2285,9 @@ export function mount(root, options = {}) {
 
   const statsNode = element(doc, "div", "hive-stats");
   bar.appendChild(statsNode);
+
+  const queenBadge = element(doc, "span", "hive-queen-badge is-hidden", "");
+  bar.appendChild(queenBadge);
 
   const statusNode = element(doc, "span", "hive-status", "");
   bar.appendChild(statusNode);
@@ -2240,12 +2334,22 @@ export function mount(root, options = {}) {
   const queenCommand = element(doc, "code", "hive-queen-command", "");
   queenExit.appendChild(queenExitText);
   queenExit.appendChild(queenCommand);
+  const queenOffer = element(doc, "div", "hive-queen-offer is-hidden");
+  const queenTakeoverButton = element(doc, "button", "hive-btn hive-queen-takeover", translate("queen.takeover"));
+  setAttr(queenTakeoverButton, "type", "button");
+  setAttr(queenTakeoverButton, "title", translate("queen.takeoverAria"));
+  setAttr(queenTakeoverButton, "aria-label", translate("queen.takeoverAria"));
+  queenTakeoverButton.addEventListener("click", () => {
+    void runQueenOn(queenTakeoverButton);
+  });
+  queenOffer.appendChild(queenTakeoverButton);
   const queenOutputDetails = element(doc, "details", "hive-init-output hive-queen-output is-hidden");
   const queenOutputSummary = element(doc, "summary", "hive-output-summary", "");
   const queenOutputPre = element(doc, "pre", "hive-output-pre", "");
   queenOutputDetails.appendChild(queenOutputSummary);
   queenOutputDetails.appendChild(queenOutputPre);
   queenHint.appendChild(queenHintText);
+  queenHint.appendChild(queenOffer);
   queenHint.appendChild(queenExit);
   queenHint.appendChild(queenOutputDetails);
 
@@ -3382,6 +3486,21 @@ export function mount(root, options = {}) {
     return result.payload;
   }
 
+  async function runQueenOn(button) {
+    if (destroyed || queenBusy) return;
+    const model = lastModel;
+    if (!model || model.initialised === false || (model.queen && model.queen.active)) return;
+    queenBusy = true;
+    renderQueenHint(model);
+    try {
+      await postAction("queen-on", {});
+    } finally {
+      queenBusy = false;
+      if (!destroyed && lastModel) renderQueenHint(lastModel);
+      else if (button && typeof button.focus === "function") button.focus();
+    }
+  }
+
   async function runInitialise() {
     if (destroyed || initBusy) return;
     const model = lastModel;
@@ -3547,9 +3666,45 @@ export function mount(root, options = {}) {
   }
 
   function renderQueenHint(model) {
-    const show = Boolean(model && model.initialised !== false && queenNotice);
-    queenHint.className = "hive-queen-hint" + (show ? " is-visible" : "");
-    queenHintText.textContent = translate("init.queen");
+    const initialised = Boolean(model && model.initialised !== false);
+    const state = model && isRecord(model.queen) ? model.queen : null;
+    const active = state ? state.active === true : Boolean(queenNotice);
+    const show = initialised && Boolean(state || queenNotice);
+    const offer = show && !active;
+
+    if (initialised && state) {
+      const source =
+        state.source === "auto"
+          ? translate("queen.source.auto")
+          : state.source === "manual"
+            ? translate("queen.source.manual")
+            : "";
+      const title = active
+        ? source
+          ? translate("queen.activeTitle").replace("{source}", source)
+          : translate("queen.status.active")
+        : translate("queen.inactiveTitle");
+      queenBadge.className = "hive-queen-badge " + (active ? "is-active" : "is-inactive");
+      queenBadge.textContent = active ? translate("queen.status.active") : translate("queen.status.inactive");
+      setAttr(queenBadge, "title", title);
+      setAttr(queenBadge, "aria-label", title);
+    } else {
+      queenBadge.className = "hive-queen-badge is-hidden";
+      queenBadge.textContent = "";
+      setAttr(queenBadge, "title", "");
+      setAttr(queenBadge, "aria-label", "");
+    }
+
+    queenHint.className = "hive-queen-hint" + (show ? " is-visible" : "") + (offer ? " is-offer" : "");
+    queenHintText.textContent = active ? translate("init.queen") : translate("queen.offer");
+    queenOffer.className = "hive-queen-offer" + (offer ? "" : " is-hidden");
+    queenTakeoverButton.disabled = queenBusy;
+    queenTakeoverButton.textContent = queenBusy ? translate("queen.takeoverBusy") : translate("queen.takeover");
+    const takeoverAria = queenBusy ? translate("queen.takeoverBusy") : translate("queen.takeoverAria");
+    setAttr(queenTakeoverButton, "title", takeoverAria);
+    setAttr(queenTakeoverButton, "aria-label", takeoverAria);
+
+    queenExit.className = "hive-queen-exit" + (active ? "" : " is-hidden");
     queenExitText.textContent = translate("init.queenExit");
     queenCommand.textContent = translate("init.queenCommand");
     queenOutputSummary.textContent = translate("init.queenOutput");
@@ -3557,7 +3712,7 @@ export function mount(root, options = {}) {
     const output = initOutput && initOutput.stdout ? initOutput.stdout : translate("init.noOutput");
     queenOutputPre.textContent = output;
     queenOutputDetails.className =
-      "hive-init-output hive-queen-output" + (show && initOutput ? "" : " is-hidden");
+      "hive-init-output hive-queen-output" + (show && active && initOutput ? "" : " is-hidden");
   }
 
   function supervisorEndpoint(op) {
@@ -4043,6 +4198,7 @@ export function mount(root, options = {}) {
     initOutput = null;
     initErrorMessage = "";
     queenNotice = false;
+    queenBusy = false;
     stageFilter = "all";
     stageChipEntries = [];
     eventsExpanded = false;

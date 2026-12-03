@@ -318,7 +318,7 @@ test("read-only help explains why write buttons are absent", async () => {
   const help = byClass(harness.root, "hive-help")[0];
   assert.ok(help, "read-only help should still open");
   assert.ok(collectText(help).includes(messages.zh["help.readOnly"]));
-  assert.ok(collectText(help).includes("给女王下目标"), "read-only help still documents the hidden actions");
+  assert.ok(collectText(help).includes("给蜂皇下目标"), "read-only help still documents the hidden actions");
   assert.equal(buttons(help).some((button) => button.textContent === "冻结"), false);
 
   panel.destroy();
@@ -606,7 +606,11 @@ test("an uninitialised repo shows the init card, progress, stdout and queen hint
     const textUrl = String(url);
     if (textUrl.includes("/api/hive-runner")) throw new Error("no supervisor");
     if (textUrl.endsWith("/snapshot")) {
-      return response(initialised ? { ...base, initialised: true } : uninitialised);
+      return response(
+        initialised
+          ? { ...base, initialised: true, queen: { active: true, source: "manual", repo: base.repo } }
+          : uninitialised,
+      );
     }
     if (textUrl.endsWith("/actions/init")) {
       calls.push(JSON.parse(init.body || "{}"));
@@ -1128,6 +1132,111 @@ test("oldestPending objects render elapsed time and a monospace id", async () =>
 
   panel.setSnapshot({ ...snapshot, stats: { ...snapshot.stats, oldestPending: null } });
   assert.equal(byClass(harness.root, "hive-oldest").length, 0);
+
+  panel.destroy();
+});
+
+test("queen snapshots show the active header badge and exit hint", async () => {
+  const harness = createHarness();
+  const snapshot = createSnapshot();
+  snapshot.queen = { active: true, source: "auto", repo: snapshot.repo };
+  const panel = mount(harness.root, {
+    fetch: snapshotFetch(snapshot, async () => response({ ok: true, stdout: "", stderr: "" })),
+    intervalMs: 60000,
+  });
+  await settle();
+
+  const badge = byClass(harness.root, "hive-queen-badge")[0];
+  assert.ok(badge);
+  assert.ok(!badge.className.includes("is-hidden"));
+  assert.ok(badge.className.includes("is-active"));
+  assert.equal(badge.textContent, "Queen active");
+  assert.ok(badge.attributes.title.includes("auto"));
+  const hint = byClass(harness.root, "hive-queen-hint")[0];
+  assert.ok(hint.className.includes("is-visible"));
+  assert.ok(!hint.className.includes("is-offer"));
+  assert.ok(byClass(hint, "hive-queen-offer")[0].className.includes("is-hidden"));
+  assert.ok(collectText(hint).includes("/queen off"));
+  assert.equal(byClass(hint, "hive-queen-command")[0].tagName, "CODE");
+
+  panel.destroy();
+});
+
+test("an inactive queen offers takeover even when the panel is read-only", async () => {
+  const harness = createHarness();
+  const base = createSnapshot();
+  let snapshot = { ...base, writable: false, queen: { active: false, source: null, repo: base.repo } };
+  let actionUrl = "";
+  let actionBody = null;
+  const fetch = async (url, init = {}) => {
+    const textUrl = String(url);
+    if (textUrl.includes("/api/hive-runner")) throw new Error("no supervisor");
+    if (textUrl.includes("name=queen-on")) {
+      actionUrl = textUrl;
+      actionBody = JSON.parse(init.body || "{}");
+      snapshot = {
+        ...snapshot,
+        queen: { active: true, source: "manual", repo: base.repo },
+      };
+      return response({ ok: true, code: 0, stdout: "", stderr: "" });
+    }
+    if (textUrl.endsWith("/snapshot")) return response(snapshot);
+    throw new Error("unexpected url: " + textUrl);
+  };
+  const panel = mount(harness.root, {
+    fetch,
+    actionsUrl: "/api/hive?op=action&name={name}&sessionId=s1",
+    intervalMs: 60000,
+  });
+  await settle();
+
+  const badge = byClass(harness.root, "hive-queen-badge")[0];
+  assert.ok(badge.className.includes("is-inactive"));
+  assert.equal(badge.textContent, "Queen not active");
+  const hint = byClass(harness.root, "hive-queen-hint")[0];
+  assert.ok(hint.className.includes("is-visible"));
+  assert.ok(hint.className.includes("is-offer"));
+  const offer = byClass(hint, "hive-queen-offer")[0];
+  assert.ok(!offer.className.includes("is-hidden"));
+  const takeover = byClass(hint, "hive-queen-takeover")[0];
+  assert.equal(takeover.textContent, "Let the Queen take over");
+  assert.equal(takeover.disabled, false);
+
+  takeover.dispatch("click");
+  await settle();
+
+  assert.equal(actionUrl, "/api/hive?op=action&name=queen-on&sessionId=s1");
+  assert.deepEqual(actionBody, {});
+  const activeBadge = byClass(harness.root, "hive-queen-badge")[0];
+  assert.ok(activeBadge.className.includes("is-active"));
+  assert.ok(activeBadge.attributes.title.includes("manual"));
+  assert.ok(byClass(harness.root, "hive-queen-hint")[0].className.includes("is-visible"));
+  assert.ok(byClass(harness.root, "hive-queen-offer")[0].className.includes("is-hidden"));
+
+  panel.destroy();
+});
+
+test("uninitialised repos hide queen status and takeover", async () => {
+  const harness = createHarness();
+  const base = createSnapshot();
+  const snapshot = {
+    ...base,
+    initialised: false,
+    board: [],
+    tasks: [],
+    stats: null,
+    events: [],
+    queen: { active: false, source: null, repo: base.repo },
+  };
+  const panel = mount(harness.root, {
+    fetch: snapshotFetch(snapshot, async () => response({ ok: true, stdout: "", stderr: "" })),
+    intervalMs: 60000,
+  });
+  await settle();
+
+  assert.ok(byClass(harness.root, "hive-queen-badge")[0].className.includes("is-hidden"));
+  assert.ok(!byClass(harness.root, "hive-queen-hint")[0].className.includes("is-visible"));
+  assert.ok(byClass(harness.root, "hive-queen-offer")[0].className.includes("is-hidden"));
 
   panel.destroy();
 });
