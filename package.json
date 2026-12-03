@@ -1,6 +1,6 @@
 {
   "name": "hive-panel",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "A read-only board for a Hive swarm: agents, task lanes and the event tail, served from the refs and files you already have.",
   "type": "module",
   "bin": {

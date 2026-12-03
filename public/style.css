@@ -90,7 +90,7 @@ h2 {
 
 .lanes {
   display: grid;
-  grid-template-columns: repeat(4, minmax(160px, 1fr));
+  grid-template-columns: repeat(5, minmax(150px, 1fr));
   gap: 10px;
   align-items: start;
 }
@@ -108,3 +108,33 @@ h2 {
 .events .kind { color: var(--blue); margin-right: 6px; }
 
 .empty { color: #4b5563; padding: 12px; border: 1px dashed var(--line); border-radius: 8px; }
+
+#actions { display: flex; gap: 6px; }
+.chip {
+  background: transparent;
+  color: var(--text);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 3px 8px;
+  font: inherit;
+  cursor: pointer;
+}
+.chip:hover { border-color: var(--blue); color: var(--blue); }
+.card { cursor: pointer; }
+.lane-failed h3 { color: var(--red); }
+.lane-failed .card { border-color: #5a2020; }
+
+#drawer {
+  position: fixed;
+  right: 0;
+  top: 49px;
+  bottom: 0;
+  width: 420px;
+  background: #0f141c;
+  border-left: 1px solid var(--line);
+  padding: 12px;
+  overflow: auto;
+  z-index: 5;
+}
+.drawer-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 8px; }
+#drawer pre { white-space: pre-wrap; word-break: break-word; color: var(--muted); font-size: 11px; }
