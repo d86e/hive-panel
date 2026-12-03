@@ -90,6 +90,36 @@ test("the action API is closed until --write", async () => {
   }
 });
 
+test("the remove action shells out to the tasks rm argv", async () => {
+  const { dir, env } = fixture();
+  const log = path.join(dir, "called.txt");
+  const shim = path.join(dir, "tasks.sh");
+  fs.writeFileSync(shim, "#!/bin/sh\nprintf '%s ' \"$@\" >> " + log + "\necho ok\n");
+  fs.chmodSync(shim, 0o755);
+
+  const { createServer } = await import("../src/server.js");
+  const server = createServer({
+    repo: dir,
+    publicDir: path.resolve(import.meta.dirname, "..", "public"),
+    env: { ...env, HIVE_TASKS_BIN: shim },
+    writable: true,
+  });
+  await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+  const port = server.address().port;
+  try {
+    const removed = await fetch("http://127.0.0.1:" + port + "/api/actions/remove", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ id: "t-1" }),
+    });
+    assert.equal(removed.status, 200);
+    assert.equal((await removed.json()).ok, true);
+    assert.equal(fs.readFileSync(log, "utf8").trim(), "rm t-1");
+  } finally {
+    server.close();
+  }
+});
+
 test("a write action shells out with a fixed argv", async () => {
   const { dir, env } = fixture();
   const log = path.join(dir, "called.txt");

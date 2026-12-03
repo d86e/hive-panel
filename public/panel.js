@@ -14,11 +14,14 @@ const QUEEN_DISMISS_KEY = "hive.queenNoticeDismissed";
 const DEFAULT_INTERVAL_MS = 3000;
 
 const CARD_ACTIONS = Object.freeze({
-  pending: Object.freeze(["claim"]),
-  claimed: Object.freeze(["done", "fail"]),
-  done: Object.freeze([]),
-  blocked: Object.freeze(["retry"]),
-  failed: Object.freeze(["retry"]),
+  // remove is available in every stored state; the drawer renders it as a
+  // danger button, disabled with an explanation while the card is claimed
+  // (the panel never sends --force, so the CLI would refuse).
+  pending: Object.freeze(["claim", "remove"]),
+  claimed: Object.freeze(["done", "fail", "remove"]),
+  done: Object.freeze(["remove"]),
+  blocked: Object.freeze(["retry", "remove"]),
+  failed: Object.freeze(["retry", "remove"]),
 });
 
 const ACTION_META = Object.freeze({
@@ -30,6 +33,7 @@ const ACTION_META = Object.freeze({
   done: { labelKey: "action.done", helpKey: "help.action.done" },
   fail: { labelKey: "action.fail", helpKey: "help.action.fail" },
   retry: { labelKey: "action.retry", helpKey: "help.action.retry" },
+  remove: { labelKey: "action.remove", helpKey: "help.action.remove" },
 });
 
 const MIN_PLAN_CARDS = 1;
@@ -100,6 +104,23 @@ const PANEL_STYLES = `.hive { position: relative; }
   min-width: 28px;
   padding-inline: 8px;
   font-weight: 700;
+}
+
+/* Destructive card action: the drawer's delete control. */
+.hive-btn-danger {
+  border-color: color-mix(in srgb, var(--hive-danger) 55%, var(--hive-line, #232b38));
+  background: color-mix(in srgb, var(--hive-danger) 12%, transparent);
+  color: color-mix(in srgb, var(--hive-danger) 88%, var(--hive-fg, #e6edf3));
+}
+
+.hive-btn-danger:hover:not(:disabled) {
+  border-color: color-mix(in srgb, var(--hive-danger) 75%, var(--hive-line, #232b38));
+  background: color-mix(in srgb, var(--hive-danger) 22%, transparent);
+}
+
+.hive-btn-danger:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
 }
 
 .hive-overlay { position: absolute; inset: 0; z-index: 2147483000; }
@@ -1313,6 +1334,7 @@ export const messages = Object.freeze({
     "action.fail": "fail",
     "action.freeze": "freeze",
     "action.modeTitle": "Toggle board mode",
+    "action.remove": "Delete task",
     "action.retry": "retry",
     "action.unfreeze": "unfreeze",
     "pane.agents": "agents",
@@ -1364,6 +1386,7 @@ export const messages = Object.freeze({
     "drawer.cardActions": "task actions",
     "drawer.noActions": "No actions for this state.",
     "drawer.readOnly": "Read-only: writable=false.",
+    "drawer.removeClaimed": "A claimed task must be released or reopened before it can be deleted.",
     "drawer.rawJson": "raw json",
     "events.empty": "No events yet.",
     "events.showAll": "Show all events",
@@ -1474,6 +1497,7 @@ export const messages = Object.freeze({
     "help.action.done": "Done: mark a claimed task complete, optionally with a commit sha.",
     "help.action.fail": "Fail: mark a claimed task failed and record the reason.",
     "help.action.retry": "Retry: put a failed or blocked task back in the queue.",
+    "help.action.remove": "Delete this task card permanently. A claimed task has to be released or reopened first.",
     "plan.dialogTitle": "Set the Queen a goal",
     "plan.dialogAria": "Plan tasks from a goal",
     "plan.goal": "Goal",
@@ -1505,8 +1529,10 @@ export const messages = Object.freeze({
     "plan.applyHint": "The preview is read-only; writing calls plan again with apply=true.",
     "plan.stale": "The goal or max cards changed; preview the plan again.",
     "plan.error": "Plan failed",
+    "confirm.remove": "Delete task \"{title}\" permanently? This cannot be undone.",
     "toast.dismiss": "Dismiss",
     "toast.planWritten": "Tasks written",
+    "toast.taskRemoved": "Task deleted",
     "toast.pickupHint": "The supervisor will pick them up automatically.",
   }),
   zh: Object.freeze({
@@ -1518,6 +1544,7 @@ export const messages = Object.freeze({
     "action.fail": "标记失败",
     "action.freeze": "冻结",
     "action.modeTitle": "切换看板模式",
+    "action.remove": "删除任务",
     "action.retry": "重试",
     "action.unfreeze": "解冻",
     "pane.agents": "智能体",
@@ -1569,6 +1596,7 @@ export const messages = Object.freeze({
     "drawer.cardActions": "任务操作",
     "drawer.noActions": "该状态没有可用操作。",
     "drawer.readOnly": "只读：writable=false。",
+    "drawer.removeClaimed": "已认领的任务必须先释放或重开才能删除。",
     "drawer.rawJson": "原始 JSON",
     "events.empty": "暂无事件。",
     "events.showAll": "展开全部事件",
@@ -1679,6 +1707,7 @@ export const messages = Object.freeze({
     "help.action.done": "完成：把已认领的任务标为完成，可选填写提交 SHA。",
     "help.action.fail": "标记失败：把已认领的任务标为失败，并写明原因。",
     "help.action.retry": "重试：把失败或受阻的任务放回队列。",
+    "help.action.remove": "永久删除这张任务卡；已认领的任务需要先释放或重开。",
     "plan.dialogTitle": "给女王设目标",
     "plan.dialogAria": "按目标规划任务",
     "plan.goal": "目标",
@@ -1710,8 +1739,10 @@ export const messages = Object.freeze({
     "plan.applyHint": "预览不会写入；写入时会带 apply=true 再调用一次 plan。",
     "plan.stale": "目标或最大卡数已修改，请重新预览计划。",
     "plan.error": "计划失败",
+    "confirm.remove": "确定永久删除任务「{title}」？此操作不可撤销。",
     "toast.dismiss": "关闭",
     "toast.planWritten": "任务已写入",
+    "toast.taskRemoved": "任务已删除",
     "toast.pickupHint": "supervisor 会自动接卡。",
   }),
 });
@@ -2397,6 +2428,7 @@ function extractPlan(payload) {
  *   intervalMs?: number,
  *   onError?: (error: Error) => void,
  *   fetch?: typeof fetch,
+ *   confirm?: (message: string) => boolean,
  *   t?: (key: string) => string,
  *   subscribeLocale?: (listener: () => void) => (() => void)
  * }} [options]
@@ -2449,6 +2481,18 @@ export function mount(root, options = {}) {
       : typeof globalThis.prompt === "function"
         ? globalThis.prompt.bind(globalThis)
         : null;
+
+  // Destructive actions ask through the host's confirm when it provides one
+  // (tests, embedded hosts), then the global confirm. Without either, a
+  // destructive action is refused rather than run unconfirmed.
+  const confirmImpl =
+    typeof opts.confirm === "function"
+      ? opts.confirm
+      : typeof view.confirm === "function"
+        ? view.confirm.bind(view)
+        : typeof globalThis.confirm === "function"
+          ? globalThis.confirm.bind(globalThis)
+          : null;
 
   const schedule =
     typeof view.setInterval === "function" ? view.setInterval.bind(view) : globalThis.setInterval.bind(globalThis);
@@ -2760,6 +2804,15 @@ export function mount(root, options = {}) {
     if (!promptImpl) return null;
     const answer = promptImpl(message, initial === undefined ? "" : initial);
     return answer === null || answer === undefined ? null : String(answer);
+  }
+
+  function askConfirm(message) {
+    if (!confirmImpl) return false;
+    try {
+      return confirmImpl(message) === true;
+    } catch {
+      return false;
+    }
   }
 
   function emptyState(text) {
@@ -3810,11 +3863,25 @@ export function mount(root, options = {}) {
     if (actions.length > 0) {
       const actionRow = element(doc, "div", "hive-actions-row");
       setAttr(actionRow, "aria-label", translate("drawer.cardActions"));
+      const claimed = asString(card.state || lane) === "claimed";
       for (const action of actions) {
-        const button = element(doc, "button", "hive-btn", translate(action.labelKey));
+        const destructive = action.name === "remove";
+        const button = element(
+          doc,
+          "button",
+          "hive-btn" + (destructive ? " hive-btn-danger" : ""),
+          translate(action.labelKey),
+        );
         setAttr(button, "type", "button");
-        setAttr(button, "title", translate(action.helpKey));
-        setAttr(button, "aria-label", translate(action.helpKey));
+        // The panel never sends --force, so a claimed card's delete control is
+        // rendered but disabled, with the release/reopen reason in its title.
+        const hint = destructive && claimed ? translate("drawer.removeClaimed") : translate(action.helpKey);
+        setAttr(button, "title", hint);
+        setAttr(button, "aria-label", hint);
+        if (destructive && claimed) {
+          button.disabled = true;
+          setAttr(button, "aria-disabled", "true");
+        }
         button.addEventListener("click", () => {
           void runCardAction(action.name, card, lane);
         });
@@ -4035,10 +4102,18 @@ export function mount(root, options = {}) {
       case "retry":
         ok = await postAction("retry", { id: card.id });
         break;
+      case "remove": {
+        const name = card.title || card.id || translate("card.untitled");
+        const message = translate("confirm.remove").replace("{title}", name);
+        if (!askConfirm(message)) return;
+        ok = await postAction("remove", { id: card.id });
+        break;
+      }
       default:
         break;
     }
     if (ok && !destroyed) {
+      if (name === "remove") showToast("success", translate("toast.taskRemoved"), "");
       closeDrawer();
       void refresh();
     }

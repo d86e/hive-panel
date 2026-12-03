@@ -80,10 +80,11 @@ npx @d86e/hive-panel --repo ~/Codes/project --write
 ```
 
 Adds a freeze toggle, `New task` (add), `Give the Queen a goal` (plan),
-`Commit`, and per-card actions (claim / done / fail / retry), backed by
+`Commit`, and per-card actions (claim / done / fail / retry / delete), backed by
 `/api/actions/*` for every CLI verb the panel knows. Each action is a fixed argv
 builder — nothing else is callable. The page still only reads: it posts, then
-polls.
+polls. Deleting is a red button in the card drawer behind a second confirmation;
+a claimed card keeps the button disabled (release or reopen it first).
 
 ## API
 

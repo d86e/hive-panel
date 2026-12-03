@@ -1,3 +1,13 @@
+## [Unreleased]
+
+### Added
+
+- The card drawer gains a red "Delete task" button with a second confirmation. It calls
+  the host's `remove` action (`hive tasks rm <id>`) and closes the drawer on success,
+  with the stderr summary shown when the CLI refuses. A claimed card's button renders
+  disabled with a "release or reopen it first" hint, because the panel never sends
+  `--force`; a read-only panel hides the button entirely.
+
 ## [0.3.7] - 2026-12-04
 
 ### Added

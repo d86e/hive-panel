@@ -25,6 +25,7 @@ const ACTIONS = {
   done: (p) => ["done", String(p.id), ...(p.sha ? ["--sha", String(p.sha)] : []), ...(p.verdict ? ["--verdict", String(p.verdict)] : [])],
   fail: (p) => ["fail", String(p.id), "--reason", String(p.reason || "failed from panel")],
   retry: (p) => ["retry", String(p.id)],
+  remove: (p) => ["rm", String(p.id || "")],
   block: (p) => ["block", String(p.id), "--reason", String(p.reason || "blocked from panel")],
   renew: (p) => ["renew", String(p.id), "--ttl", String(p.ttl || "5m"), ...(p.agent ? ["--agent", String(p.agent)] : [])],
   mode: (p) => ["mode", p.mode === "freeze" ? "freeze" : "free", "--reason", String(p.reason || "panel")],
@@ -39,6 +40,7 @@ const ACTIONS = {
 const BIN = {
   init: "HIVE_BIN", add: "HIVE_TASKS_BIN", plan: "HIVE_RUN_BIN", claim: "HIVE_TASKS_BIN",
   done: "HIVE_TASKS_BIN", fail: "HIVE_TASKS_BIN", retry: "HIVE_TASKS_BIN", block: "HIVE_TASKS_BIN",
+  remove: "HIVE_TASKS_BIN",
   renew: "HIVE_TASKS_BIN", mode: "HIVE_BIN", learn: "HIVE_BIN", recall: "HIVE_BIN",
   verdict: "HIVE_BIN", run: "HIVE_RUN_BIN", commit: "MOC_BIN", doctor: "HIVE_BIN",
 };
