@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.3.5] - 2026-12-04
+
+### Fixed
+
+- Chinese terminology: the queen is labelled 女王 again after the 0.3.4 rename pass;
+  worker labels keep 工蜂 / Workers, and the labels match the DSH Hive view.
+
 ## [0.3.4] - 2026-12-04
 
 ### Added
