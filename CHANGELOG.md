@@ -1,3 +1,11 @@
+## [0.3.7] - 2026-12-04
+
+### Added
+
+- The queen notice is dismissible permanently per repository (localStorage). The banner
+  no longer carries the `/queen off` button; the exit instructions moved into the
+  `...` menu.
+
 # Changelog
 
 ## [0.3.6] - 2026-12-04
@@ -7,12 +15,20 @@
 - Final terminology: 智能体 / Agent labels with the queen kept as 女王, synced with the
   DSH Hive view.
 
+### Published
+
+- npm: `@d86e/hive-panel@0.3.6` on 2026-12-04.
+
 ## [0.3.5] - 2026-12-04
 
 ### Fixed
 
 - Chinese terminology: the queen is labelled 女王 again after the 0.3.4 rename pass;
   worker labels keep 工蜂 / Workers, and the labels match the DSH Hive view.
+
+### Published
+
+- npm: `@d86e/hive-panel@0.3.5` on 2026-12-04.
 
 ## [0.3.4] - 2026-12-04
 
