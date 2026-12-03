@@ -6,6 +6,10 @@
   (新增角色), each with its own bottom-right actions instead of a shared footer; the
   forms stay right-aligned on narrow screens.
 
+### Published
+
+- npm: `@d86e/hive-panel@0.3.9` on 2026-12-04.
+
 ## [0.3.8] - 2026-12-04
 
 ### Added
