@@ -871,11 +871,15 @@
 
 /* Buttons: two explicit tiers. */
 .hive-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
   height: 28px;
   padding: 0 12px;
   border: 1px solid var(--hive-line-2);
   border-radius: var(--hive-radius-md);
-  background: var(--hive-bg-layer-1);
+  background: transparent;
   color: var(--hive-fg);
   font-size: 14px;
   font-weight: 600;
@@ -942,7 +946,7 @@
 
 .hive-settings-secondary {
   border-color: var(--hive-line-2);
-  background: var(--hive-bg-layer-1);
+  background: transparent;
   color: var(--hive-fg);
 }
 
@@ -986,4 +990,8 @@
   background: var(--hive-bg-layer-2);
   box-shadow: var(--dsw-elevation-panel, 0 12px 32px rgba(0, 0, 0, 0.18));
 }
+
+/* toolbar action rhythm */
+.hive-actions { gap: 8px; }
+.hive-actions > .hive-btn { display: inline-flex; align-items: center; gap: 6px; flex: 0 0 auto; }
 

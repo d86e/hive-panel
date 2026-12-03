@@ -1728,11 +1728,15 @@ const PANEL_STYLES = `.hive { position: relative; }
 
 /* Buttons: two explicit tiers. */
 .hive-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
   height: 28px;
   padding: 0 12px;
   border: 1px solid var(--hive-line-2);
   border-radius: var(--hive-radius-md);
-  background: var(--hive-bg-layer-1);
+  background: transparent;
   color: var(--hive-fg);
   font-size: 14px;
   font-weight: 600;
@@ -1799,7 +1803,7 @@ const PANEL_STYLES = `.hive { position: relative; }
 
 .hive-settings-secondary {
   border-color: var(--hive-line-2);
-  background: var(--hive-bg-layer-1);
+  background: transparent;
   color: var(--hive-fg);
 }
 
@@ -1843,6 +1847,9 @@ const PANEL_STYLES = `.hive { position: relative; }
   background: var(--hive-bg-layer-2);
   box-shadow: var(--dsw-elevation-panel, 0 12px 32px rgba(0, 0, 0, 0.18));
 }
+/* toolbar action rhythm */
+.hive-actions { gap: 8px; }
+.hive-actions > .hive-btn { display: inline-flex; align-items: center; gap: 6px; flex: 0 0 auto; }
 `;
 
 const LANE_LABEL_KEYS = Object.freeze({
@@ -5446,7 +5453,8 @@ export function mount(root, options = {}) {
   function renderActions(model) {
     clearNode(actionsNode);
     for (const action of model.actions) {
-      const button = element(doc, "button", "hive-btn", translate(action.labelKey));
+      const variant = action.name === "add" ? " hive-settings-primary" : "";
+      const button = element(doc, "button", "hive-btn" + variant, translate(action.labelKey));
       setAttr(button, "type", "button");
       setAttr(button, "title", translate(action.helpKey));
       setAttr(button, "aria-label", translate(action.helpKey));

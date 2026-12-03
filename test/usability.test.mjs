@@ -262,6 +262,8 @@ test("all action buttons expose dictionary tooltips and aria-labels", async () =
     assert.ok(button.attributes["aria-label"], "toolbar button is missing aria-label: " + button.textContent);
   }
   assert.equal(buttonByText(harness.root, "New task").attributes.title, messages.en["help.action.add"]);
+  assert.ok(buttonByText(harness.root, "New task").className.includes("hive-settings-primary"));
+  assert.ok(!buttonByText(harness.root, "Set the Queen a goal").className.includes("hive-settings-primary"));
   assert.equal(byClass(harness.root, "hive-help-trigger").length, 0);
   assert.equal(byClass(harness.root, "hive-settings-trigger").length, 1);
 
