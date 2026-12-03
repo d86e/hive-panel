@@ -56,6 +56,20 @@
       var toggle = el("button", "chip", mode === "freeze" ? "unfreeze" : "freeze");
       toggle.onclick = function () { post("/api/mode", { mode: mode === "freeze" ? "free" : "freeze" }); };
       actions.appendChild(toggle);
+
+      var add = el("button", "chip", "new card");
+      add.onclick = function () {
+        var title = window.prompt("Card title");
+        if (!title) return;
+        var role = window.prompt("Role", "coder") || "coder";
+        var scope = window.prompt("Scope (comma separated, optional)", "") || "";
+        post("/api/actions/add", { title: title, role: role, scope: scope ? scope.split(",").map(function (s) { return s.trim(); }).filter(Boolean) : [] });
+      };
+      actions.appendChild(add);
+
+      var runRound = el("button", "chip", "run round");
+      runRound.onclick = function () { post("/api/actions/run", { concurrency: 3, timeout: "15m" }); };
+      actions.appendChild(runRound);
     }
 
     var stats = snapshot.stats || { total: 0, byState: {} };
