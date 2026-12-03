@@ -261,8 +261,10 @@ test("all action buttons expose dictionary tooltips and aria-labels", async () =
 
   const helpButton = byClass(harness.root, "hive-help-trigger")[0];
   assert.ok(helpButton, "help trigger should render");
-  assert.equal(helpButton.textContent, "⋯");
+  assert.ok(helpButton.className.includes("hive-icon-button"));
   assert.ok(helpButton.className.includes("hive-menu-trigger"));
+  assert.equal(helpButton.children[0].tagName, "SVG");
+  assert.equal(helpButton.children[0].attributes.viewBox, "0 0 24 24");
   assert.equal(helpButton.attributes.title, messages.en["menu.open"]);
   assert.equal(helpButton.attributes["aria-label"], messages.en["menu.open"]);
   assert.equal(helpButton.attributes["aria-expanded"], "false");
@@ -284,7 +286,7 @@ test("all action buttons expose dictionary tooltips and aria-labels", async () =
   panel.destroy();
 });
 
-test("help popover explains actions, parameters and closes through scrim or Escape", async () => {
+test("the menu offers freeze and queen exit instructions without an action list", async () => {
   const harness = createHarness();
   const panel = mount(harness.root, {
     fetch: snapshotFetch(createSnapshot(), async () => response({ ok: true, stdout: "", stderr: "" })),
@@ -295,29 +297,32 @@ test("help popover explains actions, parameters and closes through scrim or Esca
   const helpButton = byClass(harness.root, "hive-help-trigger")[0];
   helpButton.dispatch("click");
   const help = byClass(harness.root, "hive-help")[0];
-  assert.ok(help, "help popover should open");
+  assert.ok(help, "menu should open");
   assert.equal(helpButton.attributes["aria-expanded"], "true");
   const text = collectText(help);
-  assert.ok(text.includes("Parameters:"), "help should explain parameters");
-  assert.ok(text.includes("Set the Queen a goal"), "help should list the queen action");
-  assert.ok(text.includes("Freeze:"), "help should explain freeze");
-  assert.ok(text.includes("task actions"), "help should group task actions");
-  assert.equal(byClass(harness.root, "hive-help-note").length, 0, "writable help has no read-only note");
-  assert.equal(buttons(help).some((button) => /run|learn|recall/i.test(button.textContent)), false);
+  assert.ok(text.includes("Queen mode"));
+  assert.ok(text.includes("Type /queen off"));
+  assert.ok(!text.includes("Parameters:"), "menu should not list action parameters");
+  assert.ok(!text.includes("Set the Queen a goal"), "menu should not list toolbar actions");
+  assert.ok(!text.includes("task actions"), "menu should not list task actions");
+  const freeze = buttons(help).find((button) => button.textContent === "freeze");
+  assert.ok(freeze, "menu should still expose the freeze action");
+  assert.equal(freeze.attributes.title, messages.en["help.action.freeze"]);
+  assert.equal(freeze.attributes["aria-label"], messages.en["help.action.freeze"]);
   for (const button of buttons(help)) {
-    assert.ok(button.attributes.title, "help button is missing title: " + button.textContent);
-    assert.ok(button.attributes["aria-label"], "help button is missing aria-label: " + button.textContent);
+    assert.ok(button.attributes.title, "menu button is missing title: " + button.textContent);
+    assert.ok(button.attributes["aria-label"], "menu button is missing aria-label: " + button.textContent);
   }
 
   const scrim = byClass(harness.root, "hive-help-scrim")[0];
-  assert.ok(scrim, "help should have a scrim");
+  assert.ok(scrim, "menu should have a scrim");
   scrim.dispatch("click");
-  assert.equal(byClass(harness.root, "hive-help").length, 0, "scrim click should close help");
+  assert.equal(byClass(harness.root, "hive-help").length, 0, "scrim click should close menu");
   assert.equal(helpButton.attributes["aria-expanded"], "false");
 
   helpButton.dispatch("click");
   dispatchDocument(harness.doc, "keydown", { key: "Escape" });
-  assert.equal(byClass(harness.root, "hive-help").length, 0, "Escape should close help");
+  assert.equal(byClass(harness.root, "hive-help").length, 0, "Escape should close menu");
 
   panel.destroy();
 });
@@ -337,9 +342,9 @@ test("read-only help explains why write buttons are absent", async () => {
   const helpButton = byClass(harness.root, "hive-help-trigger")[0];
   helpButton.dispatch("click");
   const help = byClass(harness.root, "hive-help")[0];
-  assert.ok(help, "read-only help should still open");
+  assert.ok(help, "read-only menu should still open");
   assert.ok(collectText(help).includes(messages.zh["help.readOnly"]));
-  assert.ok(collectText(help).includes("给女王设目标"), "read-only help still documents the hidden actions");
+  assert.ok(collectText(help).includes("女王模式"));
   assert.equal(buttons(help).some((button) => button.textContent === "冻结"), false);
 
   panel.destroy();
@@ -1362,7 +1367,15 @@ test("the header inlines supervisor state and keeps the gear after the menu", as
   const group = byClass(harness.root, "hive-action-group")[0];
   assert.ok(group.children[group.children.length - 1].className.includes("hive-settings-trigger"));
   assert.ok(group.children[group.children.length - 2].className.includes("hive-menu-trigger"));
-  assert.equal(byClass(harness.root, "hive-settings-trigger")[0].textContent, "⚙");
+  const gear = byClass(harness.root, "hive-settings-trigger")[0];
+  assert.ok(gear.className.includes("hive-icon-button"));
+  assert.equal(gear.children[0].tagName, "SVG");
+  assert.equal(gear.children[0].attributes.width, "16");
+  assert.equal(gear.children[0].attributes.height, "16");
+  assert.equal(gear.children[0].attributes["stroke-width"], "1.75");
+  const menuIcon = byClass(harness.root, "hive-menu-trigger")[0].children[0];
+  assert.equal(menuIcon.attributes.width, "16");
+  assert.equal(menuIcon.attributes.height, "16");
 
   panel.destroy();
 });

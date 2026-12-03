@@ -22,14 +22,14 @@ const CARD_ACTIONS = Object.freeze({
 });
 
 const ACTION_META = Object.freeze({
-  freeze: { labelKey: "action.freeze", helpKey: "help.action.freeze", paramsKey: "help.params.mode" },
-  unfreeze: { labelKey: "action.unfreeze", helpKey: "help.action.unfreeze", paramsKey: "help.params.mode" },
-  add: { labelKey: "action.add", helpKey: "help.action.add", paramsKey: "help.params.add" },
-  plan: { labelKey: "action.plan", helpKey: "help.action.plan", paramsKey: "help.params.plan" },
-  claim: { labelKey: "action.claim", helpKey: "help.action.claim", paramsKey: "help.params.claim" },
-  done: { labelKey: "action.done", helpKey: "help.action.done", paramsKey: "help.params.done" },
-  fail: { labelKey: "action.fail", helpKey: "help.action.fail", paramsKey: "help.params.fail" },
-  retry: { labelKey: "action.retry", helpKey: "help.action.retry", paramsKey: "help.params.retry" },
+  freeze: { labelKey: "action.freeze", helpKey: "help.action.freeze" },
+  unfreeze: { labelKey: "action.unfreeze", helpKey: "help.action.unfreeze" },
+  add: { labelKey: "action.add", helpKey: "help.action.add" },
+  plan: { labelKey: "action.plan", helpKey: "help.action.plan" },
+  claim: { labelKey: "action.claim", helpKey: "help.action.claim" },
+  done: { labelKey: "action.done", helpKey: "help.action.done" },
+  fail: { labelKey: "action.fail", helpKey: "help.action.fail" },
+  retry: { labelKey: "action.retry", helpKey: "help.action.retry" },
 });
 
 const MIN_PLAN_CARDS = 1;
@@ -1166,6 +1166,46 @@ const PANEL_STYLES = `.hive { position: relative; }
   line-height: 1.55;
 }
 
+.hive-icon-button {
+  display: inline-flex;
+  flex: 0 0 28px;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  min-width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  border-color: transparent;
+  background: transparent;
+  color: color-mix(in srgb, var(--hive-fg, #e6edf3) 80%, transparent);
+  font-size: 0;
+  line-height: 1;
+  box-shadow: none;
+  cursor: pointer;
+}
+
+.hive-icon-button:hover {
+  border: 0;
+  border-color: transparent;
+  background: transparent;
+  color: var(--hive-fg, #e6edf3);
+}
+
+.hive-icon-button:active { transform: none; }
+
+.hive-icon-button:focus-visible {
+  outline: 2px solid var(--hive-accent, #58c4dc);
+  outline-offset: 1px;
+}
+
+.hive-icon-button svg {
+  display: block;
+  width: 16px;
+  height: 16px;
+  pointer-events: none;
+}
+
 @media (max-width: 520px) {
   .hive { gap: 6px; padding: 12px; }
   .hive-bar,
@@ -1334,15 +1374,11 @@ export const messages = Object.freeze({
     "prompt.commitSha": "Commit sha (optional)",
     "prompt.failReason": "Failure reason",
     "action.plan": "Set the Queen a goal",
-    "help.open": "What these buttons do",
     "menu.open": "More actions and help",
-    "help.title": "Button guide",
-    "help.aria": "Action guide",
+    "help.title": "Menu",
+    "help.aria": "Menu",
     "help.close": "close",
-    "help.closeAria": "Close the button guide",
-    "help.board": "board actions",
-    "help.tasks": "task actions",
-    "help.params": "Parameters: ",
+    "help.closeAria": "Close the menu",
     "help.readOnly": "The panel started read-only; add --write to show the write-action buttons.",
     "help.uninitialised": "Initialise Hive with the button in the main area before using board actions.",
     "init.repo": "repository",
@@ -1372,7 +1408,6 @@ export const messages = Object.freeze({
     "queen.takeover": "Let the Queen take over",
     "queen.takeoverAria": "Let the Queen take over this session",
     "queen.takeoverBusy": "Taking over...",
-    "help.hint": "Open a task to see the actions for that task.",
     "help.action.freeze": "Freeze: nobody can claim new tasks except tasks tagged fix.",
     "help.action.unfreeze": "Unfreeze: agents can claim pending tasks again.",
     "help.action.add": "New task: create a pending task with a role and file scope.",
@@ -1381,13 +1416,6 @@ export const messages = Object.freeze({
     "help.action.done": "Done: mark a claimed task complete, optionally with a commit sha.",
     "help.action.fail": "Fail: mark a claimed task failed and record the reason.",
     "help.action.retry": "Retry: put a failed or blocked task back in the queue.",
-    "help.params.mode": "mode, reason",
-    "help.params.add": "title, role, scope[], after[]",
-    "help.params.plan": "goal, maxCards",
-    "help.params.claim": "id, agent",
-    "help.params.done": "id, sha?",
-    "help.params.fail": "id, reason",
-    "help.params.retry": "id",
     "plan.dialogTitle": "Set the Queen a goal",
     "plan.dialogAria": "Plan tasks from a goal",
     "plan.goal": "Goal",
@@ -1551,15 +1579,11 @@ export const messages = Object.freeze({
     "prompt.commitSha": "提交 SHA（可选）",
     "prompt.failReason": "失败原因",
     "action.plan": "给女王设目标",
-    "help.open": "这些按钮是做什么的",
     "menu.open": "更多操作与说明",
-    "help.title": "按钮说明",
-    "help.aria": "操作说明",
+    "help.title": "菜单",
+    "help.aria": "菜单",
     "help.close": "关闭",
-    "help.closeAria": "关闭按钮说明",
-    "help.board": "看板操作",
-    "help.tasks": "任务操作",
-    "help.params": "参数：",
+    "help.closeAria": "关闭菜单",
     "help.readOnly": "面板以只读启动，加 --write 才有写操作按钮。",
     "help.uninitialised": "请先用主区的按钮初始化 Hive，再使用看板操作。",
     "init.repo": "仓库",
@@ -1589,7 +1613,6 @@ export const messages = Object.freeze({
     "queen.takeover": "让女王接管",
     "queen.takeoverAria": "让女王接管本会话",
     "queen.takeoverBusy": "正在接管…",
-    "help.hint": "点开任务可查看该任务自己的操作。",
     "help.action.freeze": "冻结：除带 fix 标签的任务外，任何人都不再能认领新任务。",
     "help.action.unfreeze": "解冻：恢复认领，智能体可以继续接取待办任务。",
     "help.action.add": "新建任务：添加一条带角色和文件范围的待办任务。",
@@ -1598,13 +1621,6 @@ export const messages = Object.freeze({
     "help.action.done": "完成：把已认领的任务标为完成，可选填写提交 SHA。",
     "help.action.fail": "标记失败：把已认领的任务标为失败，并写明原因。",
     "help.action.retry": "重试：把失败或受阻的任务放回队列。",
-    "help.params.mode": "mode、reason",
-    "help.params.add": "title、role、scope[]、after[]",
-    "help.params.plan": "goal、maxCards",
-    "help.params.claim": "id、智能体",
-    "help.params.done": "id、sha?",
-    "help.params.fail": "id、reason",
-    "help.params.retry": "id",
     "plan.dialogTitle": "给女王设目标",
     "plan.dialogAria": "按目标规划任务",
     "plan.goal": "目标",
@@ -1811,16 +1827,6 @@ function toolbarActions(writable) {
   return [
     { name: "add", ...ACTION_META.add },
     { name: "plan", ...ACTION_META.plan },
-  ];
-}
-
-function helpGroups(mode) {
-  return [
-    { titleKey: "help.board", actions: [modeAction(mode), ...toolbarActions(true)] },
-    {
-      titleKey: "help.tasks",
-      actions: ["claim", "done", "fail", "retry"].map((name) => ({ name, ...ACTION_META[name] })),
-    },
   ];
 }
 
@@ -2095,6 +2101,52 @@ function element(doc, tag, className, text) {
   if (className) node.className = className;
   if (text !== undefined && text !== null) node.textContent = String(text);
   return node;
+}
+
+function svgNode(doc, tag) {
+  const node =
+    typeof doc.createElementNS === "function"
+      ? doc.createElementNS("http://www.w3.org/2000/svg", tag)
+      : doc.createElement(tag);
+  return node;
+}
+
+function makeHiveIcon(doc, kind) {
+  const svg = svgNode(doc, "svg");
+  setAttr(svg, "viewBox", "0 0 24 24");
+  setAttr(svg, "width", "16");
+  setAttr(svg, "height", "16");
+  setAttr(svg, "aria-hidden", "true");
+  setAttr(svg, "focusable", "false");
+  if (kind === "menu") {
+    for (const cx of [5, 12, 19]) {
+      const dot = svgNode(doc, "circle");
+      setAttr(dot, "cx", String(cx));
+      setAttr(dot, "cy", "12");
+      setAttr(dot, "r", "1.25");
+      setAttr(dot, "fill", "currentColor");
+      svg.appendChild(dot);
+    }
+    return svg;
+  }
+  setAttr(svg, "fill", "none");
+  setAttr(svg, "stroke", "currentColor");
+  setAttr(svg, "stroke-width", "1.75");
+  setAttr(svg, "stroke-linecap", "round");
+  setAttr(svg, "stroke-linejoin", "round");
+  const center = svgNode(doc, "circle");
+  setAttr(center, "cx", "12");
+  setAttr(center, "cy", "12");
+  setAttr(center, "r", "3");
+  svg.appendChild(center);
+  const path = svgNode(doc, "path");
+  setAttr(
+    path,
+    "d",
+    "M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z",
+  );
+  svg.appendChild(path);
+  return svg;
 }
 
 function setAttr(node, name, value) {
@@ -2447,8 +2499,9 @@ export function mount(root, options = {}) {
   const actionsNode = element(doc, "div", "hive-actions");
   actionGroup.appendChild(actionsNode);
 
-  const helpButton = element(doc, "button", "hive-btn hive-help-trigger hive-menu-trigger", "⋯");
+  const helpButton = element(doc, "button", "hive-btn hive-btn-ghost hive-icon-button hive-help-trigger hive-menu-trigger");
   setAttr(helpButton, "type", "button");
+  helpButton.appendChild(makeHiveIcon(doc, "menu"));
   setAttr(helpButton, "aria-haspopup", "dialog");
   setAttr(helpButton, "aria-expanded", "false");
   setAttr(helpButton, "title", translate("menu.open"));
@@ -2457,8 +2510,9 @@ export function mount(root, options = {}) {
     toggleHelp();
   });
   actionGroup.appendChild(helpButton);
-  const settingsButton = element(doc, "button", "hive-btn hive-btn-ghost hive-settings-trigger", "⚙");
+  const settingsButton = element(doc, "button", "hive-btn hive-btn-ghost hive-icon-button hive-settings-trigger");
   setAttr(settingsButton, "type", "button");
+  settingsButton.appendChild(makeHiveIcon(doc, "gear"));
   setAttr(settingsButton, "title", translate("settings.openAria"));
   setAttr(settingsButton, "aria-label", translate("settings.openAria"));
   settingsButton.addEventListener("click", () => {
@@ -2717,36 +2771,22 @@ export function mount(root, options = {}) {
     if (!model || !model.writable) {
       body.appendChild(element(doc, "div", "hive-help-note", translate("help.readOnly")));
     }
-    const groups = helpGroups(model ? model.mode : "free");
-    for (const group of groups) {
-      body.appendChild(element(doc, "div", "hive-help-section", translate(group.titleKey)));
-      for (const action of group.actions) {
-        const item = element(doc, "div", "hive-help-action");
-        item.appendChild(element(doc, "div", "hive-help-name", translate(action.labelKey)));
-        item.appendChild(element(doc, "div", "hive-help-desc", translate(action.helpKey)));
-        const params = action.paramsKey ? translate(action.paramsKey) : "";
-        if (params) {
-          item.appendChild(element(doc, "div", "hive-help-params", translate("help.params") + params));
-        }
-        if (action.name === "mode" && model && model.writable && model.initialised !== false) {
-          const row = element(doc, "div", "hive-help-actionrow");
-          const button = element(doc, "button", "hive-btn hive-help-mode-action", translate(action.labelKey));
-          setAttr(button, "type", "button");
-          setAttr(button, "title", translate(action.helpKey));
-          setAttr(button, "aria-label", translate(action.helpKey));
-          button.addEventListener("click", () => {
-            closeHelp();
-            void postAction("mode", action.body || { mode: "freeze", reason: "panel" });
-          });
-          row.appendChild(button);
-          item.appendChild(row);
-        }
-        body.appendChild(item);
-      }
+    if (model && model.writable && model.initialised !== false) {
+      const action = modeAction(model.mode);
+      const row = element(doc, "div", "hive-help-actionrow");
+      const button = element(doc, "button", "hive-btn hive-help-mode-action", translate(action.labelKey));
+      setAttr(button, "type", "button");
+      setAttr(button, "title", translate(action.helpKey));
+      setAttr(button, "aria-label", translate(action.helpKey));
+      button.addEventListener("click", () => {
+        closeHelp();
+        void postAction("mode", action.body || { mode: "freeze", reason: "panel" });
+      });
+      row.appendChild(button);
+      body.appendChild(row);
     }
     body.appendChild(element(doc, "div", "hive-help-section", translate("help.queen")));
     body.appendChild(element(doc, "div", "hive-help-desc hive-help-queen", translate("help.queenDesc")));
-    body.appendChild(element(doc, "div", "hive-help-hint", translate("help.hint")));
   }
 
   function positionHelp(panel) {
