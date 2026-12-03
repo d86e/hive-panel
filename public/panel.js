@@ -2573,7 +2573,7 @@ function normalizeLastRun(value) {
     // navigate can open that conversation, an older record simply has none.
     sessionId: asString(value.sessionId),
     output: asString(value.output),
-    // Merge-on-commit announcements from the other writers of these paths.
+    // Consensus announcements from the other writers of these paths.
     overlaps: normalizeOverlaps(value.overlaps),
     // Memory recall summary: how many lessons the worker read before its run.
     lessons: normalizeLessons(value.lessons),
@@ -5155,7 +5155,7 @@ export function mount(root, options = {}) {
     const meta = element(doc, "div", "hive-card-run-meta", metaPartsText);
     setAttr(meta, "title", metaPartsText);
     section.appendChild(meta);
-    // Merge-on-commit: the other agents that announced the same paths. Invalid
+    // Consensus announcements: the other agents that announced the same paths. Invalid
     // entries are dropped by normalizeLastRun, duplicates collapse to one name,
     // and no overlapping writer means no row at all.
     const writers = [];

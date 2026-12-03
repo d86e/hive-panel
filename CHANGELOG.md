@@ -2,7 +2,7 @@
 
 ### Added
 
-- The card drawer's "Last run" block shows merge-on-commit announcements: when the
+- The card drawer's "Last run" block shows hive-consensus announcements: when the
   run record carries `overlaps`, one "Also writing" (同时写入) row lists the other
   agents that announced the same paths, each agent once and joined with ", ".
 - The same block reports the worker's memory recall from the run record's
