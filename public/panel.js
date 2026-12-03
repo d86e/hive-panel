@@ -1850,6 +1850,43 @@ const PANEL_STYLES = `.hive { position: relative; }
 /* toolbar action rhythm */
 .hive-actions { gap: 8px; }
 .hive-actions > .hive-btn { display: inline-flex; align-items: center; gap: 6px; flex: 0 0 auto; }
+/* Dialog form containment: portal content must not create horizontal scroll. */
+.hive-portal,
+.hive-portal *,
+.hive-portal *::before,
+.hive-portal *::after { box-sizing: border-box; }
+
+.hive-portal .hive-dialog { max-width: 92vw; overflow-x: hidden; }
+.hive-portal .hive-dialog-head,
+.hive-portal .hive-dialog-body,
+.hive-portal .hive-dialog-foot { padding-left: 16px; padding-right: 16px; }
+.hive-portal .hive-dialog-body { width: auto; min-width: 0; max-width: 100%; }
+.hive-portal .hive-dialog-body > * { margin-left: 0; margin-right: 0; max-width: 100%; min-width: 0; }
+.hive-portal .hive-field,
+.hive-portal .hive-field-row,
+.hive-portal .hive-settings-section,
+.hive-portal .hive-settings-tabpanel,
+.hive-portal .hive-limits-table { width: 100%; max-width: 100%; min-width: 0; margin-left: 0; margin-right: 0; }
+.hive-portal .hive-field-row > .hive-field { width: auto; flex: 1 1 160px; }
+.hive-portal .hive-input,
+.hive-portal .hive-textarea,
+.hive-portal select { width: 100%; min-width: 0; max-width: 100%; }
+.hive-portal .hive-limits-row {
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr) 96px 48px 48px 28px;
+}
+.hive-portal .hive-limits-cell,
+.hive-portal .hive-limits-role,
+.hive-portal .hive-dialog-title,
+.hive-portal .hive-card-subline,
+.hive-portal .hive-settings-role-name { min-width: 0; overflow-wrap: anywhere; }
+.hive-portal .hive-dialog-foot { flex-wrap: wrap; }
+.hive-portal .hive-dialog-body { overflow-x: hidden; }
+.hive-portal .hive-settings-tabs { flex-wrap: wrap; }
+.hive-portal .hive-card-actions,
+.hive-portal .hive-settings-form-actions { max-width: 100%; }
 `;
 
 const LANE_LABEL_KEYS = Object.freeze({
