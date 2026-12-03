@@ -968,7 +968,7 @@ test("a non-200 supervisor response hides the strip silently", async () => {
   panel.destroy();
 });
 
-test("bee count settings edit per-role limits and save through op=limits", async () => {
+test("agent concurrency settings edit per-role limits and save through op=limits", async () => {
   const harness = createHarness();
   const snapshot = createSnapshot();
   snapshot.repo = "/repo/a";
@@ -1030,7 +1030,7 @@ test("bee count settings edit per-role limits and save through op=limits", async
   assert.equal(limitsUrl, "/api/hive-runner?op=limits");
   assert.deepEqual(limitsBody, { repo: "/repo/a", roleLimits: { coder: 7, reviewer: 5 } });
   assert.equal(byClass(harness.root, "hive-dialog").length, 0);
-  assert.ok(collectText(harness.root).includes("Bee counts saved."));
+  assert.ok(collectText(harness.root).includes("Agent concurrency saved."));
   assert.ok(statusFetches >= 2);
 
   panel.destroy();
@@ -1070,7 +1070,7 @@ test("settings stay reachable while read-only but disable writes", async () => {
   panel.destroy();
 });
 
-test("bee count settings reject limits outside 0-999 without posting", async () => {
+test("agent concurrency settings reject limits outside 0-999 without posting", async () => {
   const harness = createHarness();
   const snapshot = createSnapshot();
   snapshot.repo = "/repo/a";

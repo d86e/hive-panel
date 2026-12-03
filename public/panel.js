@@ -910,7 +910,7 @@ const PANEL_STYLES = `.hive { position: relative; }
 
 .hive-limits-row {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 72px 48px 48px;
+  grid-template-columns: minmax(0, 1fr) 96px 48px 48px;
   align-items: center;
   gap: 6px;
   min-width: 0;
@@ -1321,25 +1321,25 @@ export const messages = Object.freeze({
     "supervisor.resumeAria": "Resume the supervisor for {repo}",
     "supervisor.resumeFailed": "Could not resume the supervisor",
     "limits.open": "Settings",
-    "limits.openAria": "Configure bee counts for this repository",
-    "limits.title": "Bee counts",
-    "limits.aria": "Bee counts for this repository",
-    "limits.description": "Concurrency limit per role. 0 pauses that role. Default 5.",
+    "limits.openAria": "Open agent concurrency settings",
+    "limits.title": "Agent concurrency",
+    "limits.aria": "Agent concurrency for this repository",
+    "limits.description": "Max agents working at the same time, per role; 0 pauses the role",
     "limits.role": "Role",
-    "limits.limit": "Limit",
+    "limits.limit": "Concurrency limit",
     "limits.inFlight": "In flight",
     "limits.queued": "Queued",
     "limits.defaultHint": "0-999, default 5",
     "limits.limitAria": "Concurrency limit for {role}",
     "limits.save": "Save",
-    "limits.saveAria": "Save bee counts for {repo}",
+    "limits.saveAria": "Save agent concurrency for {repo}",
     "limits.saving": "Saving...",
-    "limits.saved": "Bee counts saved.",
-    "limits.failed": "Could not save bee counts",
+    "limits.saved": "Agent concurrency saved.",
+    "limits.failed": "Could not save agent concurrency",
     "limits.invalid": "Every limit must be an integer from 0 to 999.",
     "limits.none": "No role data for this repository.",
     "limits.close": "Close",
-    "limits.closeAria": "Close bee count settings",
+    "limits.closeAria": "Close agent concurrency settings",
     "settings.openAria": "Open settings for this repository",
     "settings.title": "Settings",
     "settings.aria": "Settings for this repository",
@@ -1526,25 +1526,25 @@ export const messages = Object.freeze({
     "supervisor.resumeAria": "恢复 {repo} 的 supervisor",
     "supervisor.resumeFailed": "恢复 supervisor 失败",
     "limits.open": "设置",
-    "limits.openAria": "设置这个仓库的蜂的数量",
-    "limits.title": "蜂的数量",
-    "limits.aria": "按仓库设置蜂的数量",
-    "limits.description": "每个角色的并发上限。0 表示暂停该角色，默认 5。",
+    "limits.openAria": "打开智能体并发上限设置",
+    "limits.title": "智能体的并发上限",
+    "limits.aria": "这个仓库的智能体并发上限",
+    "limits.description": "同时干活的智能体数量上限，按角色分别设置；0 表示暂停该角色",
     "limits.role": "角色",
-    "limits.limit": "上限",
+    "limits.limit": "并发上限",
     "limits.inFlight": "在飞",
     "limits.queued": "排队",
     "limits.defaultHint": "0–999，默认 5",
     "limits.limitAria": "{role} 的并发上限",
     "limits.save": "保存",
-    "limits.saveAria": "保存 {repo} 的蜂的数量",
+    "limits.saveAria": "保存 {repo} 的智能体并发上限",
     "limits.saving": "正在保存…",
-    "limits.saved": "蜂的数量已保存。",
-    "limits.failed": "保存蜂的数量失败",
+    "limits.saved": "智能体的并发上限已保存。",
+    "limits.failed": "保存智能体的并发上限失败",
     "limits.invalid": "每个上限都必须是 0–999 的整数。",
     "limits.none": "这个仓库没有角色数据。",
     "limits.close": "关闭",
-    "limits.closeAria": "关闭蜂的数量设置",
+    "limits.closeAria": "关闭智能体的并发上限设置",
     "settings.openAria": "打开这个仓库的设置",
     "settings.title": "设置",
     "settings.aria": "这个仓库的设置",
@@ -3159,7 +3159,7 @@ export function mount(root, options = {}) {
     focusNode(goalInput);
   }
 
-  // --- bee count settings -------------------------------------------------
+  // --- agent concurrency settings -----------------------------------------
 
   function currentSupervisorRow() {
     if (!lastModel) return null;

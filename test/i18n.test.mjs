@@ -158,7 +158,9 @@ test("en and zh dictionaries carry the same keys", () => {
   assert.equal(messages.zh["help.queen"], "女王模式");
   assert.equal(messages.zh["help.queenDesc"], "输入 /queen off 退出，退出后本会话恢复普通编码模式；关闭提示不影响女王状态。");
   assert.equal(messages.zh["limits.open"], "设置");
-  assert.equal(messages.zh["limits.title"], "蜂的数量");
+  assert.equal(messages.zh["limits.title"], "智能体的并发上限");
+  assert.equal(messages.zh["limits.description"], "同时干活的智能体数量上限，按角色分别设置；0 表示暂停该角色");
+  assert.equal(messages.zh["limits.limit"], "并发上限");
   assert.equal(messages.zh["limits.save"], "保存");
   assert.equal(messages.en["action.add"], "New task");
   assert.equal(messages.zh["help.readOnly"], "面板以只读启动，加 --write 才有写操作按钮。");
