@@ -156,7 +156,8 @@ test("en and zh dictionaries carry the same keys", () => {
   assert.equal(messages.zh["init.queen"], "本会话输入框已接入女王模式（女王只拆解任务，不亲自干活）。");
   assert.equal(messages.zh["queen.dismissAria"], "关闭提示，不影响女王状态");
   assert.equal(messages.zh["help.queen"], "女王模式");
-  assert.equal(messages.zh["help.queenDesc"], "输入 /queen off 退出女王模式，退出后本会话恢复普通编码模式。");
+  assert.equal(messages.zh["help.queenDesc"], "在对话框输入 /queen off 退出女王模式，退出后本会话恢复普通编码模式。");
+  assert.equal(messages.en["help.queenDesc"], "Type /queen off in the chat box to leave Queen mode; this session then returns to normal coding mode.");
   assert.equal(messages.zh["limits.open"], "设置");
   assert.equal(messages.zh["settings.tabLimits"], "并发上限");
   assert.equal(messages.zh["settings.tabRole"], "添加角色");

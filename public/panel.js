@@ -1300,6 +1300,17 @@ const PANEL_STYLES = `.hive { position: relative; }
   border-top: 0;
 }
 
+.hive-help-queen code,
+.hive-queen-command {
+  padding: 1px 4px;
+  border: 1px solid var(--hive-line, #232b38);
+  border-radius: 4px;
+  background: var(--hive-surface);
+  font-family: var(--hive-mono);
+  font-size: 0.92em;
+  white-space: nowrap;
+}
+
 .hive-settings-form-actions {
   display: flex;
   align-items: center;
@@ -1663,7 +1674,7 @@ export const messages = Object.freeze({
     "queen.dismiss": "Dismiss",
     "queen.dismissAria": "Close this notice; it does not change Queen mode",
     "help.queen": "Queen mode",
-    "help.queenDesc": "Type /queen off to exit Queen mode; this session then returns to normal coding mode.",
+    "help.queenDesc": "Type /queen off in the chat box to leave Queen mode; this session then returns to normal coding mode.",
     "queen.status.active": "Queen active",
     "queen.status.inactive": "Queen not active",
     "queen.source.auto": "auto",
@@ -1897,7 +1908,7 @@ export const messages = Object.freeze({
     "queen.dismiss": "关闭提示",
     "queen.dismissAria": "关闭提示，不影响女王状态",
     "help.queen": "女王模式",
-    "help.queenDesc": "输入 /queen off 退出女王模式，退出后本会话恢复普通编码模式。",
+    "help.queenDesc": "在对话框输入 /queen off 退出女王模式，退出后本会话恢复普通编码模式。",
     "queen.status.active": "女王已接管",
     "queen.status.inactive": "女王未接管",
     "queen.source.auto": "自动",
@@ -2446,6 +2457,17 @@ function makeHiveIcon(doc, kind) {
   );
   svg.appendChild(path);
   return svg;
+}
+
+function appendCodeText(node, text, token) {
+  const index = String(text).indexOf(token);
+  if (index < 0) {
+    node.appendChild(element(node.ownerDocument || node, "span", null, text));
+    return;
+  }
+  node.appendChild(element(node.ownerDocument || node, "span", null, String(text).slice(0, index)));
+  node.appendChild(element(node.ownerDocument || node, "code", "hive-queen-command", token));
+  node.appendChild(element(node.ownerDocument || node, "span", null, String(text).slice(index + token.length)));
 }
 
 function setHidden(node, hidden) {
@@ -3789,7 +3811,9 @@ export function mount(root, options = {}) {
 
     const queenSection = element(doc, "section", "hive-settings-section");
     queenSection.appendChild(element(doc, "div", "hive-settings-section-title", translate("help.queen")));
-    queenSection.appendChild(element(doc, "div", "hive-help-desc hive-help-queen", translate("help.queenDesc")));
+    const queenDescription = element(doc, "div", "hive-help-desc hive-help-queen");
+    appendCodeText(queenDescription, translate("help.queenDesc"), "/queen off");
+    queenSection.appendChild(queenDescription);
     const tabs = element(doc, "div", "hive-settings-tabs");
     setAttr(tabs, "role", "tablist");
     setAttr(tabs, "aria-label", translate("settings.tabsAria"));

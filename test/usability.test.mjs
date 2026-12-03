@@ -1317,8 +1317,10 @@ test("settings documents queen exit and notice dismissal", async () => {
   const dialog = byClass(harness.root, "hive-dialog")[0];
   const text = collectText(dialog);
   assert.ok(text.includes("Queen mode"));
-  assert.ok(text.includes("Type /queen off to exit"));
+  assert.ok(text.includes("Type"));
+  assert.ok(text.includes("in the chat box to leave Queen mode"));
   assert.ok(text.includes("normal coding mode"));
+  assert.equal(byClass(dialog, "hive-queen-command")[0].textContent, "/queen off");
   assert.ok(!text.includes("does not change Queen mode"), "the settings description only explains /queen off");
   panel.destroy();
 });
