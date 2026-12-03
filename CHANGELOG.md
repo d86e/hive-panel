@@ -21,6 +21,10 @@
 - The state-chip test expects the four state chips plus "all"; the i18n dictionary
   test no longer asserts a blocked lane label.
 
+### Published
+
+- npm: `@d86e/hive-panel@0.4.0` on 2026-12-04.
+
 ## [0.3.11] - 2026-12-04
 
 ### Fixed
