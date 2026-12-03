@@ -8,6 +8,10 @@
 
 # Changelog
 
+### Published
+
+- npm: `@d86e/hive-panel@0.3.7` on 2026-12-04.
+
 ## [0.3.6] - 2026-12-04
 
 ### Fixed
