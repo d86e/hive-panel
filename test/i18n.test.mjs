@@ -145,7 +145,8 @@ test("en and zh dictionaries carry the same keys", () => {
   const zhKeys = Object.keys(messages.zh).sort();
   assert.deepEqual(zhKeys, enKeys);
   assert.equal(messages.zh["pane.agents"], "智能体");
-  assert.equal(messages.zh["pane.board"], "任务");
+  assert.equal(messages.zh["pane.board"], "任务看板");
+  assert.equal(messages.en["pane.board"], "Task board");
   assert.equal(messages.zh["pane.events"], "事件");
   assert.equal(messages.zh["lane.pending"], "待办");
   assert.equal(messages.zh["lane.claimed"], "进行中");

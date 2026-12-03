@@ -1992,9 +1992,8 @@ export const messages = Object.freeze({
     "action.retry": "retry",
     "action.unfreeze": "Resume",
     "pane.agents": "agents",
-    "pane.board": "board",
+    "pane.board": "Task board",
     "pane.events": "events",
-    "board.hint": "4 lanes",
     "board.filtersAria": "Filter by state",
     "board.all": "all",
     "board.showAll": "Show all tasks",
@@ -2231,9 +2230,8 @@ export const messages = Object.freeze({
     "action.retry": "重试",
     "action.unfreeze": "恢复",
     "pane.agents": "智能体",
-    "pane.board": "任务",
+    "pane.board": "任务看板",
     "pane.events": "事件",
-    "board.hint": "4 条泳道",
     "board.filtersAria": "按状态筛选",
     "board.all": "全部",
     "board.showAll": "显示全部任务",
@@ -3560,8 +3558,6 @@ export function mount(root, options = {}) {
   const boardHead = element(doc, "div", "hive-pane-head");
   const boardLabel = element(doc, "span", null, "");
   boardHead.appendChild(boardLabel);
-  const boardHint = element(doc, "span", "hive-hint", "");
-  boardHead.appendChild(boardHint);
   const boardCount = element(doc, "span", "hive-count", "0");
   boardHead.appendChild(boardCount);
   const stage = element(doc, "div", "hive-stage");
@@ -3694,7 +3690,6 @@ export function mount(root, options = {}) {
     setAttr(stageChips, "aria-label", translate("board.filtersAria"));
     agentsLabel.textContent = translate("pane.agents");
     boardLabel.textContent = translate("pane.board");
-    boardHint.textContent = translate("board.hint");
     eventsLabel.textContent = translate("pane.events");
     const eventsToggleLabel = eventsExpanded ? translate("events.collapse") : translate("events.showAll");
     setAttr(eventsToggle, "title", eventsToggleLabel);
