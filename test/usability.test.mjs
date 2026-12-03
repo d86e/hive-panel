@@ -249,6 +249,10 @@ test("all action buttons expose dictionary tooltips and aria-labels", async () =
   });
   await settle();
 
+  assert.equal(byClass(harness.root, "hive-brand").length, 0, "the header starts at the repository path");
+  assert.ok(byClass(harness.root, "hive-ident")[0].children[0].className.includes("hive-repo"));
+  assert.equal(byClass(harness.root, "hive-stat").length, 1, "task counts share one chip");
+  assert.ok(collectText(byClass(harness.root, "hive-stat")[0]).includes("tasks"));
   const toolbar = byClass(harness.root, "hive-actions")[0];
   assert.ok(toolbar, "toolbar should render");
   const toolbarButtons = toolbar.children.filter((node) => node.tagName === "BUTTON");
