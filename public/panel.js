@@ -937,6 +937,23 @@ const PANEL_STYLES = `.hive { position: relative; }
   line-height: 1.5;
 }
 
+.hive-oldest {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+
+.hive-oldest-label { min-width: 0; }
+
+.hive-oldest-sep { opacity: 0.65; }
+
+.hive-oldest-id {
+  font-family: var(--hive-mono);
+  font-size: 9.5px;
+  font-weight: 400;
+  overflow-wrap: anywhere;
+}
+
 /* -------------------------------------------------------------------- spacing */
 .hive {
   gap: 8px;
@@ -1085,6 +1102,13 @@ export const messages = Object.freeze({
     "mode.title": "mode:",
     "stats.cards": "tasks",
     "stats.oldest": "oldest",
+    "stats.duration.justNow": "just now",
+    "stats.duration.minute": "{count} min",
+    "stats.duration.minutes": "{count} min",
+    "stats.duration.hour": "{count} hr",
+    "stats.duration.hours": "{count} hr",
+    "stats.duration.day": "{count} day",
+    "stats.duration.days": "{count} days",
     "stats.byRoleTitle": "by role: ",
     "status.actionFailed": "action failed",
     "status.disconnected": "disconnected",
@@ -1263,6 +1287,13 @@ export const messages = Object.freeze({
     "mode.title": "模式：",
     "stats.cards": "个任务",
     "stats.oldest": "最久待办",
+    "stats.duration.justNow": "刚刚",
+    "stats.duration.minute": "{count} 分钟",
+    "stats.duration.minutes": "{count} 分钟",
+    "stats.duration.hour": "{count} 小时",
+    "stats.duration.hours": "{count} 小时",
+    "stats.duration.day": "{count} 天",
+    "stats.duration.days": "{count} 天",
     "stats.byRoleTitle": "按角色：",
     "status.actionFailed": "操作失败",
     "status.disconnected": "连接断开",
@@ -1504,10 +1535,26 @@ function normalizeStats(stats, tasks) {
     }
   }
 
-  const oldestPending =
-    source.oldestPending === undefined || source.oldestPending === null
-      ? null
-      : asString(source.oldestPending);
+  let oldestPending = null;
+  const rawOldest = source.oldestPending;
+  if (isRecord(rawOldest)) {
+    const id =
+      typeof rawOldest.id === "string" || typeof rawOldest.id === "number" ? String(rawOldest.id) : "";
+    const createdValue =
+      rawOldest.createdAt !== undefined && rawOldest.createdAt !== null
+        ? rawOldest.createdAt
+        : rawOldest.created !== undefined && rawOldest.created !== null
+          ? rawOldest.created
+          : rawOldest.at;
+    const createdAt =
+      typeof createdValue === "string" || typeof createdValue === "number" ? String(createdValue) : "";
+    if (id || createdAt) oldestPending = { id, createdAt };
+  } else if (typeof rawOldest === "string" || typeof rawOldest === "number") {
+    const text = String(rawOldest);
+    if (text) {
+      oldestPending = parseDate(text) ? { id: "", createdAt: text } : { id: text, createdAt: "" };
+    }
+  }
 
   return { total, byState, byRole, oldestPending };
 }
@@ -1584,7 +1631,7 @@ function helpGroups(mode) {
  *   at: string, repo: string, mode: string, initialised: boolean, writable: boolean,
  *   lanes: Record<string, Array<{id:string,title:string,role:string,owner:string,scope:string[],reason:string}>>,
  *   laneOrder: string[],
- *   stats: {total:number, byState:Record<string,number>, byRole:Record<string,number>, oldestPending:string|null},
+ *   stats: {total:number, byState:Record<string,number>, byRole:Record<string,number>, oldestPending:{id:string,createdAt:string}|null},
  *   agents: Array<{agent:string,state:string,task:string,files:string[],updatedAt:string}>,
  *   events: Array<{ts:string,kind:string,task:string,actor:string}>,
  *   actions: Array<{name:string,labelKey:string,body?:object}>
@@ -3658,6 +3705,23 @@ export function mount(root, options = {}) {
     }
   }
 
+  function durationLabel(count, singularKey, pluralKey) {
+    const key = count === 1 ? singularKey : pluralKey;
+    return translate(key).replace("{count}", String(count));
+  }
+
+  function elapsedLabel(createdAt) {
+    const date = parseDate(createdAt);
+    if (!date) return "";
+    const seconds = Math.max(0, Math.floor((Date.now() - date.getTime()) / 1000));
+    if (seconds < 60) return translate("stats.duration.justNow");
+    const minutes = Math.floor(seconds / 60);
+    if (minutes < 60) return durationLabel(minutes, "stats.duration.minute", "stats.duration.minutes");
+    const hours = Math.floor(minutes / 60);
+    if (hours < 24) return durationLabel(hours, "stats.duration.hour", "stats.duration.hours");
+    return durationLabel(Math.floor(hours / 24), "stats.duration.day", "stats.duration.days");
+  }
+
   function renderStats(model) {
     clearNode(statsNode);
     const total = element(doc, "span", "hive-stat is-total");
@@ -3673,18 +3737,21 @@ export function mount(root, options = {}) {
     }
 
     if (model.stats.oldestPending) {
-      const oldest = element(
-        doc,
-        "span",
-        "hive-stat is-warn",
-        translate("stats.oldest") + " " + formatTime(model.stats.oldestPending),
-      );
-      setAttr(oldest, "title", model.stats.oldestPending);
+      const pending = model.stats.oldestPending;
+      const duration = elapsedLabel(pending.createdAt);
+      const label = translate("stats.oldest") + (duration ? " " + duration : "");
+      const oldest = element(doc, "span", "hive-stat is-warn hive-oldest");
+      oldest.appendChild(element(doc, "span", "hive-oldest-label", label));
+      if (pending.id) {
+        oldest.appendChild(element(doc, "span", "hive-oldest-sep", " · "));
+        oldest.appendChild(element(doc, "code", "hive-oldest-id", pending.id));
+      }
+      setAttr(oldest, "title", label + (pending.id ? " · " + pending.id : ""));
       statsNode.appendChild(oldest);
     }
 
     const roleSummary = Object.keys(model.stats.byRole)
-      .map((role) => role + " " + model.stats.byRole[role])
+      .map((role) => role + " " + asCount(model.stats.byRole[role], 0))
       .join(" · ");
     setAttr(statsNode, "title", roleSummary ? translate("stats.byRoleTitle") + roleSummary : "");
   }

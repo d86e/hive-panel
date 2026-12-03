@@ -1085,3 +1085,49 @@ test("a stale overlay style tag is refreshed on mount", async () => {
   assert.equal(harness.doc.head.children.filter((child) => child.tagName === "STYLE").length, 1);
   panel.destroy();
 });
+
+test("oldestPending objects render elapsed time and a monospace id", async () => {
+  const harness = createHarness();
+  const locale = createLocale();
+  const snapshot = createSnapshot();
+  const withAge = (milliseconds, id) => ({
+    ...snapshot,
+    stats: {
+      ...snapshot.stats,
+      oldestPending: { id, createdAt: new Date(Date.now() - milliseconds).toISOString() },
+    },
+  });
+  const panel = mount(harness.root, {
+    fetch: snapshotFetch(withAge(3 * 60 * 1000 + 4000, "card-42"), async () =>
+      response({ ok: true, stdout: "", stderr: "" }),
+    ),
+    intervalMs: 60000,
+    t: locale.t,
+    subscribeLocale: locale.subscribeLocale,
+  });
+  await settle();
+
+  const oldest = byClass(harness.root, "hive-oldest")[0];
+  assert.ok(oldest, "oldest pending must render when the stats object is present");
+  assert.ok(byClass(oldest, "hive-oldest-label")[0].textContent.includes("oldest 3 min"));
+  const id = byClass(oldest, "hive-oldest-id")[0];
+  assert.equal(id.tagName, "CODE");
+  assert.equal(id.textContent, "card-42");
+  assert.ok(id.className.includes("hive-oldest-id"));
+  assert.ok(!collectText(harness.root).includes("[object Object]"));
+  assert.ok(!String(oldest.attributes.title || "").includes("[object Object]"));
+
+  panel.setSnapshot(withAge(2 * 3600 * 1000 + 4000, "card-2h"));
+  assert.ok(byClass(harness.root, "hive-oldest-label")[0].textContent.includes("oldest 2 hr"));
+
+  panel.setSnapshot(withAge(3 * 24 * 3600 * 1000 + 4000, "card-3d"));
+  assert.ok(byClass(harness.root, "hive-oldest-label")[0].textContent.includes("oldest 3 days"));
+
+  locale.set("zh");
+  assert.ok(byClass(harness.root, "hive-oldest-label")[0].textContent.includes("最久待办 3 天"));
+
+  panel.setSnapshot({ ...snapshot, stats: { ...snapshot.stats, oldestPending: null } });
+  assert.equal(byClass(harness.root, "hive-oldest").length, 0);
+
+  panel.destroy();
+});
