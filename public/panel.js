@@ -1506,7 +1506,8 @@ const PANEL_STYLES = `.hive { position: relative; }
 }
 
 .hive-card-run-output {
-  max-height: 360px; /* 20 lines at 12px/1.5; longer output scrolls inside the pre */
+  max-height: 360px;
+  max-height: 20lh; /* longer output scrolls inside the pre */
   margin: 0;
   padding: 10px;
   overflow: auto;
@@ -1973,6 +1974,16 @@ dialog.hive-dialog .hive-dialog-title,
 dialog.hive-dialog .hive-card-subline,
 dialog.hive-dialog .hive-settings-role-name { min-width: 0; overflow-wrap: anywhere; }
 dialog.hive-dialog .hive-dialog-foot { flex-wrap: wrap; }
+dialog.hive-dialog {
+  display: flex;
+  flex-direction: column;
+  max-height: 80vh;
+}
+dialog.hive-dialog .hive-dialog-head,
+dialog.hive-dialog .hive-dialog-foot { flex: 0 0 auto; }
+dialog.hive-dialog .hive-dialog-body { flex: 1 1 auto; min-height: 0; overflow: auto; }
+.hive-card-run-output { max-height: 20lh; overflow: auto; }
+.hive-card-actions { flex-wrap: wrap; justify-content: flex-end; }
 `;
 
 const LANE_LABEL_KEYS = Object.freeze({
@@ -5139,8 +5150,13 @@ export function mount(root, options = {}) {
    * @param {object|null} run - normalized `lastRun` (see normalizeLastRun)
    * @returns {HTMLElement}
    */
-  function buildRunSection(run) {
+  function buildRunSection(run, actionHost) {
     const section = element(doc, "div", "hive-card-run");
+    const addAction = (node) => {
+      if (Array.isArray(actionHost)) actionHost.push(node);
+      else if (actionHost && typeof actionHost.appendChild === "function") actionHost.appendChild(node);
+      else section.appendChild(node);
+    };
     section.appendChild(element(doc, "div", "hive-card-run-title", translate("drawer.lastRun")));
     if (!run) {
       section.appendChild(element(doc, "div", "hive-note hive-card-run-empty", translate("drawer.noRuns")));
@@ -5188,7 +5204,8 @@ export function mount(root, options = {}) {
     copy.addEventListener("click", () => {
       copyToClipboard(doc, run.output);
     });
-    foot.appendChild(copy);
+    if (Array.isArray(actionHost) || actionHost) addAction(copy);
+    else foot.appendChild(copy);
     // Only render the jump-to-chat control when both halves exist: a recorded
     // worker Session and a host navigation callback. The status does not matter:
     // a running card exposes its Session as soon as the worker starts, and the
@@ -5206,9 +5223,10 @@ export function mount(root, options = {}) {
           reportError(error);
         }
       });
-      foot.appendChild(chat);
+      if (Array.isArray(actionHost) || actionHost) addAction(chat);
+      else foot.appendChild(chat);
     }
-    section.appendChild(foot);
+    if (!actionHost) section.appendChild(foot);
     return section;
   }
 
@@ -5248,7 +5266,8 @@ export function mount(root, options = {}) {
     dialog.appendChild(head);
 
     const body = element(doc, "div", "hive-dialog-body hive-card-body");
-    body.appendChild(buildRunSection(card.lastRun));
+    const runActions = [];
+    body.appendChild(buildRunSection(card.lastRun, runActions));
     dialog.appendChild(body);
 
     const actions = actionsForState(lane, lastModel ? lastModel.writable : false);
@@ -5262,9 +5281,10 @@ export function mount(root, options = {}) {
         ),
       );
     }
-    if (actions.length > 0) {
+    if (runActions.length > 0 || actions.length > 0) {
       const foot = element(doc, "div", "hive-dialog-foot hive-card-actions");
       setAttr(foot, "aria-label", translate("drawer.cardActions"));
+      for (const runAction of runActions) foot.appendChild(runAction);
       const claimed = asString(card.state || lane) === "claimed";
       for (const action of actions) {
         const destructive = action.name === "remove";

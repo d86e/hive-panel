@@ -1697,13 +1697,13 @@ test("a card with a last run shows status, agent, times, short commit and the ou
   assert.equal(text.includes("abcdef1234567890"), false, "the commit is shortened");
   assert.equal(text.includes("No runs yet"), false, "a recorded run hides the empty line");
   assert.equal(byClass(section, "hive-card-run-output")[0].textContent, "line one\nline two");
-  const copy = buttonByText(section, "Copy output");
+  const copy = buttonByText(harness.root, "Copy output");
   assert.ok(copy, "the copy button is rendered");
   assert.equal(copy.attributes["aria-label"], messages.en["drawer.copyOutput"]);
   copy.dispatch("click");
   await settle();
   assert.equal(copied, "line one\nline two", "the copy button copies the output");
-  assert.equal(buttonByText(section, "Open agent chat"), undefined, "a record without a Session id gets no chat button");
+  assert.equal(buttonByText(harness.root, "Open agent chat"), undefined, "a record without a Session id gets no chat button");
   panel.destroy();
 });
 
@@ -1733,7 +1733,7 @@ test("a recorded worker Session opens the agent chat through the host callback",
   byClass(harness.root, "hive-card")[0].dispatch("click");
   await settle();
   const section = byClass(harness.root, "hive-card-run")[0];
-  const chat = buttonByText(section, "Open agent chat");
+  const chat = buttonByText(harness.root, "Open agent chat");
   assert.ok(chat, "a recorded Session plus a host callback renders the chat button");
   assert.equal(chat.attributes.type, "button");
   assert.equal(chat.attributes.title, messages.en["drawer.openChat"]);
@@ -1791,7 +1791,7 @@ test("the Open agent chat button is absent when the host callback or the Session
   byClass(withoutSession.root, "hive-card")[0].dispatch("click");
   await settle();
   const section = byClass(withoutSession.root, "hive-card-run")[0];
-  assert.equal(buttonByText(section, "Open agent chat"), undefined, "a record without a Session id gets no chat button");
+  assert.equal(buttonByText(withoutSession.root, "Open agent chat"), undefined, "a record without a Session id gets no chat button");
   assert.deepEqual(opened, [], "the callback is never called without a Session id");
   second.destroy();
 });
@@ -1822,7 +1822,7 @@ test("a running card with a worker Session shows the Open agent chat button", as
   await settle();
   const section = byClass(harness.root, "hive-card-run")[0];
   assert.ok(collectText(section).includes("running"), "the record is rendered as in progress");
-  const chat = buttonByText(section, "Open agent chat");
+  const chat = buttonByText(harness.root, "Open agent chat");
   assert.ok(chat, "a running record with a Session id and a host callback shows the chat button");
   chat.dispatch("click");
   assert.deepEqual(opened, ["child-7"], "the running card opens its worker Session");
@@ -2108,5 +2108,40 @@ test("all dialogs share one close button", async () => {
   byClass(harness.root, "hive-card")[0].dispatch("click");
   assertClose("card details");
   assert.equal(byClass(harness.root, "hive-dialog").length, 0);
+  panel.destroy();
+});
+
+test("long run output scrolls inside the body and keeps run actions in the fixed footer", async () => {
+  const harness = createHarness();
+  const snapshot = createSnapshot();
+  snapshot.tasks[0].lastRun = {
+    cardId: "t-1",
+    agent: "dsh",
+    status: "done",
+    output: Array.from({ length: 120 }, (_, index) => "line " + String(index + 1)).join("\n"),
+  };
+  const panel = mount(harness.root, {
+    fetch: snapshotFetch(snapshot, async () => response({ ok: true, stdout: "", stderr: "" })),
+    intervalMs: 60000,
+  });
+  await settle();
+  byClass(harness.root, "hive-card")[0].dispatch("click");
+  await settle();
+
+  const dialog = byClass(harness.root, "hive-card-dialog")[0];
+  const body = byClass(dialog, "hive-card-body")[0];
+  const footer = byClass(dialog, "hive-dialog-foot")[0];
+  const output = byClass(dialog, "hive-card-run-output")[0];
+  assert.ok(dialog && body && footer && output);
+  assert.equal(body.parentNode, dialog);
+  assert.equal(footer.parentNode, dialog, "the footer is a direct child of the dialog, not inside the scroll body");
+  assert.ok(byClass(body, "hive-card-run-output")[0], "the output stays inside the scrolling body");
+  assert.equal(footer.children.some((child) => child.className.includes("hive-card-run-copy")), true);
+  assert.ok(byClass(dialog, "hive-card-run-output")[0].className.includes("hive-card-run-output"));
+
+  const style = harness.doc.querySelector("style[data-hive-panel-overlays]");
+  assert.ok(style.textContent.includes(".hive-card-run-output"));
+  assert.ok(style.textContent.includes("max-height: 20lh"));
+  assert.ok(style.textContent.includes("overflow: auto"));
   panel.destroy();
 });

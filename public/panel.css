@@ -1086,3 +1086,14 @@ dialog.hive-dialog .hive-card-subline,
 dialog.hive-dialog .hive-settings-role-name { min-width: 0; overflow-wrap: anywhere; }
 dialog.hive-dialog .hive-dialog-foot { flex-wrap: wrap; }
 
+dialog.hive-dialog {
+  display: flex;
+  flex-direction: column;
+  max-height: 80vh;
+}
+dialog.hive-dialog .hive-dialog-head,
+dialog.hive-dialog .hive-dialog-foot { flex: 0 0 auto; }
+dialog.hive-dialog .hive-dialog-body { flex: 1 1 auto; min-height: 0; overflow: auto; }
+.hive-card-run-output { max-height: 20lh; overflow: auto; }
+.hive-card-actions { flex-wrap: wrap; justify-content: flex-end; }
+
