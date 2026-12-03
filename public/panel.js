@@ -1081,8 +1081,6 @@ const PANEL_STYLES = `.hive { position: relative; }
 
 .hive-settings-role-form .hive-field:first-child { flex: 1 1 200px; }
 
-.hive-settings-add-role { align-self: flex-start; }
-
 .hive-settings-note {
   padding: 8px 10px;
   border: 1px solid color-mix(in srgb, var(--hive-warn) 38%, var(--hive-line, #232b38));
@@ -1230,6 +1228,66 @@ const PANEL_STYLES = `.hive { position: relative; }
   .hive-dialog-foot .hive-btn { flex: 1 1 auto; }
   .hive-help { right: 8px; width: calc(100% - 16px); max-height: 66vh; }
   .hive-toast { right: 8px; bottom: 8px; width: calc(100% - 16px); }
+}
+
+.hive-settings-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  width: 100%;
+}
+
+.hive-settings-actions .hive-btn {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  height: 28px;
+  min-height: 28px;
+  padding: 0 14px;
+  border-radius: 7px;
+  font-size: 11.5px;
+  line-height: 1;
+}
+
+.hive-settings-primary {
+  border-color: color-mix(in srgb, var(--hive-accent, #58c4dc) 70%, var(--hive-line, #232b38));
+  background: var(--hive-accent, #58c4dc);
+  color: var(--hive-bg, #0b0f17);
+}
+
+.hive-settings-primary:hover {
+  border-color: var(--hive-accent, #58c4dc);
+  background: color-mix(in srgb, var(--hive-accent, #58c4dc) 86%, white);
+  color: var(--hive-bg, #0b0f17);
+}
+
+.hive-settings-secondary {
+  border-color: var(--hive-line, #232b38);
+  background: var(--hive-surface-strong);
+  color: var(--hive-fg, #e6edf3);
+}
+
+.hive-settings-secondary:hover {
+  border-color: color-mix(in srgb, var(--hive-accent, #58c4dc) 40%, var(--hive-line, #232b38));
+  background: var(--hive-surface-hover);
+  color: var(--hive-fg, #e6edf3);
+}
+
+.hive-settings-actions .hive-btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+@media (max-width: 420px) {
+  .hive-settings-actions { justify-content: stretch; }
+  .hive-settings-actions .hive-btn { flex: 1 1 0; }
+}
+
+@container hiveboard (max-width: 419px) {
+  .hive-settings-actions { justify-content: stretch; }
+  .hive-settings-actions .hive-btn { flex: 1 1 0; }
 }`;
 
 const LANE_LABEL_KEYS = Object.freeze({
@@ -3364,7 +3422,6 @@ export function mount(root, options = {}) {
     addRoleButton.addEventListener("click", () => {
       void saveRole();
     });
-    roleSection.appendChild(addRoleButton);
     if (!writable) {
       roleNameInput.disabled = true;
       adapterInput.disabled = true;
@@ -3418,7 +3475,9 @@ export function mount(root, options = {}) {
     dialog.appendChild(body);
 
     const foot = element(doc, "div", "hive-dialog-foot");
-    const saveButton = element(doc, "button", "hive-btn", translate("settings.saveLimits"));
+    const settingsActions = element(doc, "div", "hive-settings-actions");
+    addRoleButton.className = "hive-btn hive-settings-add-role hive-settings-secondary";
+    const saveButton = element(doc, "button", "hive-btn hive-settings-save hive-settings-primary", translate("settings.saveLimits"));
     setAttr(saveButton, "type", "button");
     setAttr(saveButton, "title", translate("limits.saveAria").replace("{repo}", repo));
     setAttr(saveButton, "aria-label", translate("limits.saveAria").replace("{repo}", repo));
@@ -3426,7 +3485,9 @@ export function mount(root, options = {}) {
     saveButton.addEventListener("click", () => {
       void saveBeeCounts();
     });
-    foot.appendChild(saveButton);
+    settingsActions.appendChild(addRoleButton);
+    settingsActions.appendChild(saveButton);
+    foot.appendChild(settingsActions);
     dialog.appendChild(foot);
 
     overlay.appendChild(dialog);

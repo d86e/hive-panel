@@ -1022,6 +1022,12 @@ test("agent concurrency settings edit per-role limits and save through op=limits
   for (const expected of ["coder", "reviewer", "2", "4"]) {
     assert.ok(dialogText.includes(expected), "settings panel is missing " + expected);
   }
+  const actions = byClass(dialog, "hive-settings-actions")[0];
+  assert.equal(actions.children.length, 2);
+  assert.ok(actions.children[0].className.includes("hive-settings-add-role"));
+  assert.ok(actions.children[0].className.includes("hive-settings-secondary"));
+  assert.ok(actions.children[1].className.includes("hive-settings-save"));
+  assert.ok(actions.children[1].className.includes("hive-settings-primary"));
 
   inputs[0].value = "7";
   buttonByText(dialog, "Save limits").dispatch("click");
