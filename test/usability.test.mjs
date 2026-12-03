@@ -318,7 +318,7 @@ test("read-only help explains why write buttons are absent", async () => {
   const help = byClass(harness.root, "hive-help")[0];
   assert.ok(help, "read-only help should still open");
   assert.ok(collectText(help).includes(messages.zh["help.readOnly"]));
-  assert.ok(collectText(help).includes("给蜂皇下目标"), "read-only help still documents the hidden actions");
+  assert.ok(collectText(help).includes("给女王下目标"), "read-only help still documents the hidden actions");
   assert.equal(buttons(help).some((button) => button.textContent === "冻结"), false);
 
   panel.destroy();

@@ -153,7 +153,7 @@ test("en and zh dictionaries carry the same keys", () => {
   assert.equal(messages.zh["lane.blocked"], "受阻");
   assert.equal(messages.zh["lane.failed"], "失败");
   assert.equal(messages.zh["action.add"], "新建任务");
-  assert.equal(messages.zh["init.queen"], "本会话输入框已接入蜂皇模式（蜂皇只拆解任务，不亲自干活）。");
+  assert.equal(messages.zh["init.queen"], "本会话输入框已接入女王模式（女王只拆解任务，不亲自干活）。");
   assert.equal(messages.zh["init.queenExit"], "退出请在聊天窗口输入：");
   assert.equal(messages.zh["init.queenCommand"], "/queen off");
   assert.equal(messages.zh["limits.open"], "设置");
@@ -161,16 +161,15 @@ test("en and zh dictionaries carry the same keys", () => {
   assert.equal(messages.zh["limits.save"], "保存");
   assert.equal(messages.en["action.add"], "New task");
   assert.equal(messages.zh["help.readOnly"], "面板以只读启动，加 --write 才有写操作按钮。");
-  assert.equal(messages.zh["action.plan"], "给蜂皇下目标");
+  assert.equal(messages.zh["action.plan"], "给女王下目标");
   assert.equal(messages.zh["agents.empty"], "后台暂无工蜂。");
-  assert.equal(messages.zh["queen.takeover"], "让蜂皇接管");
+  assert.equal(messages.zh["queen.takeover"], "让女王接管");
   assert.equal(messages.zh["action.run"], undefined);
   assert.equal(messages.zh["help.action.run"], undefined);
   assert.equal(messages.zh["action.retry"], "重试");
   assert.equal(messages.zh["status.disconnected"], "连接断开");
   const zhText = Object.values(messages.zh).join("\n");
   assert.ok(!zhText.includes("代理"), "zh copy must not use 代理");
-  assert.ok(!zhText.includes("女王"), "zh copy must not use 女王");
   const enText = Object.values(messages.en).join("\n");
   assert.ok(!/agent/i.test(enText), "en copy must not use Agent");
 });
