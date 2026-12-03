@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.3.4] - 2026-12-04
+
+### Added
+
+- The oldest pending task in the stats strip now renders as `<elapsed> · <task id>`;
+  the elapsed label (just now / N min / N hr / N day, singular and plural) follows the UI
+  language and updates with the snapshot.
+
+### Changed
+
+- Queen status takeover is reflected in the board banner and the worker legend, and the
+  role terminology is aligned with the DSH Hive view.
+
 ## [0.3.3] - 2026-12-04
 
 ### Added
