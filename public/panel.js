@@ -1514,6 +1514,7 @@ const PANEL_STYLES = `.hive { position: relative; }
 .hive-card-run-foot {
   display: flex;
   justify-content: flex-end;
+  gap: 8px;
   padding: 8px 10px;
   border-top: 1px solid var(--hive-line);
 }
@@ -2043,6 +2044,7 @@ export const messages = Object.freeze({
     "drawer.lastRun": "Last run",
     "drawer.noRuns": "No runs yet",
     "drawer.copyOutput": "Copy output",
+    "drawer.openChat": "Open agent chat",
     "events.empty": "No events yet.",
     "events.showAll": "Show all events",
     "events.collapse": "Collapse events",
@@ -2281,6 +2283,7 @@ export const messages = Object.freeze({
     "drawer.lastRun": "最近一次执行",
     "drawer.noRuns": "还没有执行记录",
     "drawer.copyOutput": "复制输出",
+    "drawer.openChat": "打开智能体对话",
     "events.empty": "暂无事件。",
     "events.showAll": "展开全部事件",
     "events.collapse": "收起事件",
@@ -2495,7 +2498,7 @@ function normalizeScope(scope) {
  * A missing record is null; a malformed one is dropped instead of leaking
  * half-parsed values into the drawer.
  * @param {unknown} value
- * @returns {null|{agent:string,startedAt:string,endedAt:string,status:string,commit:string,exitCode:number|null,output:string}}
+ * @returns {null|{agent:string,startedAt:string,endedAt:string,status:string,commit:string,exitCode:number|null,sessionId:string,output:string}}
  */
 function normalizeLastRun(value) {
   if (!isRecord(value)) return null;
@@ -2508,6 +2511,9 @@ function normalizeLastRun(value) {
     status,
     commit: asString(value.commit),
     exitCode: typeof value.exitCode === "number" && Number.isFinite(value.exitCode) ? value.exitCode : null,
+    // Hive-runner records the worker activation's Session id; a host that can
+    // navigate can open that conversation, an older record simply has none.
+    sessionId: asString(value.sessionId),
     output: asString(value.output),
   };
 }
@@ -3259,7 +3265,8 @@ function extractPlan(payload) {
  *   fetch?: typeof fetch,
  *   confirm?: (message: string) => boolean,
  *   t?: (key: string) => string,
- *   subscribeLocale?: (listener: () => void) => (() => void)
+ *   subscribeLocale?: (listener: () => void) => (() => void),
+ *   openSession?: (sessionId: string) => void
  * }} [options]
  * @returns {{
  *   setSnapshot: (snapshot: object) => object|null,
@@ -3322,6 +3329,11 @@ export function mount(root, options = {}) {
         : typeof globalThis.confirm === "function"
           ? globalThis.confirm.bind(globalThis)
           : null;
+
+  // Hosts that can navigate open a worker's Session for the card drawer. The
+  // callback stays absent on the standalone page and on hosts without the
+  // client navigation API, so the "Open agent chat" button is never rendered.
+  const openSession = typeof opts.openSession === "function" ? opts.openSession : null;
 
   const schedule =
     typeof view.setInterval === "function" ? view.setInterval.bind(view) : globalThis.setInterval.bind(globalThis);
@@ -5054,6 +5066,8 @@ export function mount(root, options = {}) {
    * The card drawer's "Last run" block. With no record it is one muted line;
    * with a record it shows status, agent, timestamps and the short commit above
    * the worker output (monospace, internally scrollable) and a copy button.
+   * A record whose worker Session is known, on a host that provides
+   * `openSession`, also gets the "Open agent chat" button.
    * @param {object|null} run - normalized `lastRun` (see normalizeLastRun)
    * @returns {HTMLElement}
    */
@@ -5083,6 +5097,22 @@ export function mount(root, options = {}) {
       copyToClipboard(doc, run.output);
     });
     foot.appendChild(copy);
+    // Only render the jump-to-chat control when both halves exist: a recorded
+    // worker Session and a host navigation callback. No disabled placeholder.
+    if (run.sessionId && openSession) {
+      const chat = element(doc, "button", "hive-btn hive-btn-ghost hive-card-run-open", translate("drawer.openChat"));
+      setAttr(chat, "type", "button");
+      setAttr(chat, "title", translate("drawer.openChat"));
+      setAttr(chat, "aria-label", translate("drawer.openChat"));
+      chat.addEventListener("click", () => {
+        try {
+          openSession(run.sessionId);
+        } catch (error) {
+          reportError(error);
+        }
+      });
+      foot.appendChild(chat);
+    }
     section.appendChild(foot);
     return section;
   }

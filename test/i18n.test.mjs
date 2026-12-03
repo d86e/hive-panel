@@ -194,9 +194,11 @@ test("en and zh dictionaries carry the same keys", () => {
   assert.equal(messages.zh["drawer.lastRun"], "最近一次执行");
   assert.equal(messages.zh["drawer.noRuns"], "还没有执行记录");
   assert.equal(messages.zh["drawer.copyOutput"], "复制输出");
+  assert.equal(messages.zh["drawer.openChat"], "打开智能体对话");
   assert.equal(messages.en["drawer.lastRun"], "Last run");
   assert.equal(messages.en["drawer.noRuns"], "No runs yet");
   assert.equal(messages.en["drawer.copyOutput"], "Copy output");
+  assert.equal(messages.en["drawer.openChat"], "Open agent chat");
 });
 
 test("without a translator the panel stays on the built-in English copy", async () => {

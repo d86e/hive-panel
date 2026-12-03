@@ -1703,7 +1703,97 @@ test("a card with a last run shows status, agent, times, short commit and the ou
   copy.dispatch("click");
   await settle();
   assert.equal(copied, "line one\nline two", "the copy button copies the output");
+  assert.equal(buttonByText(section, "Open agent chat"), undefined, "a record without a Session id gets no chat button");
   panel.destroy();
+});
+
+test("a recorded worker Session opens the agent chat through the host callback", async () => {
+  const harness = createHarness();
+  const opened = [];
+  const snapshot = createSnapshot();
+  snapshot.tasks[0].lastRun = {
+    cardId: "t-1",
+    agent: "dsh",
+    startedAt: "2026-12-04T01:00:00.000Z",
+    endedAt: "2026-12-04T01:05:00.000Z",
+    status: "done",
+    exitCode: 0,
+    sessionId: "child-42",
+    output: "worker output",
+  };
+  const panel = mount(harness.root, {
+    fetch: snapshotFetch(snapshot, async () => response({ ok: true, stdout: "", stderr: "" })),
+    intervalMs: 60000,
+    openSession(sessionId) {
+      opened.push(sessionId);
+    },
+  });
+  await settle();
+
+  byClass(harness.root, "hive-card")[0].dispatch("click");
+  await settle();
+  const section = byClass(harness.root, "hive-card-run")[0];
+  const chat = buttonByText(section, "Open agent chat");
+  assert.ok(chat, "a recorded Session plus a host callback renders the chat button");
+  assert.equal(chat.attributes.type, "button");
+  assert.equal(chat.attributes.title, messages.en["drawer.openChat"]);
+  assert.equal(chat.attributes["aria-label"], messages.en["drawer.openChat"]);
+  assert.ok(chat.className.includes("hive-btn"), "the chat button reuses the ghost button style");
+
+  chat.dispatch("click");
+  assert.deepEqual(opened, ["child-42"], "the button forwards the record's Session id");
+  panel.destroy();
+});
+
+test("the Open agent chat button is absent when the host callback or the Session id is missing", async () => {
+  // A host without the navigation callback: the record alone is not enough.
+  const withoutHost = createHarness();
+  const sessionSnapshot = createSnapshot();
+  sessionSnapshot.tasks[0].lastRun = {
+    cardId: "t-1",
+    agent: "dsh",
+    status: "failed",
+    sessionId: "child-42",
+    output: "failed",
+  };
+  const first = mount(withoutHost.root, {
+    fetch: snapshotFetch(sessionSnapshot, async () => response({ ok: true, stdout: "", stderr: "" })),
+    intervalMs: 60000,
+  });
+  await settle();
+  byClass(withoutHost.root, "hive-card")[0].dispatch("click");
+  await settle();
+  assert.equal(
+    buttonByText(byClass(withoutHost.root, "hive-card-run")[0], "Open agent chat"),
+    undefined,
+    "no host callback means no chat button",
+  );
+  first.destroy();
+
+  // A callback without a recorded Session: there is no conversation to open.
+  const withoutSession = createHarness();
+  const plainSnapshot = createSnapshot();
+  plainSnapshot.tasks[0].lastRun = {
+    cardId: "t-1",
+    agent: "dsh",
+    status: "done",
+    output: "output",
+  };
+  const opened = [];
+  const second = mount(withoutSession.root, {
+    fetch: snapshotFetch(plainSnapshot, async () => response({ ok: true, stdout: "", stderr: "" })),
+    intervalMs: 60000,
+    openSession(sessionId) {
+      opened.push(sessionId);
+    },
+  });
+  await settle();
+  byClass(withoutSession.root, "hive-card")[0].dispatch("click");
+  await settle();
+  const section = byClass(withoutSession.root, "hive-card-run")[0];
+  assert.equal(buttonByText(section, "Open agent chat"), undefined, "a record without a Session id gets no chat button");
+  assert.deepEqual(opened, [], "the callback is never called without a Session id");
+  second.destroy();
 });
 
 test("settings tabs switch with arrows and remember the active tab", async () => {
