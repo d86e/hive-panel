@@ -1602,7 +1602,7 @@ const PANEL_STYLES = `.hive { position: relative; }
 .hive-role-remove { font-size: 16px; line-height: 1; }
 .hive-icon-button { font-size: 0; line-height: 1; }
 /* DSH design-token bridge. Neutral grayscale fallbacks keep standalone pages readable. */
-.hive, .hive-portal {
+.hive, .hive-portal, .hive-dialog {
   --hive-bg: var(--dsw-alias-bg-base, #fff);
   --hive-bg-layer-1: var(--dsw-alias-bg-layer-1, #fff);
   --hive-bg-layer-2: var(--dsw-alias-bg-layer-2, #fff);
@@ -1887,6 +1887,62 @@ const PANEL_STYLES = `.hive { position: relative; }
 .hive-portal .hive-settings-tabs { flex-wrap: wrap; }
 .hive-portal .hive-card-actions,
 .hive-portal .hive-settings-form-actions { max-width: 100%; }
+/* Native <dialog>: top layer, browser-managed backdrop and focus trap. */
+.hive-dialog,
+.hive-dialog *,
+.hive-dialog *::before,
+.hive-dialog *::after { box-sizing: border-box; }
+
+dialog.hive-dialog {
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  padding: 0;
+  width: min(560px, 100%);
+  max-width: 92vw;
+  max-height: 80vh;
+  overflow: hidden;
+  border: 1px solid var(--hive-line);
+  border-radius: var(--hive-radius-lg);
+  background: var(--hive-bg-layer-2);
+  color: var(--hive-fg);
+  box-shadow: var(--dsw-elevation-panel, 0 12px 32px rgba(0, 0, 0, 0.18));
+  color-scheme: light dark;
+}
+
+dialog.hive-card-dialog { width: min(720px, 92vw); }
+
+dialog.hive-dialog::backdrop {
+  background: var(--dsw-alias-bg-mask-1, rgba(0, 0, 0, 0.24));
+  backdrop-filter: var(--dsw-mask-blur, none);
+}
+
+dialog.hive-dialog .hive-dialog-head,
+dialog.hive-dialog .hive-dialog-body,
+dialog.hive-dialog .hive-dialog-foot { padding-left: 16px; padding-right: 16px; }
+dialog.hive-dialog .hive-dialog-body { width: auto; min-width: 0; max-width: 100%; overflow-x: hidden; }
+dialog.hive-dialog .hive-dialog-body > * { margin-left: 0; margin-right: 0; max-width: 100%; min-width: 0; }
+dialog.hive-dialog .hive-field,
+dialog.hive-dialog .hive-field-row,
+dialog.hive-dialog .hive-settings-section,
+dialog.hive-dialog .hive-settings-tabpanel,
+dialog.hive-dialog .hive-limits-table { width: 100%; max-width: 100%; min-width: 0; margin-left: 0; margin-right: 0; }
+dialog.hive-dialog .hive-field-row > .hive-field { width: auto; flex: 1 1 160px; }
+dialog.hive-dialog .hive-input,
+dialog.hive-dialog .hive-textarea,
+dialog.hive-dialog select { width: 100%; min-width: 0; max-width: 100%; }
+dialog.hive-dialog .hive-limits-row {
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr) 96px 48px 48px 28px;
+}
+dialog.hive-dialog .hive-limits-cell,
+dialog.hive-dialog .hive-limits-role,
+dialog.hive-dialog .hive-dialog-title,
+dialog.hive-dialog .hive-card-subline,
+dialog.hive-dialog .hive-settings-role-name { min-width: 0; overflow-wrap: anywhere; }
+dialog.hive-dialog .hive-dialog-foot { flex-wrap: wrap; }
 `;
 
 const LANE_LABEL_KEYS = Object.freeze({
@@ -3431,6 +3487,42 @@ export function mount(root, options = {}) {
 
   let portalHost = null;
 
+  function showModalDialog(dialog) {
+    const parent = doc.body && typeof doc.body.appendChild === "function" ? doc.body : frame;
+    parent.appendChild(dialog);
+    if (typeof dialog.showModal === "function") {
+      try {
+        dialog.showModal();
+      } catch {
+        setAttr(dialog, "open", "");
+      }
+    } else {
+      setAttr(dialog, "open", "");
+    }
+  }
+
+  function closeModalDialog(dialog) {
+    if (!dialog) return;
+    if (typeof dialog.close === "function") {
+      try {
+        dialog.close();
+      } catch {
+        // Native close can throw for a detached dialog; removal below still wins.
+      }
+    }
+    if (dialog.parentNode) dialog.parentNode.removeChild(dialog);
+  }
+
+  function bindDialogDismiss(dialog, close) {
+    dialog.addEventListener("click", (event) => {
+      if (!event || !event.target || event.target === dialog) close();
+    });
+    dialog.addEventListener("cancel", (event) => {
+      if (event && typeof event.preventDefault === "function") event.preventDefault();
+      close();
+    });
+  }
+
   function ensurePortalHost() {
     const parent =
       doc.body && typeof doc.body.appendChild === "function"
@@ -3819,7 +3911,7 @@ export function mount(root, options = {}) {
   }
 
   function closePlanDialog(restoreFocus = true) {
-    if (planOverlay && planOverlay.parentNode) planOverlay.parentNode.removeChild(planOverlay);
+    closeModalDialog(planOverlay);
     planOverlay = null;
     planDialogNode = null;
     planState = null;
@@ -3837,12 +3929,8 @@ export function mount(root, options = {}) {
     closeDrawer();
     planTriggerButton = trigger || planTriggerButton || null;
 
-    const overlay = element(doc, "div", "hive-overlay hive-dialog-scrim");
-    overlay.addEventListener("click", (event) => {
-      if (!event || !event.target || event.target === overlay) closePlanDialog();
-    });
-
-    const dialog = element(doc, "div", "hive-dialog");
+    const dialog = element(doc, "dialog", "hive-dialog");
+    bindDialogDismiss(dialog, () => closePlanDialog());
     setAttr(dialog, "role", "dialog");
     setAttr(dialog, "aria-modal", "true");
     setAttr(dialog, "aria-label", translate("plan.dialogAria"));
@@ -3928,9 +4016,8 @@ export function mount(root, options = {}) {
     foot.appendChild(applyButton);
     dialog.appendChild(foot);
 
-    overlay.appendChild(dialog);
-    appendPortalOverlay(overlay);
-    planOverlay = overlay;
+    showModalDialog(dialog);
+    planOverlay = dialog;
     planDialogNode = dialog;
     planFocusables = [closeButton, goalInput, maxInput, previewButton, cancelButton, applyButton];
     planState = {
@@ -4054,7 +4141,7 @@ export function mount(root, options = {}) {
   }
 
   function closeLimitsDialog(restoreFocus = true) {
-    if (limitsOverlay && limitsOverlay.parentNode) limitsOverlay.parentNode.removeChild(limitsOverlay);
+    closeModalDialog(limitsOverlay);
     limitsOverlay = null;
     limitsDialogNode = null;
     limitsState = null;
@@ -4079,12 +4166,8 @@ export function mount(root, options = {}) {
     const writable = Boolean(lastModel.writable);
     const supervisorAvailable = supervisorData.length > 0;
     const rows = roleRowsForCurrentRepo(currentSupervisorRow());
-    const overlay = element(doc, "div", "hive-overlay hive-dialog-scrim");
-    overlay.addEventListener("click", (event) => {
-      if (!event || !event.target || event.target === overlay) closeLimitsDialog();
-    });
-
-    const dialog = element(doc, "div", "hive-dialog hive-settings-dialog");
+    const dialog = element(doc, "dialog", "hive-dialog hive-settings-dialog");
+    bindDialogDismiss(dialog, () => closeLimitsDialog());
     setAttr(dialog, "role", "dialog");
     setAttr(dialog, "aria-modal", "true");
     setAttr(dialog, "aria-label", translate("settings.aria"));
@@ -4330,9 +4413,8 @@ export function mount(root, options = {}) {
     body.appendChild(queenSection);
     dialog.appendChild(body);
 
-    overlay.appendChild(dialog);
-    appendPortalOverlay(overlay);
-    limitsOverlay = overlay;
+    showModalDialog(dialog);
+    limitsOverlay = dialog;
     limitsDialogNode = dialog;
     limitsState = {
       repo,
@@ -4620,7 +4702,7 @@ export function mount(root, options = {}) {
   }
 
   function closeAddDialog(restoreFocus = true) {
-    if (addOverlay && addOverlay.parentNode) addOverlay.parentNode.removeChild(addOverlay);
+    closeModalDialog(addOverlay);
     addOverlay = null;
     addDialogNode = null;
     addState = null;
@@ -4655,12 +4737,8 @@ export function mount(root, options = {}) {
     closeAddDialog(false);
     addTriggerButton = trigger || null;
 
-    const overlay = element(doc, "div", "hive-overlay hive-dialog-scrim");
-    overlay.addEventListener("click", (event) => {
-      if (!event || !event.target || event.target === overlay) closeAddDialog();
-    });
-
-    const dialog = element(doc, "div", "hive-dialog hive-add-dialog");
+    const dialog = element(doc, "dialog", "hive-dialog hive-add-dialog");
+    bindDialogDismiss(dialog, () => closeAddDialog());
     setAttr(dialog, "role", "dialog");
     setAttr(dialog, "aria-modal", "true");
     setAttr(dialog, "aria-label", translate("add.dialogTitle"));
@@ -4727,12 +4805,11 @@ export function mount(root, options = {}) {
     foot.appendChild(submitButton);
     dialog.appendChild(foot);
 
-    overlay.appendChild(dialog);
-    appendPortalOverlay(overlay);
-    addOverlay = overlay;
+    showModalDialog(dialog);
+    addOverlay = dialog;
     addDialogNode = dialog;
     addState = {
-      overlay,
+      overlay: dialog,
       dialog,
       title: titleInput,
       role: roleInput,
@@ -4799,7 +4876,10 @@ export function mount(root, options = {}) {
   }
 
   function closeDrawer(restoreFocus = true) {
-    if (drawerNode && drawerNode.parentNode) drawerNode.parentNode.removeChild(drawerNode);
+    if (drawerNode) {
+      if (String(drawerNode.tagName).toLowerCase() === "dialog") closeModalDialog(drawerNode);
+      else if (drawerNode.parentNode) drawerNode.parentNode.removeChild(drawerNode);
+    }
     drawerNode = null;
     drawerState = null;
     if (typeof doc.removeEventListener === "function") {
@@ -4873,12 +4953,8 @@ export function mount(root, options = {}) {
     const repo = lastModel ? lastModel.repo : "";
     const ariaLabel = translate("drawer.cardAria") + " " + (card.title || card.id || translate("card.untitled"));
 
-    const overlay = element(doc, "div", "hive-overlay hive-dialog-scrim hive-card-scrim");
-    overlay.addEventListener("click", (event) => {
-      if (!event || !event.target || event.target === overlay) closeDrawer();
-    });
-
-    const dialog = element(doc, "div", "hive-dialog hive-card-dialog hive-drawer");
+    const dialog = element(doc, "dialog", "hive-dialog hive-card-dialog hive-drawer");
+    bindDialogDismiss(dialog, () => closeDrawer());
     setAttr(dialog, "role", "dialog");
     setAttr(dialog, "aria-modal", "true");
     setAttr(dialog, "aria-label", ariaLabel);
@@ -4948,9 +5024,8 @@ export function mount(root, options = {}) {
       dialog.appendChild(foot);
     }
 
-    overlay.appendChild(dialog);
-    appendPortalOverlay(overlay);
-    drawerNode = overlay;
+    showModalDialog(dialog);
+    drawerNode = dialog;
     drawerState = { kind: "card", card, lane };
     if (typeof doc.addEventListener === "function") {
       doc.addEventListener("keydown", onDrawerKeydown);

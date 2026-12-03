@@ -1646,8 +1646,7 @@ test("card details open in a centered modal and close with Esc, mask or focus re
 
   card.dispatch("click");
   await settle();
-  const scrim = byClass(harness.root, "hive-card-scrim")[0];
-  scrim.dispatch("click", { target: scrim });
+  dialog.dispatch("click", { target: dialog });
   assert.equal(byClass(harness.root, "hive-card-dialog").length, 0);
   assert.equal(harness.doc.activeElement, card, "mask click returns focus to the card");
 

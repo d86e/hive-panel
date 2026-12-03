@@ -743,7 +743,7 @@
   }
 }
 /* DSH design-token bridge. Neutral grayscale fallbacks keep standalone pages readable. */
-.hive, .hive-portal {
+.hive, .hive-portal, .hive-dialog {
   --hive-bg: var(--dsw-alias-bg-base, #fff);
   --hive-bg-layer-1: var(--dsw-alias-bg-layer-1, #fff);
   --hive-bg-layer-2: var(--dsw-alias-bg-layer-2, #fff);
@@ -1033,4 +1033,61 @@
 .hive-portal .hive-settings-tabs { flex-wrap: wrap; }
 .hive-portal .hive-card-actions,
 .hive-portal .hive-settings-form-actions { max-width: 100%; }
+
+/* Native <dialog>: top layer, browser-managed backdrop and focus trap. */
+.hive-dialog,
+.hive-dialog *,
+.hive-dialog *::before,
+.hive-dialog *::after { box-sizing: border-box; }
+
+dialog.hive-dialog {
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  padding: 0;
+  width: min(560px, 100%);
+  max-width: 92vw;
+  max-height: 80vh;
+  overflow: hidden;
+  border: 1px solid var(--hive-line);
+  border-radius: var(--hive-radius-lg);
+  background: var(--hive-bg-layer-2);
+  color: var(--hive-fg);
+  box-shadow: var(--dsw-elevation-panel, 0 12px 32px rgba(0, 0, 0, 0.18));
+  color-scheme: light dark;
+}
+
+dialog.hive-card-dialog { width: min(720px, 92vw); }
+
+dialog.hive-dialog::backdrop {
+  background: var(--dsw-alias-bg-mask-1, rgba(0, 0, 0, 0.24));
+  backdrop-filter: var(--dsw-mask-blur, none);
+}
+
+dialog.hive-dialog .hive-dialog-head,
+dialog.hive-dialog .hive-dialog-body,
+dialog.hive-dialog .hive-dialog-foot { padding-left: 16px; padding-right: 16px; }
+dialog.hive-dialog .hive-dialog-body { width: auto; min-width: 0; max-width: 100%; overflow-x: hidden; }
+dialog.hive-dialog .hive-dialog-body > * { margin-left: 0; margin-right: 0; max-width: 100%; min-width: 0; }
+dialog.hive-dialog .hive-field,
+dialog.hive-dialog .hive-field-row,
+dialog.hive-dialog .hive-settings-section,
+dialog.hive-dialog .hive-settings-tabpanel,
+dialog.hive-dialog .hive-limits-table { width: 100%; max-width: 100%; min-width: 0; margin-left: 0; margin-right: 0; }
+dialog.hive-dialog .hive-field-row > .hive-field { width: auto; flex: 1 1 160px; }
+dialog.hive-dialog .hive-input,
+dialog.hive-dialog .hive-textarea,
+dialog.hive-dialog select { width: 100%; min-width: 0; max-width: 100%; }
+dialog.hive-dialog .hive-limits-row {
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr) 96px 48px 48px 28px;
+}
+dialog.hive-dialog .hive-limits-cell,
+dialog.hive-dialog .hive-limits-role,
+dialog.hive-dialog .hive-dialog-title,
+dialog.hive-dialog .hive-card-subline,
+dialog.hive-dialog .hive-settings-role-name { min-width: 0; overflow-wrap: anywhere; }
+dialog.hive-dialog .hive-dialog-foot { flex-wrap: wrap; }
 
