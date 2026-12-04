@@ -26,6 +26,10 @@
   dialog's last-run block (overlaps, lessons recall, host-only agent chat), the
   real write-mode action set and host-only settings.
 
+### Published
+
+- npm: `@d86e/hive-panel@0.5.0` on 2026-12-04.
+
 ## [0.4.3] - 2026-12-04
 
 ### Fixed
