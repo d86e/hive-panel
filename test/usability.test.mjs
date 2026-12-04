@@ -2185,3 +2185,60 @@ test("long run output scrolls inside the body and keeps run actions in the fixed
   assert.ok(style.textContent.includes("overflow: auto"));
   panel.destroy();
 });
+
+test("5000 cards render a bounded virtual window and reach the last card", async () => {
+  const harness = createHarness();
+  const snapshot = createSnapshot();
+  snapshot.tasks = Array.from({ length: 5000 }, (_, index) => ({
+    id: "t-" + String(index + 1),
+    title: "Task " + String(index + 1),
+    state: "pending",
+    role: "coder",
+    owner: "",
+    scope: ["src/a.js"],
+    reason: "",
+  }));
+  snapshot.stats = { total: 5000, byState: { pending: 5000 }, byRole: { coder: 5000 }, oldestPending: null };
+  const panel = mount(harness.root, {
+    fetch: snapshotFetch(snapshot, async () => response({ ok: true, stdout: "", stderr: "" })),
+    intervalMs: 60000,
+  });
+  await settle();
+
+  const cards = byClass(harness.root, "hive-card");
+  assert.ok(cards.length < 200, "only the virtual window is rendered, got " + String(cards.length));
+  assert.equal(collectText(cards[0]), "Task 1", "the card shows only its title");
+  assert.equal(cards[0].children.length, 1, "the card has only the title child");
+  const firstNode = cards[0];
+  panel.setSnapshot(snapshot);
+  await settle();
+  assert.equal(byClass(harness.root, "hive-card")[0], firstNode, "cards are diffed by id and reused");
+
+  const list = byClass(harness.root, "hive-lane-cards")[0];
+  list.clientHeight = 480;
+  list.scrollTop = 5000 * 28;
+  list.dispatch("scroll");
+  await settle();
+  const tail = byClass(harness.root, "hive-card");
+  assert.ok(tail.length < 200);
+  assert.ok(collectText(tail[tail.length - 1]).includes("Task 5000"));
+  panel.destroy();
+});
+
+test("polling pauses while the document is hidden", async () => {
+  const harness = createHarness();
+  const panel = mount(harness.root, {
+    fetch: snapshotFetch(createSnapshot(), async () => response({ ok: true, stdout: "", stderr: "" })),
+    intervalMs: 60000,
+  });
+  await settle();
+  assert.equal(harness.intervals.length, 1);
+  harness.doc.hidden = true;
+  dispatchDocument(harness.doc, "visibilitychange");
+  assert.equal(harness.cleared.length, 1, "hiding the page clears the poll timer");
+  harness.doc.hidden = false;
+  dispatchDocument(harness.doc, "visibilitychange");
+  await settle();
+  assert.ok(harness.intervals.length > 1, "visibility restores the poll timer");
+  panel.destroy();
+});

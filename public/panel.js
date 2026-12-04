@@ -1985,6 +1985,37 @@ dialog.hive-dialog .hive-dialog-foot { flex: 0 0 auto; }
 dialog.hive-dialog .hive-dialog-body { flex: 1 1 auto; min-height: 0; overflow: auto; }
 .hive-card-run-output { max-height: 20lh; overflow: auto; }
 .hive-card-actions { flex-wrap: wrap; justify-content: flex-end; }
+/* Virtual lanes: fixed 26px cards, 2px gaps, 28px stride. */
+.hive-lane-cards {
+  display: block;
+  flex: 1 1 auto;
+  min-height: 0;
+  padding: 7px;
+  overflow-x: hidden;
+  overflow-y: auto;
+}
+.hive-lane-virtual { position: relative; width: 100%; min-width: 0; }
+.hive-lane-virtual .hive-card {
+  position: absolute;
+  left: 0;
+  right: 0;
+  display: flex;
+  align-items: center;
+  height: 26px;
+  min-height: 26px;
+  padding: 2px 8px;
+  overflow: hidden;
+  border-radius: var(--hive-radius-sm);
+}
+.hive-lane-virtual .hive-card-title {
+  width: 100%;
+  overflow: hidden;
+  font-size: 12px;
+  line-height: 16px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.hive-lane .hive-empty { margin: 0; }
 `;
 
 const LANE_LABEL_KEYS = Object.freeze({
@@ -3471,6 +3502,7 @@ export function mount(root, options = {}) {
   let toastNode = null;
   let stageFilter = "all";
   let stageChipEntries = [];
+  const laneRenderState = new Map();
   let eventsExpanded = false;
   let initBusy = false;
   let initOutput = null;
@@ -5274,6 +5306,15 @@ export function mount(root, options = {}) {
     dialog.appendChild(head);
 
     const body = element(doc, "div", "hive-dialog-body hive-card-body");
+    if (Array.isArray(card.scope) && card.scope.length > 0) {
+      const drawerScopes = element(doc, "div", "hive-scopes");
+      for (const scope of card.scope) {
+        const chip = element(doc, "span", "hive-scope", scope);
+        setAttr(chip, "title", scope);
+        drawerScopes.appendChild(chip);
+      }
+      body.appendChild(drawerScopes);
+    }
     const runActions = [];
     body.appendChild(buildRunSection(card.lastRun, runActions));
     dialog.appendChild(body);
@@ -5931,49 +5972,30 @@ export function mount(root, options = {}) {
     }
   }
 
-  function renderCard(card, lane) {
-    const node = element(doc, "article", "hive-card");
-    setAttr(node, "tabindex", "0");
-    setAttr(node, "role", "button");
-    const openLabel = translate("card.openAria") + " " + (card.title || card.id || translate("card.untitled"));
-    setAttr(node, "aria-label", openLabel);
-    setAttr(node, "title", openLabel);
-
-    node.appendChild(element(doc, "div", "hive-card-title", card.title || translate("card.untitled")));
-
-    const meta = [];
-    if (card.role) meta.push(translate("card.role") + " " + card.role);
-    if (card.owner) meta.push(translate("card.owner") + " " + card.owner);
-    if (meta.length) node.appendChild(element(doc, "div", "hive-card-meta", meta.join(" · ")));
-
-    if (card.scope.length) {
-      const scopes = element(doc, "div", "hive-scopes");
-      for (const scope of card.scope) {
-        const chip = element(doc, "span", "hive-scope", scope);
-        setAttr(chip, "title", scope);
-        scopes.appendChild(chip);
-      }
-      node.appendChild(scopes);
+  function renderCard(card, lane, existing) {
+    const node = existing || element(doc, "article", "hive-card");
+    const title = card.title || translate("card.untitled");
+    if (!existing) {
+      setAttr(node, "tabindex", "0");
+      setAttr(node, "role", "button");
+      node.addEventListener("click", () => {
+        if (node._hiveCard) openDrawer(node._hiveCard, node._hiveLane, node);
+      });
+      node.addEventListener("keydown", (event) => {
+        if (!event || (event.key !== "Enter" && event.key !== " ")) return;
+        if (typeof event.preventDefault === "function") event.preventDefault();
+        if (node._hiveCard) openDrawer(node._hiveCard, node._hiveLane, node);
+      });
+      node._hiveTitle = element(doc, "div", "hive-card-title", "");
+      node.appendChild(node._hiveTitle);
     }
-
-    if (card.reason) {
-      node.appendChild(element(doc, "div", "hive-reason", card.reason));
-    }
-
-    const foot = element(doc, "div", "hive-card-foot");
-    foot.appendChild(element(doc, "span", "hive-card-id", card.id || translate("card.noId")));
-    foot.appendChild(element(doc, "span", "hive-card-state", laneLabel(lane)));
-    node.appendChild(foot);
-
-    node.addEventListener("click", () => openDrawer(card, lane, node));
-    node.addEventListener("keydown", (event) => {
-      if (!event || (event.key !== "Enter" && event.key !== " ")) return;
-      if (typeof event.preventDefault === "function") event.preventDefault();
-      openDrawer(card, lane, node);
-    });
+    node._hiveCard = card;
+    node._hiveLane = lane;
+    node._hiveTitle.textContent = title;
+    setAttr(node, "aria-label", translate("card.openAria") + " " + title);
+    setAttr(node, "title", title);
     return node;
   }
-
   function renderStageChips(model) {
     clearNode(stageChips);
     setAttr(stageChips, "aria-label", translate("board.filtersAria"));
@@ -6014,34 +6036,93 @@ export function mount(root, options = {}) {
     if (lastModel) renderLanes(lastModel);
   }
 
+  const LANE_ROW_HEIGHT = 28;
+  const LANE_ROW_BUFFER = 10;
+  const LANE_VIEWPORT_FALLBACK = 480;
+
+  function createLaneState(lane) {
+    const column = element(doc, "section", "hive-lane hive-lane-" + lane);
+    const head = element(doc, "div", "hive-lane-head");
+    head.appendChild(element(doc, "span", "hive-lane-name", laneLabel(lane)));
+    const count = element(doc, "span", "hive-count", "0");
+    head.appendChild(count);
+    column.appendChild(head);
+
+    const list = element(doc, "div", "hive-lane-cards");
+    const empty = emptyState("—");
+    const inner = element(doc, "div", "hive-lane-virtual");
+    list.appendChild(empty);
+    list.appendChild(inner);
+    column.appendChild(list);
+    lanesNode.appendChild(column);
+
+    const state = { lane, column, list, inner, empty, count, cards: [], visible: new Map() };
+    list.addEventListener("scroll", () => renderLaneVirtual(state));
+    return state;
+  }
+
+  function renderLaneVirtual(state) {
+    const cards = state.cards;
+    const total = cards.length;
+    const row = LANE_ROW_HEIGHT;
+    const viewport =
+      Number.isFinite(state.list.clientHeight) && state.list.clientHeight > 0
+        ? state.list.clientHeight
+        : LANE_VIEWPORT_FALLBACK;
+    const scrollTop = Number(state.list.scrollTop) || 0;
+    const start = Math.max(0, Math.floor(scrollTop / row) - LANE_ROW_BUFFER);
+    const end = Math.min(total, Math.ceil((scrollTop + viewport) / row) + LANE_ROW_BUFFER);
+    const height = total === 0 ? 0 : total * row - 2;
+    setStyle(state.inner, "height", String(height) + "px");
+    state.empty.className = total === 0 ? "hive-empty" : "hive-empty is-hidden";
+
+    const next = new Map();
+    for (let index = start; index < end; index += 1) {
+      const card = cards[index];
+      const key = String(card.id || "idx:" + index);
+      const entry = state.visible.get(key);
+      const node = renderCard(card, state.lane, entry ? entry.node : null);
+      setStyle(node, "top", String(index * row) + "px");
+      if (!entry) state.inner.appendChild(node);
+      next.set(key, { node, index });
+    }
+    for (const [key, entry] of state.visible) {
+      if (!next.has(key) && entry.node.parentNode) entry.node.parentNode.removeChild(entry.node);
+    }
+    state.visible = next;
+    state.count.textContent = String(total);
+  }
+
   function renderLanes(model) {
-    clearNode(lanesNode);
     if (model.initialised === false) {
+      clearNode(lanesNode);
+      laneRenderState.clear();
       boardCount.textContent = "0";
       filterEmpty.textContent = "";
       filterEmpty.className = "hive-filter-empty";
       return;
     }
     boardCount.textContent = String(model.stats.total);
+    const seen = new Set();
     for (const lane of LANE_ORDER) {
       const cards = model.lanes[lane] || [];
+      let state = laneRenderState.get(lane);
+      if (!state) {
+        state = createLaneState(lane);
+        laneRenderState.set(lane, state);
+      }
+      state.cards = cards;
       const classes = ["hive-lane", "hive-lane-" + lane];
       if (cards.length === 0) classes.push("is-empty");
       if (stageFilter !== "all" && stageFilter !== lane) classes.push("is-filtered-out");
-      const column = element(doc, "section", classes.join(" "));
-      const head = element(doc, "div", "hive-lane-head");
-      head.appendChild(element(doc, "span", "hive-lane-name", laneLabel(lane)));
-      head.appendChild(element(doc, "span", "hive-count", String(cards.length)));
-      column.appendChild(head);
-
-      const list = element(doc, "div", "hive-lane-cards");
-      if (cards.length === 0) {
-        list.appendChild(emptyState("—"));
-      } else {
-        for (const card of cards) list.appendChild(renderCard(card, lane));
-      }
-      column.appendChild(list);
-      lanesNode.appendChild(column);
+      state.column.className = classes.join(" ");
+      renderLaneVirtual(state);
+      seen.add(lane);
+    }
+    for (const [lane, state] of laneRenderState) {
+      if (seen.has(lane)) continue;
+      if (state.column.parentNode) state.column.parentNode.removeChild(state.column);
+      laneRenderState.delete(lane);
     }
 
     const visible = stageFilter === "all" ? model.lanes : { [stageFilter]: model.lanes[stageFilter] || [] };
@@ -6239,6 +6320,9 @@ export function mount(root, options = {}) {
       unschedule(timer);
       timer = null;
     }
+    if (typeof doc.removeEventListener === "function") {
+      doc.removeEventListener("visibilitychange", onVisibilityChange);
+    }
     closeHelp(false);
     closePlanDialog(false);
     closeLimitsDialog(false);
@@ -6302,9 +6386,33 @@ export function mount(root, options = {}) {
     }
   }
 
-  timer = schedule(() => {
-    void refresh();
-  }, intervalMs);
+  function stopPolling() {
+    if (timer === null) return;
+    unschedule(timer);
+    timer = null;
+  }
+
+  function startPolling() {
+    if (destroyed || timer !== null || doc.hidden) return;
+    timer = schedule(() => {
+      void refresh();
+    }, intervalMs);
+  }
+
+  function onVisibilityChange() {
+    if (destroyed) return;
+    if (doc.hidden) {
+      stopPolling();
+    } else {
+      startPolling();
+      void refresh();
+    }
+  }
+
+  if (typeof doc.addEventListener === "function") {
+    doc.addEventListener("visibilitychange", onVisibilityChange);
+  }
+  startPolling();
   void refresh();
 
   return { setSnapshot, destroy, refresh, rerender };

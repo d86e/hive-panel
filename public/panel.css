@@ -1097,3 +1097,35 @@ dialog.hive-dialog .hive-dialog-body { flex: 1 1 auto; min-height: 0; overflow: 
 .hive-card-run-output { max-height: 20lh; overflow: auto; }
 .hive-card-actions { flex-wrap: wrap; justify-content: flex-end; }
 
+/* Virtual lanes: fixed 26px cards, 2px gaps, 28px stride. */
+.hive-lane-cards {
+  display: block;
+  flex: 1 1 auto;
+  min-height: 0;
+  padding: 7px;
+  overflow-x: hidden;
+  overflow-y: auto;
+}
+.hive-lane-virtual { position: relative; width: 100%; min-width: 0; }
+.hive-lane-virtual .hive-card {
+  position: absolute;
+  left: 0;
+  right: 0;
+  display: flex;
+  align-items: center;
+  height: 26px;
+  min-height: 26px;
+  padding: 2px 8px;
+  overflow: hidden;
+  border-radius: var(--hive-radius-sm);
+}
+.hive-lane-virtual .hive-card-title {
+  width: 100%;
+  overflow: hidden;
+  font-size: 12px;
+  line-height: 16px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.hive-lane .hive-empty { margin: 0; }
+
