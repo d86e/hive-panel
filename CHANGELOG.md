@@ -1,3 +1,10 @@
+## [0.4.3] - 2026-12-04
+
+### Fixed
+
+- The card drawer keeps its run actions (open agent chat, retry) in a fixed footer, so a
+  long last-run block can no longer push them out of reach.
+
 ## [0.4.2] - 2026-12-04
 
 ### Added
