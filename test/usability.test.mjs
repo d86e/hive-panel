@@ -534,7 +534,7 @@ test("toolbar Pause drives the paused banner and Resume", async () => {
   panel.destroy();
 });
 
-test("agent pills open a raw agent drawer", async () => {
+test("the agent count chip opens a raw agent drawer", async () => {
   const harness = createHarness();
   const panel = mount(harness.root, {
     fetch: snapshotFetch(createSnapshot(), async () => response({ ok: true, stdout: "", stderr: "" })),
@@ -542,13 +542,13 @@ test("agent pills open a raw agent drawer", async () => {
   });
   await settle();
 
-  const pills = byClass(harness.root, "hive-agent-pill");
-  assert.equal(pills.length, 1);
-  assert.ok(pills[0].attributes.title.includes("w1"));
-  assert.ok(pills[0].attributes["aria-label"].includes("w1"));
-  pills[0].dispatch("click");
+  assert.equal(byClass(harness.root, "hive-agents-strip").length, 0, "the old agents strip is gone");
+  const chip = byClass(harness.root, "hive-agent-count")[0];
+  assert.ok(chip.attributes.title.includes("w1"));
+  assert.ok(chip.attributes["aria-label"].includes("w1"));
+  chip.dispatch("click");
   const drawer = byClass(harness.root, "hive-drawer")[0];
-  assert.ok(drawer, "clicking an agent pill should open the drawer");
+  assert.ok(drawer, "clicking the agent chip should open the drawer");
   assert.ok(collectText(drawer).includes('"agent": "w1"'));
   assert.ok(collectText(drawer).includes('"task": "t-1"'));
 
@@ -1954,11 +1954,8 @@ test("a failed board read shows its diagnostic instead of the empty agents state
   });
   await settle();
 
-  const error = byClass(harness.root, "hive-agents-error")[0];
-  assert.ok(error, "the agents strip must show the board diagnostic");
-  assert.ok(collectText(error).includes("hive board exited 127"), "the diagnostic keeps the CLI failure");
-  assert.ok(collectText(error).includes("hive-consensus"), "the diagnostic keeps the command name");
-  assert.equal(error.attributes.title, snapshot.boardError, "the full diagnostic is available as a tooltip");
+  const chip = byClass(harness.root, "hive-agent-count")[0];
+  assert.equal(chip.attributes.title, snapshot.boardError, "the chip tooltip keeps the board diagnostic");
   assert.equal(byClass(harness.root, "hive-agents-empty").length, 0, "a failed board read is not reported as No agents yet");
   panel.destroy();
 });

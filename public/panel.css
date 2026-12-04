@@ -1128,3 +1128,6 @@ dialog.hive-dialog .hive-dialog-body { flex: 1 1 auto; min-height: 0; overflow: 
   white-space: nowrap;
 }
 
+.hive-agent-count { font: inherit; cursor: pointer; }
+.hive-agent-count:disabled { cursor: default; }
+

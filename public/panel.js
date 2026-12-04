@@ -2015,6 +2015,8 @@ dialog.hive-dialog .hive-dialog-body { flex: 1 1 auto; min-height: 0; overflow: 
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+.hive-agent-count { font: inherit; cursor: pointer; }
+.hive-agent-count:disabled { cursor: default; }
 `;
 
 const LANE_LABEL_KEYS = Object.freeze({
@@ -3558,7 +3560,11 @@ export function mount(root, options = {}) {
   const statsNode = element(doc, "div", "hive-stats");
   bar.appendChild(statsNode);
 
-  const agentsCount = element(doc, "span", "hive-stat hive-agent-count", "");
+  const agentsCount = element(doc, "button", "hive-stat hive-agent-count");
+  setAttr(agentsCount, "type", "button");
+  agentsCount.addEventListener("click", () => {
+    if (agentsCount._agent) openAgentDrawer(agentsCount._agent);
+  });
   bar.appendChild(agentsCount);
 
   const queenBadge = element(doc, "span", "hive-queen-badge is-hidden", "");
@@ -3668,14 +3674,6 @@ export function mount(root, options = {}) {
   initPane.appendChild(initCard);
   main.appendChild(initPane);
 
-  // Agents strip.
-  const agentsStrip = element(doc, "section", "hive-agents-strip");
-  setAttr(agentsStrip, "aria-label", translate("pane.agents"));
-  const agentsLabel = element(doc, "span", "hive-strip-label", "");
-  agentsStrip.appendChild(agentsLabel);
-  const agentPills = element(doc, "div", "hive-agent-pills");
-  agentsStrip.appendChild(agentPills);
-
   // Board pane.
   const boardPane = element(doc, "section", "hive-pane hive-board");
   const stage = element(doc, "div", "hive-stage");
@@ -3712,7 +3710,6 @@ export function mount(root, options = {}) {
   frame.appendChild(bar);
   frame.appendChild(freezeSlot);
   frame.appendChild(queenHint);
-  frame.appendChild(agentsStrip);
   frame.appendChild(main);
   frame.appendChild(eventsDrawer);
 
@@ -3803,9 +3800,7 @@ export function mount(root, options = {}) {
     setAttr(actionsNode, "aria-label", translate("actions.aria"));
     setAttr(helpButton, "title", translate("menu.open"));
     setAttr(helpButton, "aria-label", translate("menu.open"));
-    setAttr(agentsStrip, "aria-label", translate("pane.agents"));
     setAttr(stageChips, "aria-label", translate("board.filtersAria"));
-    agentsLabel.textContent = translate("pane.agents");
     eventsLabel.textContent = translate("pane.events");
     const eventsToggleLabel = eventsExpanded ? translate("events.collapse") : translate("events.showAll");
     setAttr(eventsToggle, "title", eventsToggleLabel);
@@ -5910,57 +5905,25 @@ export function mount(root, options = {}) {
   }
 
   function renderAgents(model) {
-    clearNode(agentPills);
     if (model.initialised === false) {
       agentsCount.className = "hive-stat hive-agent-count is-hidden";
       agentsCount.textContent = translate("pane.agents") + " 0";
+      agentsCount._agent = null;
+      agentsCount.disabled = true;
       return;
     }
+    const count = model.agents.length;
     agentsCount.className = "hive-stat hive-agent-count";
-    agentsCount.textContent = translate("pane.agents") + " " + String(model.agents.length);
-    // A failed board read must never look like an idle swarm: show the CLI
-    // diagnostic in the strip instead of the "no agents" empty state.
-    if (model.boardError) {
-      const error = element(
-        doc,
-        "span",
-        "hive-agents-error",
-        summarizeActionOutput(model.boardError, 400) || model.boardError,
-      );
-      setAttr(error, "title", model.boardError);
-      setAttr(error, "role", "status");
-      agentPills.appendChild(error);
-    }
-    if (model.agents.length === 0) return;
-    for (const agent of model.agents) {
-      const name = agent.agent || translate("agent.unknown");
-      const task = agent.task || translate("agent.idle");
-      const pill = element(doc, "button", "hive-agent-pill");
-      setAttr(pill, "type", "button");
-      const label =
-        translate("agents.openAria") +
-        " " +
-        name +
-        " · " +
-        (agent.state || translate("agent.idle")) +
-        " · " +
-        task;
-      setAttr(pill, "title", label);
-      setAttr(pill, "aria-label", label);
-
-      pill.appendChild(element(doc, "span", "hive-agent-pill-name", name));
-      const dot = element(doc, "span", "hive-dot is-" + safeClassToken(agent.state));
-      setAttr(dot, "title", agent.state || translate("agent.idle"));
-      pill.appendChild(dot);
-      const taskNode = element(doc, "span", "hive-agent-pill-task", task);
-      setAttr(taskNode, "title", task);
-      pill.appendChild(taskNode);
-
-      pill.addEventListener("click", () => {
-        openAgentDrawer(agent);
-      });
-      agentPills.appendChild(pill);
-    }
+    agentsCount.textContent = translate("pane.agents") + " " + String(count);
+    const first = count > 0 ? model.agents[0] : null;
+    agentsCount._agent = first;
+    agentsCount.disabled = !first;
+    const message = first
+      ? translate("agents.openAria") + " " + (first.agent || translate("agent.unknown"))
+      : translate("pane.agents");
+    const label = model.boardError || message;
+    setAttr(agentsCount, "title", label);
+    setAttr(agentsCount, "aria-label", label);
   }
 
   function renderCard(card, lane, existing) {
