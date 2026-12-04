@@ -2072,7 +2072,6 @@ export const messages = Object.freeze({
     "stats.byRoleTitle": "by role: ",
     "status.actionFailed": "action failed",
     "status.disconnected": "disconnected",
-    "agents.empty": "No agents yet.",
     "agents.openAria": "Open agent",
     "agent.idle": "idle",
     "agent.task": "task",
@@ -2230,7 +2229,7 @@ export const messages = Object.freeze({
     "help.action.unfreeze": "Resume: agents can claim pending tasks again.",
     "help.action.add": "New task: create a pending task with a role and file scope.",
     "help.action.plan": "Set the Queen a goal: split a goal into tasks, preview the plan, then write it to the board.",
-    "help.action.claim": "Claim: lease a pending task for an agent.",
+    "help.action.claim": "Claim: take a pending task for an agent; the claim lasts 5 minutes.",
     "help.action.done": "Done: mark a claimed task complete, optionally with a commit sha.",
     "help.action.fail": "Fail: mark a claimed task failed and record the reason.",
     "help.action.retry": "Retry: put a failed task back in the queue.",
@@ -2314,7 +2313,6 @@ export const messages = Object.freeze({
     "stats.byRoleTitle": "按角色：",
     "status.actionFailed": "操作失败",
     "status.disconnected": "连接断开",
-    "agents.empty": "后台暂无智能体。",
     "agents.openAria": "打开智能体",
     "agent.idle": "空闲",
     "agent.task": "任务",
@@ -2472,7 +2470,7 @@ export const messages = Object.freeze({
     "help.action.unfreeze": "恢复：恢复认领，智能体可以继续接取待办任务。",
     "help.action.add": "新建任务：添加一条带角色和文件范围的待办任务。",
     "help.action.plan": "给女王设目标：让女王把目标拆成任务计划，预览后再写入看板。",
-    "help.action.claim": "认领：以某个智能体的名义短期租下这条待办任务。",
+    "help.action.claim": "认领：以某个智能体的名义接取一条待办任务，认领有效期 5 分钟。",
     "help.action.done": "完成：把已认领的任务标为完成，可选填写提交 SHA。",
     "help.action.fail": "标记失败：把已认领的任务标为失败，并写明原因。",
     "help.action.retry": "重试：把失败或受阻的任务放回队列。",
@@ -3560,6 +3558,9 @@ export function mount(root, options = {}) {
   const statsNode = element(doc, "div", "hive-stats");
   bar.appendChild(statsNode);
 
+  const agentsCount = element(doc, "span", "hive-stat hive-agent-count", "");
+  bar.appendChild(agentsCount);
+
   const queenBadge = element(doc, "span", "hive-queen-badge is-hidden", "");
   bar.appendChild(queenBadge);
 
@@ -3672,18 +3673,11 @@ export function mount(root, options = {}) {
   setAttr(agentsStrip, "aria-label", translate("pane.agents"));
   const agentsLabel = element(doc, "span", "hive-strip-label", "");
   agentsStrip.appendChild(agentsLabel);
-  const agentsCount = element(doc, "span", "hive-count", "0");
-  agentsStrip.appendChild(agentsCount);
   const agentPills = element(doc, "div", "hive-agent-pills");
   agentsStrip.appendChild(agentPills);
 
   // Board pane.
   const boardPane = element(doc, "section", "hive-pane hive-board");
-  const boardHead = element(doc, "div", "hive-pane-head");
-  const boardLabel = element(doc, "span", null, "");
-  boardHead.appendChild(boardLabel);
-  const boardCount = element(doc, "span", "hive-count", "0");
-  boardHead.appendChild(boardCount);
   const stage = element(doc, "div", "hive-stage");
   const stageChips = element(doc, "div", "hive-stage-chips");
   setAttr(stageChips, "aria-label", translate("board.filtersAria"));
@@ -3692,7 +3686,6 @@ export function mount(root, options = {}) {
   stage.appendChild(stageChips);
   stage.appendChild(filterEmpty);
   stage.appendChild(lanesNode);
-  boardPane.appendChild(boardHead);
   boardPane.appendChild(stage);
   main.appendChild(boardPane);
 
@@ -3813,7 +3806,6 @@ export function mount(root, options = {}) {
     setAttr(agentsStrip, "aria-label", translate("pane.agents"));
     setAttr(stageChips, "aria-label", translate("board.filtersAria"));
     agentsLabel.textContent = translate("pane.agents");
-    boardLabel.textContent = translate("pane.board");
     eventsLabel.textContent = translate("pane.events");
     const eventsToggleLabel = eventsExpanded ? translate("events.collapse") : translate("events.showAll");
     setAttr(eventsToggle, "title", eventsToggleLabel);
@@ -5920,10 +5912,12 @@ export function mount(root, options = {}) {
   function renderAgents(model) {
     clearNode(agentPills);
     if (model.initialised === false) {
-      agentsCount.textContent = "0";
+      agentsCount.className = "hive-stat hive-agent-count is-hidden";
+      agentsCount.textContent = translate("pane.agents") + " 0";
       return;
     }
-    agentsCount.textContent = String(model.agents.length);
+    agentsCount.className = "hive-stat hive-agent-count";
+    agentsCount.textContent = translate("pane.agents") + " " + String(model.agents.length);
     // A failed board read must never look like an idle swarm: show the CLI
     // diagnostic in the strip instead of the "no agents" empty state.
     if (model.boardError) {
@@ -5937,12 +5931,7 @@ export function mount(root, options = {}) {
       setAttr(error, "role", "status");
       agentPills.appendChild(error);
     }
-    if (model.agents.length === 0) {
-      if (!model.boardError) {
-        agentPills.appendChild(element(doc, "span", "hive-agents-empty", translate("agents.empty")));
-      }
-      return;
-    }
+    if (model.agents.length === 0) return;
     for (const agent of model.agents) {
       const name = agent.agent || translate("agent.unknown");
       const task = agent.task || translate("agent.idle");
@@ -6120,12 +6109,10 @@ export function mount(root, options = {}) {
     if (model.initialised === false) {
       clearNode(lanesNode);
       laneRenderState.clear();
-      boardCount.textContent = "0";
       filterEmpty.textContent = "";
       filterEmpty.className = "hive-filter-empty";
       return;
     }
-    boardCount.textContent = String(model.stats.total);
     const seen = new Set();
     for (const lane of LANE_ORDER) {
       const cards = [...(model.lanes[lane] || [])].sort(compareCardsNewestFirst);

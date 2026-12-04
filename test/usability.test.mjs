@@ -251,8 +251,9 @@ test("all action buttons expose dictionary tooltips and aria-labels", async () =
 
   assert.equal(byClass(harness.root, "hive-brand").length, 0, "the header starts at the repository path");
   assert.ok(byClass(harness.root, "hive-ident")[0].children[0].className.includes("hive-repo"));
-  assert.equal(byClass(harness.root, "hive-stat").length, 1, "task counts share one chip");
-  assert.ok(collectText(byClass(harness.root, "hive-stat")[0]).includes("tasks"));
+  const statsGroup = byClass(harness.root, "hive-stats")[0];
+  assert.equal(byClass(statsGroup, "hive-stat").length, 1, "task counts share one chip");
+  assert.ok(collectText(byClass(statsGroup, "hive-stat")[0]).includes("tasks"));
   const toolbar = byClass(harness.root, "hive-actions")[0];
   assert.ok(toolbar, "toolbar should render");
   const toolbarButtons = toolbar.children.filter((node) => node.tagName === "BUTTON");
@@ -2263,5 +2264,25 @@ test("lanes sort by stateChangedAt with updatedAt and createdAt fallbacks", asyn
   await settle();
   const titles = byClass(harness.root, "hive-card").map((card) => collectText(card));
   assert.deepEqual(titles, ["New", "Updated", "Created", "Old"]);
+  panel.destroy();
+});
+
+test("top chips order tasks, agents and queen without an agents empty state", async () => {
+  const harness = createHarness();
+  const snapshot = createSnapshot();
+  snapshot.board = [];
+  snapshot.queen = { active: true, source: "auto", repo: snapshot.repo };
+  const panel = mount(harness.root, {
+    fetch: snapshotFetch(snapshot, async () => response({ ok: true, stdout: "", stderr: "" })),
+    intervalMs: 60000,
+  });
+  await settle();
+  const bar = byClass(harness.root, "hive-bar")[0];
+  const stats = bar.children.findIndex((child) => child.className.includes("hive-stats"));
+  const agents = bar.children.findIndex((child) => child.className.includes("hive-agent-count"));
+  const queen = bar.children.findIndex((child) => child.className.includes("hive-queen-badge"));
+  assert.ok(stats >= 0 && agents > stats && queen > agents, "chips are ordered tasks, agents, queen");
+  assert.equal(byClass(harness.root, "hive-agents-empty").length, 0);
+  assert.ok(collectText(byClass(bar, "hive-agent-count")[0]).includes("agents 0"));
   panel.destroy();
 });

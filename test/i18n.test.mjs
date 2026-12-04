@@ -159,6 +159,9 @@ test("en and zh dictionaries carry the same keys", () => {
   assert.equal(messages.zh["help.action.remove"], "永久删除这张任务；已认领的任务需要先释放或重开。");
   assert.equal(messages.zh["toast.pickupHint"], "supervisor 会自动接任务。");
   assert.ok(!messages.en["help.action.remove"].toLowerCase().includes("card"));
+  assert.ok(!/lease/i.test(messages.en["help.action.claim"]), "the claim help must not describe a lease");
+  assert.equal(messages.zh["help.action.claim"], "认领：以某个智能体的名义接取一条待办任务，认领有效期 5 分钟。");
+  assert.ok(!/租/.test(messages.zh["help.action.claim"]), "the zh claim help must not describe a lease");
   assert.equal(messages.zh["help.queen"], "女王模式");
   assert.equal(messages.zh["help.queenDesc"], "在对话框输入 /queen off 退出女王模式，退出后本会话恢复普通编码模式。");
   assert.equal(messages.en["help.queenDesc"], "Type /queen off in the chat box to leave Queen mode; this session then returns to normal coding mode.");
@@ -178,7 +181,6 @@ test("en and zh dictionaries carry the same keys", () => {
   assert.equal(messages.en["action.add"], "New task");
   assert.equal(messages.zh["help.readOnly"], "面板以只读启动，加 --write 才有写操作按钮。");
   assert.equal(messages.zh["action.plan"], "给女王设目标");
-  assert.equal(messages.zh["agents.empty"], "后台暂无智能体。");
   assert.equal(messages.zh["queen.takeover"], "让女王接管");
   assert.equal(messages.zh["action.run"], undefined);
   assert.equal(messages.zh["help.action.run"], undefined);
@@ -188,12 +190,10 @@ test("en and zh dictionaries carry the same keys", () => {
   assert.ok(!zhText.includes("工蜂"), "zh copy must not use 工蜂");
   assert.ok(!zhText.includes("代理"), "zh copy must not use 代理");
   assert.ok(!zhText.includes("蜂皇"), "zh copy must not use 蜂皇");
-  assert.equal(messages.zh["agents.empty"], "后台暂无智能体。");
   const enText = Object.values(messages.en).join("\n");
   assert.ok(/agent/i.test(enText), "en copy must use Agent");
   assert.ok(!/worker/i.test(enText), "en copy must not use Worker");
   assert.equal(messages.en["pane.agents"], "agents");
-  assert.equal(messages.en["agents.empty"], "No agents yet.");
   assert.equal(messages.zh["drawer.lastRun"], "最近一次执行");
   assert.equal(messages.zh["drawer.noRuns"], "还没有执行记录");
   assert.equal(messages.zh["drawer.copyOutput"], "复制输出");
