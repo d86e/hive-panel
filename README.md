@@ -5,7 +5,7 @@
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 [![npm](https://img.shields.io/npm/v/@d86e/hive-panel?style=flat-square&logo=npm&color=cb3837)](https://www.npmjs.com/package/@d86e/hive-panel)
 
-**A standalone browser board for a Hive swarm: who is online, what each agent is doing, every task lane, and the event tail — served from the refs and files the tools already write.**
+**A standalone browser board for a Hive swarm: who is online, what each agent is doing, the four task lanes, and the event tail — served from the refs and files the tools already write.**
 
 > zero dependencies · one local HTTP server, bound to 127.0.0.1 · no database
 
@@ -17,7 +17,8 @@ npx @d86e/hive-panel --repo /path/to/repo
 ```
 
 `--repo` defaults to the current directory and `--port` defaults to `7717`. The
-server binds `127.0.0.1` only and is read-only without `--write`.
+server binds `127.0.0.1` only and is read-only without `--write`. Node.js 22.19 or
+newer is required.
 
 If `7717` is already taken the server exits with a one-line message instead of a
 stack trace. Ask the OS for a free port and read the real one from the startup
@@ -36,11 +37,14 @@ node bin/hive-panel.js --repo .
 ```
 
 If the Hive CLIs are not on PATH, point at them with the env vars (no file
-needs editing; `git` is resolved from PATH and the port bind is IPv4 loopback only):
+needs editing; `git` is resolved from PATH and the port bind is IPv4 loopback
+only). `HIVE_RUN_BIN` backs the plan/run actions and `MOC_BIN` backs commit:
 
 ```bash
 HIVE_TASKS_BIN=/path/to/hive-tasks/bin/hive-tasks.js \
 HIVE_BIN=/path/to/hive-consensus/bin/hive.js \
+HIVE_RUN_BIN=/path/to/hive-run/bin/hive-run.js \
+MOC_BIN=/path/to/moc/bin/moc.js \
 npx @d86e/hive-panel --repo .
 ```
 
@@ -60,12 +64,26 @@ CI, or a second browser tab. The two share only the repository — the refs and
 
 | Column | Source |
 | --- | --- |
-| Agents | `hive board --json` (state, current card, files, last seen) |
-| Tasks | `hive-tasks list --json`, split into pending / claimed / done / failed |
-| Events | the last 80 lines of `.hive/events.jsonl` |
-| Header | mode (free / freeze) and `hive-tasks stats --json` |
+| Agents | `hive board --json` (state, current task, files, last seen; click a pill for the raw record) |
+| Tasks | `hive-tasks list --json`, split into four lanes: pending / claimed / done / failed |
+| Events | the newest 80 lines of `.hive/events.jsonl` (three shown until expanded) |
+| Header | repository path, mode (free / freeze), the task/agent counters and `hive-tasks stats --json` |
 
-The page polls `/api/snapshot` every 3 seconds. One process serves one repository.
+Wide boards lay the four lanes out side by side; narrower boards switch to state
+chips plus a single list. Each lane is newest first by the time the task entered
+that state (`stateChangedAt`, falling back to `updatedAt` and then `createdAt`),
+and only a virtualized window of rows is in the DOM, so thousands of tasks stay
+responsive. A lane row shows just the task title.
+
+Click a task for its dialog: id, role, state and file scopes, the last run
+(status, agent, timestamps, short commit, the agent output with a copy button,
+"Also writing" overlaps from hive-consensus announcements, and the "Read N
+lessons" memory-recall line), and the actions for its state. A host that can
+navigate agent sessions also gets "Open agent chat" in the last-run block; the
+standalone page does not.
+
+The page polls `/api/snapshot` every 3 seconds and pauses while the tab is
+hidden. One process serves one repository.
 
 ## When the repository is not initialised
 
@@ -82,12 +100,13 @@ initialised" to ready without treating it as an error.
 npx @d86e/hive-panel --repo /path/to/repo --write
 ```
 
-Adds a freeze toggle, `New task` (add), `Give the Queen a goal` (plan),
-`Commit`, and per-card actions (claim / done / fail / retry / delete), backed by
-`/api/actions/*` for every CLI verb the panel knows. Each action is a fixed argv
-builder — nothing else is callable. The page still only reads: it posts, then
-polls. Deleting is a red button in the card drawer behind a second confirmation;
-a claimed card keeps the button disabled (release or reopen it first).
+Adds a `Pause` / `Resume` toggle, `New task` (add), `Give the Queen a goal`
+(plan), and task actions in the detail dialog (claim / done / fail / retry /
+delete), backed by `/api/actions/*` for every CLI verb the panel knows. Each
+action is a fixed argv builder — nothing else is callable. The page still only
+reads: it posts, then polls. The goal dialog previews the plan before writing it.
+Delete is a red button in the dialog footer behind a confirmation; a claimed
+task keeps it disabled until the task is done or failed.
 
 The goal dialog's **Max tasks** field defaults to `50`; set it to `0` for no limit
 (the value is passed to `--max-cards` unchanged).
@@ -99,7 +118,7 @@ GET  /api/snapshot   -> { at, repo, initialised, mode, board, tasks, stats, even
 GET  /api/health     -> { ok, repo, port, pid }
 GET  /api/actions    -> { writable, actions: [...] }
 POST /api/actions/<name>   the table in SPEC.md
-POST /api/mode       { mode, reason }
+POST /api/mode       { mode }
 POST /api/retry      { id }
 GET  /                -> the page
 ```
@@ -119,7 +138,7 @@ GET  /                -> the page
 
 ## Design
 
-- Read-only by default: the page never claims, completes or edits a card; writes
+- Read-only by default: the page never claims, completes or edits a task; writes
   are opt-in with `--write` and go through the fixed action table.
 - Contract-only: it shells out to the documented CLIs and never imports the
   core. A missing CLI degrades to empty data instead of failing the page.
@@ -132,7 +151,14 @@ GET  /                -> the page
   network; put an authenticating reverse proxy in front if you really need
   remote access.
 - One repository per process and one port per process.
-- The agents column needs `hive-consensus` installed.
+- Virtualization bounds the DOM only: every snapshot still runs the Hive CLIs and
+  parses the whole `hive-tasks list --json` payload.
+- The agents strip needs `hive board --json`, i.e. `HIVE_BIN`; without it the
+  strip stays empty.
+- Host-only surfaces: the settings gear (agent concurrency, add role), the
+  supervisor strip, the Queen badge/notice and "Open agent chat" need the DSH
+  host bridge (`/api/hive-runner` plus host actions). The standalone server does
+  not implement them.
 - Polling, not streaming; 3 seconds is fine for a swarm.
 
 ## License

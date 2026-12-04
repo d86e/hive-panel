@@ -1,3 +1,5 @@
+# Changelog
+
 ## [0.5.0] - 2026-12-04
 
 ### Changed
@@ -19,6 +21,10 @@
 
 - SPEC, README and README.zh-CN describe the 50 default and the 0 = unlimited
   contract.
+- README, README.zh-CN and SPEC now match the current board: the virtualized
+  four-lane task board, newest-first state order, title-only lane rows, the task
+  dialog's last-run block (overlaps, lessons recall, host-only agent chat), the
+  real write-mode action set and host-only settings.
 
 ## [0.4.3] - 2026-12-04
 
@@ -115,6 +121,11 @@
 
 ### Added
 
+- The card drawer gains a red "Delete task" button with a second confirmation. It calls
+  the host's `remove` action (`hive tasks rm <id>`) and closes the drawer on success,
+  with the stderr summary shown when the CLI refuses. A claimed card's button renders
+  disabled with a "release or reopen it first" hint, because the panel never sends
+  `--force`; a read-only panel hides the button entirely.
 - Card delete action with a confirmation step, and role descriptions in the roles editor.
 - Card details open in a centered modal instead of a side drawer; the new-task form is
   fixed (values survive validation errors) and the task cap is labelled "Max tasks".
@@ -124,16 +135,6 @@
 ### Fixed
 
 - Settings action buttons are aligned with the rest of the toolbar.
-
-## [Unreleased]
-
-### Added
-
-- The card drawer gains a red "Delete task" button with a second confirmation. It calls
-  the host's `remove` action (`hive tasks rm <id>`) and closes the drawer on success,
-  with the stderr summary shown when the CLI refuses. A claimed card's button renders
-  disabled with a "release or reopen it first" hint, because the panel never sends
-  `--force`; a read-only panel hides the button entirely.
 
 ### Published
 
@@ -146,8 +147,6 @@
 - The queen notice is dismissible permanently per repository (localStorage). The banner
   no longer carries the `/queen off` button; the exit instructions moved into the
   `...` menu.
-
-# Changelog
 
 ### Published
 
