@@ -2234,7 +2234,7 @@ export const messages = Object.freeze({
     "help.action.done": "Done: mark a claimed task complete, optionally with a commit sha.",
     "help.action.fail": "Fail: mark a claimed task failed and record the reason.",
     "help.action.retry": "Retry: put a failed task back in the queue.",
-    "help.action.remove": "Delete this task card permanently. A claimed task has to be released or reopened first.",
+    "help.action.remove": "Delete this task permanently. A claimed task has to be released or reopened first.",
     "plan.dialogTitle": "Set the Queen a goal",
     "plan.dialogAria": "Plan tasks from a goal",
     "plan.goal": "Goal",
@@ -2476,7 +2476,7 @@ export const messages = Object.freeze({
     "help.action.done": "完成：把已认领的任务标为完成，可选填写提交 SHA。",
     "help.action.fail": "标记失败：把已认领的任务标为失败，并写明原因。",
     "help.action.retry": "重试：把失败或受阻的任务放回队列。",
-    "help.action.remove": "永久删除这张任务卡；已认领的任务需要先释放或重开。",
+    "help.action.remove": "永久删除这张任务；已认领的任务需要先释放或重开。",
     "plan.dialogTitle": "给女王设目标",
     "plan.dialogAria": "按目标规划任务",
     "plan.goal": "目标",
@@ -2512,7 +2512,7 @@ export const messages = Object.freeze({
     "toast.dismiss": "关闭",
     "toast.planWritten": "任务已写入",
     "toast.taskRemoved": "任务已删除",
-    "toast.pickupHint": "supervisor 会自动接卡。",
+    "toast.pickupHint": "supervisor 会自动接任务。",
   }),
 });
 
