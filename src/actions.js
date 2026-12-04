@@ -20,7 +20,8 @@ const ACTIONS = {
     if (p.priority) args.push("--priority", String(p.priority));
     return args;
   },
-  plan: (p) => ["plan", "--goal", String(p.goal || ""), "--max-cards", String(p.maxCards || 8), ...(p.apply ? ["--apply"] : [])],
+  // maxCards 0 means unlimited; it must reach argv unchanged, so no truthiness default.
+  plan: (p) => ["plan", "--goal", String(p.goal || ""), "--max-cards", String(p.maxCards ?? 50), ...(p.apply ? ["--apply"] : [])],
   claim: (p) => ["claim", String(p.id), "--agent", String(p.agent || "panel"), "--ttl", String(p.ttl || "5m")],
   done: (p) => ["done", String(p.id), ...(p.sha ? ["--sha", String(p.sha)] : []), ...(p.verdict ? ["--verdict", String(p.verdict)] : [])],
   fail: (p) => ["fail", String(p.id), "--reason", String(p.reason || "failed from panel")],

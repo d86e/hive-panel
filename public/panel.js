@@ -1,4 +1,4 @@
-// Hive panel — zero-dependency ESM renderer for hive-panel 0.3.2 snapshots.
+// Hive panel — zero-dependency ESM renderer for hive-panel 0.5.0 snapshots.
 // User-provided values are always written with textContent; no raw HTML is assigned.
 //
 // Visible copy is translated through the built-in \`messages\` dictionaries
@@ -35,7 +35,8 @@ const ACTION_META = Object.freeze({
   remove: { labelKey: "action.remove", helpKey: "help.action.remove" },
 });
 
-const MIN_PLAN_CARDS = 1;
+const MIN_PLAN_CARDS = 0;
+const DEFAULT_PLAN_CARDS = 50;
 
 const PANEL_STYLES = `.hive { position: relative; }
 
@@ -2209,7 +2210,7 @@ export const messages = Object.freeze({
     "plan.goal": "Goal",
     "plan.goalHint": "Describe the outcome; the Queen will split it into tasks.",
     "plan.maxCards": "Max tasks",
-    "plan.maxCardsHint": "1+",
+    "plan.maxCardsHint": "0 = no limit",
     "plan.preview": "Preview plan",
     "plan.previewAria": "Ask the Queen to draft a task plan without writing it",
     "plan.previewing": "Planning…",
@@ -2229,7 +2230,7 @@ export const messages = Object.freeze({
     "plan.deps": "deps",
     "plan.none": "—",
     "plan.goalRequired": "Enter a goal first.",
-    "plan.maxInvalid": "Max tasks must be a positive whole number.",
+    "plan.maxInvalid": "Max tasks must be a whole number of 0 or more (0 = no limit).",
     "plan.previewFirst": "Preview the plan before writing tasks.",
     "plan.previewFailed": "Could not read the plan.",
     "plan.applyHint": "The preview is read-only; writing calls plan again with apply=true.",
@@ -2451,7 +2452,7 @@ export const messages = Object.freeze({
     "plan.goal": "目标",
     "plan.goalHint": "描述想达成的结果，女王会把它拆成任务。",
     "plan.maxCards": "最大任务数",
-    "plan.maxCardsHint": "至少 1",
+    "plan.maxCardsHint": "0 = 不限",
     "plan.preview": "预览计划",
     "plan.previewAria": "让女王先给出任务计划，不写入看板",
     "plan.previewing": "规划中…",
@@ -2471,7 +2472,7 @@ export const messages = Object.freeze({
     "plan.deps": "依赖",
     "plan.none": "—",
     "plan.goalRequired": "请先填写目标。",
-    "plan.maxInvalid": "最大任务数必须是正整数。",
+    "plan.maxInvalid": "最大任务数必须是 0 或更大的整数。",
     "plan.previewFirst": "请先预览计划，再写入任务。",
     "plan.previewFailed": "无法解析计划。",
     "plan.applyHint": "预览不会写入；写入时会带 apply=true 再调用一次 plan。",
@@ -4163,7 +4164,7 @@ export function mount(root, options = {}) {
     setAttr(maxInput, "min", String(MIN_PLAN_CARDS));
     setAttr(maxInput, "step", "1");
     setAttr(maxInput, "aria-label", translate("plan.maxCards"));
-    maxInput.value = "8";
+    maxInput.value = String(DEFAULT_PLAN_CARDS);
     maxField.appendChild(maxInput);
     maxField.appendChild(element(doc, "span", "hive-field-hint", translate("plan.maxCardsHint")));
     row.appendChild(maxField);
@@ -4221,7 +4222,7 @@ export function mount(root, options = {}) {
       cards: [],
       previewed: false,
       goal: "",
-      maxCards: 8,
+      maxCards: DEFAULT_PLAN_CARDS,
       token: 0,
       busy: false,
       nodes: {
@@ -4807,17 +4808,24 @@ export function mount(root, options = {}) {
     }
   }
 
+  /** Read the Max tasks field: a whole number >= 0 (0 = unlimited), or null when invalid. */
+  function readPlanMaxCards(state) {
+    const raw = fieldValue(state.nodes.maxCards).trim();
+    const maxCards = Number(raw);
+    return raw !== "" && Number.isSafeInteger(maxCards) && maxCards >= MIN_PLAN_CARDS ? maxCards : null;
+  }
+
   async function previewPlan() {
     const state = planState;
     if (!state || state.busy) return;
     const goal = fieldValue(state.nodes.goal).trim();
-    const maxCards = Number(fieldValue(state.nodes.maxCards));
+    const maxCards = readPlanMaxCards(state);
     if (!goal) {
       setPlanError(state, translate("plan.goalRequired"));
       focusNode(state.nodes.goal);
       return;
     }
-    if (!Number.isInteger(maxCards) || maxCards < MIN_PLAN_CARDS) {
+    if (maxCards === null) {
       setPlanError(state, translate("plan.maxInvalid"));
       focusNode(state.nodes.maxCards);
       return;
@@ -4860,12 +4868,12 @@ export function mount(root, options = {}) {
     const state = planState;
     if (!state || state.busy) return;
     const goal = fieldValue(state.nodes.goal).trim();
-    const maxCards = Number(fieldValue(state.nodes.maxCards));
+    const maxCards = readPlanMaxCards(state);
     if (!state.previewed || state.cards.length === 0) {
       setPlanError(state, translate("plan.previewFirst"));
       return;
     }
-    if (!Number.isInteger(maxCards) || maxCards < MIN_PLAN_CARDS) {
+    if (maxCards === null) {
       setPlanError(state, translate("plan.maxInvalid"));
       return;
     }

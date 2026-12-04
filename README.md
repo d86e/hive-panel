@@ -89,6 +89,9 @@ builder — nothing else is callable. The page still only reads: it posts, then
 polls. Deleting is a red button in the card drawer behind a second confirmation;
 a claimed card keeps the button disabled (release or reopen it first).
 
+The goal dialog's **Max tasks** field defaults to `50`; set it to `0` for no limit
+(the value is passed to `--max-cards` unchanged).
+
 ## API
 
 ```

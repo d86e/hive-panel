@@ -1,3 +1,25 @@
+## [0.5.0] - 2026-12-04
+
+### Changed
+
+- The Queen goal dialog's **Max tasks** field defaults to 50 (was 8) and accepts 0,
+  which means no limit. The UI minimum is 0, the field hint reads "0 = no limit"
+  (「0 = 不限」), and validation accepts any whole number of 0 or more.
+- The `plan` action forwards `maxCards: 0` to `--max-cards` unchanged (no truthiness
+  default) and falls back to 50 when the field is omitted.
+
+### Tests
+
+- The usability suite covers the 50 default, the 0 = unlimited preview/write, and
+  rejection of negative, fractional or empty Max tasks values.
+- A plan argv test proves the action builder emits `--max-cards 50` by default and
+  `--max-cards 0` for an unlimited plan.
+
+### Docs
+
+- SPEC, README and README.zh-CN describe the 50 default and the 0 = unlimited
+  contract.
+
 ## [0.4.3] - 2026-12-04
 
 ### Fixed

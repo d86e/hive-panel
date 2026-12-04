@@ -383,16 +383,17 @@ test("the Queen goal dialog previews the plan and writes it with apply=true", as
   }
   const goal = byClass(harness.root, "hive-textarea")[0];
   const maxCards = byClass(harness.root, "hive-input")[0];
-  assert.equal(maxCards.value, "8");
+  assert.equal(maxCards.value, "50", "Max tasks must default to 50");
+  assert.equal(maxCards.attributes.min, "0", "the UI minimum must allow 0 = unlimited");
+  assert.ok(collectText(dialog).includes("0 = no limit"), "the Max tasks hint must explain 0");
   goal.value = "Make auth refresh safe";
-  maxCards.value = "8";
 
   buttonByText(harness.root, "Preview plan").dispatch("click");
   await settle();
 
   assert.equal(calls.length, 1);
   assert.equal(calls[0].name, "plan");
-  assert.deepEqual(calls[0].body, { goal: "Make auth refresh safe", maxCards: 8 });
+  assert.deepEqual(calls[0].body, { goal: "Make auth refresh safe", maxCards: 50 });
   const preview = byClass(harness.root, "hive-plan-list")[0];
   const previewText = collectText(preview);
   for (const expected of ["Guard the session", "Test the refresh", "coder", "src/auth.js", "T0"]) {
@@ -403,13 +404,22 @@ test("the Queen goal dialog previews the plan and writes it with apply=true", as
   assert.ok(apply.className.includes("hive-settings-primary"));
   assert.equal(apply.disabled, false, "write should be enabled after a preview");
 
+  // 0 means unlimited and must reach the action unchanged.
+  maxCards.value = "0";
+  buttonByText(harness.root, "Preview plan").dispatch("click");
+  await settle();
+  assert.equal(calls.length, 2);
+  assert.deepEqual(calls[1].body, { goal: "Make auth refresh safe", maxCards: 0 });
+  assert.equal(apply.disabled, false, "write should be enabled after re-previewing with 0");
+
   apply.dispatch("click");
   await settle();
 
-  assert.equal(calls.length, 2);
-  assert.equal(calls[1].name, "plan");
-  assert.equal(calls[1].body.apply, true);
-  assert.equal(calls[1].body.goal, "Make auth refresh safe");
+  assert.equal(calls.length, 3);
+  assert.equal(calls[2].name, "plan");
+  assert.equal(calls[2].body.apply, true);
+  assert.equal(calls[2].body.goal, "Make auth refresh safe");
+  assert.equal(calls[2].body.maxCards, 0);
   assert.equal(byClass(harness.root, "hive-dialog").length, 0, "dialog should close after writing");
   const toast = byClass(harness.root, "hive-toast")[0];
   assert.ok(toast, "success toast should appear");
@@ -444,6 +454,36 @@ test("a failed plan keeps the dialog open and shows stderr inside it", async () 
   assert.equal(apply.disabled, true, "write stays disabled when planning failed");
   dispatchDocument(harness.doc, "keydown", { key: "Escape" });
   assert.equal(byClass(harness.root, "hive-dialog").length, 0, "Escape closes the goal dialog");
+
+  panel.destroy();
+});
+
+test("the goal dialog rejects Max tasks values that are not whole numbers of 0 or more", async () => {
+  const harness = createHarness();
+  const calls = [];
+  const panel = mount(harness.root, {
+    fetch: snapshotFetch(createSnapshot(), async (name, body) => {
+      calls.push({ name, body });
+      return response({ ok: true, code: 0, stdout: "[]", stderr: "" });
+    }),
+    intervalMs: 60000,
+  });
+  await settle();
+
+  buttonByText(harness.root, "Set the Queen a goal").dispatch("click");
+  const dialog = byClass(harness.root, "hive-dialog")[0];
+  byClass(harness.root, "hive-textarea")[0].value = "Ship it";
+  const maxCards = byClass(harness.root, "hive-input")[0];
+  for (const invalid of ["-1", "1.5", "abc", ""]) {
+    maxCards.value = invalid;
+    buttonByText(dialog, "Preview plan").dispatch("click");
+    await settle();
+    assert.equal(calls.length, 0, "invalid Max tasks must not reach the plan action: " + JSON.stringify(invalid));
+    assert.ok(
+      collectText(dialog).includes("Max tasks must be a whole number of 0 or more (0 = no limit)."),
+      "invalid Max tasks must show the validation message: " + JSON.stringify(invalid),
+    );
+  }
 
   panel.destroy();
 });

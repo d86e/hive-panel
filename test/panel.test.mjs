@@ -159,3 +159,42 @@ test("a write action shells out with a fixed argv", async () => {
     server.close();
   }
 });
+
+test("the plan action forwards maxCards and defaults to 50", async () => {
+  const { dir, env } = fixture();
+  const log = path.join(dir, "called.txt");
+  const shim = path.join(dir, "run.sh");
+  fs.writeFileSync(shim, "#!/bin/sh\nprintf '%s ' \"$@\" >> " + log + "\nprintf '\\n' >> " + log + "\necho ok\n");
+  fs.chmodSync(shim, 0o755);
+
+  const { createServer } = await import("../src/server.js");
+  const server = createServer({
+    repo: dir,
+    publicDir: path.resolve(import.meta.dirname, "..", "public"),
+    env: { ...env, HIVE_RUN_BIN: shim },
+    writable: true,
+  });
+  await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+  const port = server.address().port;
+  const post = (body) => fetch("http://127.0.0.1:" + port + "/api/actions/plan", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify(body),
+  });
+  const calls = () => fs.readFileSync(log, "utf8").trim().split("\n").map((line) => line.trimEnd());
+  try {
+    const blank = await post({ goal: "ship it" });
+    assert.equal(blank.status, 200);
+    const unlimited = await post({ goal: "ship it", maxCards: 0 });
+    assert.equal(unlimited.status, 200);
+    const eight = await post({ goal: "ship it", maxCards: 8 });
+    assert.equal(eight.status, 200);
+    assert.deepEqual(calls(), [
+      "plan --goal ship it --max-cards 50",
+      "plan --goal ship it --max-cards 0",
+      "plan --goal ship it --max-cards 8",
+    ]);
+  } finally {
+    server.close();
+  }
+});

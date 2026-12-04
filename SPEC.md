@@ -1,6 +1,6 @@
 # hive-panel contract
 
-Status: 0.3.3. Read-only by default; writes are opt-in with `--write`.
+Status: 0.5.0. Read-only by default; writes are opt-in with `--write`.
 
 ## 1. Process
 
@@ -84,8 +84,9 @@ one shell-out with a fixed argv builder — the panel never imports the core.
 | `commit` | MOC_BIN | `commit -m MSG [--set PATH]...` |
 | `doctor` | HIVE_BIN | `doctor` |
 
-Defaults applied when the body omits a field: agent `panel`, ttl `5m`, concurrency `3`,
-timeout `15m`, message `panel commit`.
+Defaults applied when the body omits a field: agent `panel`, ttl `5m`, plan max-cards `50`,
+concurrency `3`, timeout `15m`, message `panel commit`. Plan max-cards `0` means no limit
+and is forwarded to `--max-cards` unchanged; any whole number of 0 or more is accepted.
 
 Aliases kept for the page:
 
