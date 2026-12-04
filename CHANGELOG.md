@@ -20,6 +20,10 @@
 - The page is served over HTTP on 127.0.0.1 only; `--write` stays opt-in. `dsh-hive-panel`
   1.x reads the same refs, so both boards can run side by side.
 
+### Published
+
+- npm: `@d86e/hive-panel@1.0.0` on 2026-12-04.
+
 ## [0.5.0] - 2026-12-04
 
 ### Changed
