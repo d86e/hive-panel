@@ -2197,7 +2197,7 @@ test("5000 cards render a bounded virtual window and reach the last card", async
     owner: "",
     scope: ["src/a.js"],
     reason: "",
-    createdAt: new Date(Date.UTC(2026, 0, 1, 0, 0, index)).toISOString(),
+    stateChangedAt: new Date(Date.UTC(2026, 0, 1, 0, 0, index)).toISOString(),
   }));
   snapshot.stats = { total: 5000, byState: { pending: 5000 }, byRole: { coder: 5000 }, oldestPending: null };
   const panel = mount(harness.root, {
@@ -2243,5 +2243,25 @@ test("polling pauses while the document is hidden", async () => {
   dispatchDocument(harness.doc, "visibilitychange");
   await settle();
   assert.ok(harness.intervals.length > 1, "visibility restores the poll timer");
+  panel.destroy();
+});
+
+test("lanes sort by stateChangedAt with updatedAt and createdAt fallbacks", async () => {
+  const harness = createHarness();
+  const snapshot = createSnapshot();
+  snapshot.tasks = [
+    { id: "t-old", title: "Old", state: "pending", stateChangedAt: "2026-01-01T00:00:00.000Z" },
+    { id: "t-new", title: "New", state: "pending", stateChangedAt: "2026-01-04T00:00:00.000Z" },
+    { id: "t-upd", title: "Updated", state: "pending", updatedAt: "2026-01-03T00:00:00.000Z" },
+    { id: "t-created", title: "Created", state: "pending", createdAt: "2026-01-02T00:00:00.000Z" },
+  ];
+  snapshot.stats = { total: 4, byState: { pending: 4 }, byRole: {}, oldestPending: null };
+  const panel = mount(harness.root, {
+    fetch: snapshotFetch(snapshot, async () => response({ ok: true, stdout: "", stderr: "" })),
+    intervalMs: 60000,
+  });
+  await settle();
+  const titles = byClass(harness.root, "hive-card").map((card) => collectText(card));
+  assert.deepEqual(titles, ["New", "Updated", "Created", "Old"]);
   panel.destroy();
 });

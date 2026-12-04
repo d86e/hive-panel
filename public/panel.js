@@ -2630,6 +2630,7 @@ function normalizeCard(task) {
     owner: asString(task.owner),
     scope: normalizeScope(task.scope),
     reason: asString(task.reason),
+    stateChangedAt: asString(task.stateChangedAt),
     createdAt: asString(task.createdAt),
     updatedAt: asString(task.updatedAt),
     lastRun: normalizeLastRun(task.lastRun),
@@ -6038,10 +6039,12 @@ export function mount(root, options = {}) {
   }
 
   function cardSortTime(card) {
-    const created = parseDate(card.createdAt);
-    if (created) return created.getTime();
+    const stateChanged = parseDate(card.stateChangedAt);
+    if (stateChanged) return stateChanged.getTime();
     const updated = parseDate(card.updatedAt);
     if (updated) return updated.getTime();
+    const created = parseDate(card.createdAt);
+    if (created) return created.getTime();
     const id = asString(card.id);
     const numeric = id.match(/(\d+)$/);
     return numeric ? Number(numeric[1]) : Number.NaN;
