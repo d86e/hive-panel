@@ -1,5 +1,25 @@
 # Changelog
 
+## [1.0.0] - 2026-12-04
+
+### Stable
+
+- The standalone board's public surface is frozen for the 1.x line: the `hive-panel`
+  executable and its flags (`--repo`, `--port`, `--write`, `--host`), the HTTP JSON
+  shapes used by the page and by `dsh-hive-panel`, and the on-disk inputs (the Hive refs
+  and `.hive/` files) no longer change in a breaking way during 1.x; new fields may be
+  added, removals wait for a future major.
+- The four-lane board (pending / claimed / done / failed), the card modal with the last-run
+  block, virtual scrolling, the settings tabs and the localized English/Chinese copy are
+  the 1.x user surface.
+
+### Compatibility
+
+- Node >=20, no runtime dependencies beyond the Hive CLIs on PATH (`@d86e/hive`,
+  `hive-tasks`, `hive-consensus`; `hive-runner` / `merge-on-commit` optional).
+- The page is served over HTTP on 127.0.0.1 only; `--write` stays opt-in. `dsh-hive-panel`
+  1.x reads the same refs, so both boards can run side by side.
+
 ## [0.5.0] - 2026-12-04
 
 ### Changed
