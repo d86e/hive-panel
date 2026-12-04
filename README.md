@@ -67,7 +67,7 @@ CI, or a second browser tab. The two share only the repository — the refs and
 | Agents | `hive board --json`; the header's agents chip shows the count and opens the first agent's raw record |
 | Tasks | `hive-tasks list --json`, split into four lanes: pending / claimed / done / failed |
 | Events | the newest 80 lines of `.hive/events.jsonl` (three shown until expanded) |
-| Header | repository path, mode (free / freeze), the task/agent counters and `hive-tasks stats --json` |
+| Header | repository path, the task/agent counters and `hive-tasks stats --json`; the toolbar's `Pause` / `Resume` reflects free / freeze |
 
 Wide boards lay the four lanes out side by side; narrower boards switch to state
 chips plus a single list. Each lane is newest first by the time the task entered

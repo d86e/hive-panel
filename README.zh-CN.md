@@ -18,7 +18,7 @@ npx @d86e/hive-panel --repo /path/to/repo
 
 `--repo` 默认是当前目录，`--port` 默认是 `7717`。服务只绑 `127.0.0.1`；不加 `--write` 时是只读的。需要 Node.js 22.19 或更新版本。
 
-如果 `7717` 已被占用，服务只打印一行提示后退出，不再抛原始堆栈。让系统分配一个空闲端口，
+如果 `7717` 已被别的进程使用，服务只打印一行提示后退出，不再抛原始堆栈。让系统分配一个空闲端口，
 并从启动输出里读真实端口（`--port 0`）：
 
 ```bash
@@ -57,7 +57,7 @@ DSH Web 界面自带 **Hive / 蜂群** 标签页，由另一个插件 `dsh-hive-
 | 智能体 | `hive board --json`；顶部智能体计数显示数量，点击打开第一个智能体的原始记录 |
 | 任务 | `hive-tasks list --json`，分成四条泳道：pending / claimed / done / failed |
 | 事件 | `.hive/events.jsonl` 最新的 80 行（默认折叠显示 3 行） |
-| 顶部 | 仓库路径、模式（free / freeze）、任务/智能体计数与 `hive-tasks stats --json` |
+| 顶部 | 仓库路径、任务/智能体计数与 `hive-tasks stats --json`；工具栏的暂停/恢复对应 free / freeze |
 
 宽屏下四条泳道并排；窄屏切换成状态筛选条加单个列表。每条泳道按「进入该状态的时间」倒序
 （`stateChangedAt`，缺省回退到 `updatedAt`、再回退到 `createdAt`），并且 DOM 里只保留一个
