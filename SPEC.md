@@ -134,13 +134,15 @@ callback.
   output, plus one "Also writing" row for `overlaps` (hive-consensus
   announcements) and one `lessons` recall row. It adds "Open agent chat" only
   when the host supplies `openSession`.
-- The agents strip shows a host-supplied `boardError` diagnostic; the supervisor
-  strip, Queen badge/notice and settings dialog read host snapshot fields
-  (`queen`, `roles`) and the host supervisor bridge (`GET ?op=status`,
-  `POST ?op=resume`, `POST ?op=limits`). This server provides none of them: the
-  standalone page hides the strips, and the settings dialog can list roles from
-  the task data but cannot save limits or add a role (`queen-on`, `roles-add` and
-  `roles-remove` are host actions, not in this server's action table).
+- The header's agents chip counts `hive board --json` entries and opens the
+  first agent's raw record; a host-supplied `boardError` becomes its tooltip.
+  The supervisor strip, Queen badge/notice and settings dialog read host
+  snapshot fields (`queen`, `roles`) and the host supervisor bridge
+  (`GET ?op=status`, `POST ?op=resume`, `POST ?op=limits`). This server provides
+  none of them: the standalone page hides the supervisor strip and the Queen
+  notice, and the settings dialog can list roles from the task data but cannot
+  save limits or add a role (`queen-on`, `roles-add` and `roles-remove` are host
+  actions, not in this server's action table).
 
 ## 8. Non-goals
 

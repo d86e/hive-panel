@@ -54,7 +54,7 @@ DSH Web 界面自带 **Hive / 蜂群** 标签页，由另一个插件 `dsh-hive-
 
 | 列 | 来源 |
 | --- | --- |
-| 智能体 | `hive board --json`（状态、当前任务、文件、最后出现；点一下看原始记录） |
+| 智能体 | `hive board --json`；顶部智能体计数显示数量，点击打开第一个智能体的原始记录 |
 | 任务 | `hive-tasks list --json`，分成四条泳道：pending / claimed / done / failed |
 | 事件 | `.hive/events.jsonl` 最新的 80 行（默认折叠显示 3 行） |
 | 顶部 | 仓库路径、模式（free / freeze）、任务/智能体计数与 `hive-tasks stats --json` |
@@ -114,7 +114,7 @@ GET  /                -> 页面
 - 只在本机：绑 `127.0.0.1`，没有认证。不要暴露到网络；确实要远程访问，就在前面加一层带认证的反向代理。
 - 一个进程一个仓库、一个端口。
 - 虚拟滚动只约束 DOM：每次快照仍然会跑 Hive CLI，并解析整份 `hive-tasks list --json`。
-- 智能体列需要 `hive board --json`，也就是 `HIVE_BIN`；缺了它这一列就是空的。
+- 顶部智能体计数来自 `hive board --json`，也就是 `HIVE_BIN`；缺了它计数显示 0。
 - 只属于宿主的功能：设置齿轮（智能体并发、添加角色）、supervisor 条、女王徽标/提示、「打开智能体对话」都依赖 DSH 宿主的桥（`/api/hive-runner` 与宿主动作）。独立服务没有实现它们。
 - 轮询而非推流；3 秒对蜂群够用。
 

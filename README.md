@@ -64,7 +64,7 @@ CI, or a second browser tab. The two share only the repository — the refs and
 
 | Column | Source |
 | --- | --- |
-| Agents | `hive board --json` (state, current task, files, last seen; click a pill for the raw record) |
+| Agents | `hive board --json`; the header's agents chip shows the count and opens the first agent's raw record |
 | Tasks | `hive-tasks list --json`, split into four lanes: pending / claimed / done / failed |
 | Events | the newest 80 lines of `.hive/events.jsonl` (three shown until expanded) |
 | Header | repository path, mode (free / freeze), the task/agent counters and `hive-tasks stats --json` |
@@ -153,8 +153,8 @@ GET  /                -> the page
 - One repository per process and one port per process.
 - Virtualization bounds the DOM only: every snapshot still runs the Hive CLIs and
   parses the whole `hive-tasks list --json` payload.
-- The agents strip needs `hive board --json`, i.e. `HIVE_BIN`; without it the
-  strip stays empty.
+- The agents chip counts `hive board --json` entries (`HIVE_BIN`); without that
+  CLI it shows 0.
 - Host-only surfaces: the settings gear (agent concurrency, add role), the
   supervisor strip, the Queen badge/notice and "Open agent chat" need the DSH
   host bridge (`/api/hive-runner` plus host actions). The standalone server does
