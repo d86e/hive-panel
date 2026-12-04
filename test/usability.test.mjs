@@ -2197,6 +2197,7 @@ test("5000 cards render a bounded virtual window and reach the last card", async
     owner: "",
     scope: ["src/a.js"],
     reason: "",
+    createdAt: new Date(Date.UTC(2026, 0, 1, 0, 0, index)).toISOString(),
   }));
   snapshot.stats = { total: 5000, byState: { pending: 5000 }, byRole: { coder: 5000 }, oldestPending: null };
   const panel = mount(harness.root, {
@@ -2207,8 +2208,10 @@ test("5000 cards render a bounded virtual window and reach the last card", async
 
   const cards = byClass(harness.root, "hive-card");
   assert.ok(cards.length < 200, "only the virtual window is rendered, got " + String(cards.length));
-  assert.equal(collectText(cards[0]), "Task 1", "the card shows only its title");
+  assert.equal(collectText(cards[0]), "Task 5000", "the newest card is first and shows only its title");
   assert.equal(cards[0].children.length, 1, "the card has only the title child");
+  const emptyLane = byClass(harness.root, "hive-lane-done")[0];
+  assert.equal(byClass(emptyLane, "hive-empty").length, 0, "empty lanes render no placeholder card");
   const firstNode = cards[0];
   panel.setSnapshot(snapshot);
   await settle();
@@ -2221,7 +2224,7 @@ test("5000 cards render a bounded virtual window and reach the last card", async
   await settle();
   const tail = byClass(harness.root, "hive-card");
   assert.ok(tail.length < 200);
-  assert.ok(collectText(tail[tail.length - 1]).includes("Task 5000"));
+  assert.ok(collectText(tail[tail.length - 1]).includes("Task 1"), "the oldest card is last");
   panel.destroy();
 });
 

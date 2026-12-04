@@ -2015,7 +2015,6 @@ dialog.hive-dialog .hive-dialog-body { flex: 1 1 auto; min-height: 0; overflow: 
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.hive-lane .hive-empty { margin: 0; }
 `;
 
 const LANE_LABEL_KEYS = Object.freeze({
@@ -2631,6 +2630,8 @@ function normalizeCard(task) {
     owner: asString(task.owner),
     scope: normalizeScope(task.scope),
     reason: asString(task.reason),
+    createdAt: asString(task.createdAt),
+    updatedAt: asString(task.updatedAt),
     lastRun: normalizeLastRun(task.lastRun),
   };
 }
@@ -6036,6 +6037,28 @@ export function mount(root, options = {}) {
     if (lastModel) renderLanes(lastModel);
   }
 
+  function cardSortTime(card) {
+    const created = parseDate(card.createdAt);
+    if (created) return created.getTime();
+    const updated = parseDate(card.updatedAt);
+    if (updated) return updated.getTime();
+    const id = asString(card.id);
+    const numeric = id.match(/(\d+)$/);
+    return numeric ? Number(numeric[1]) : Number.NaN;
+  }
+
+  function compareCardsNewestFirst(left, right) {
+    const leftTime = cardSortTime(left);
+    const rightTime = cardSortTime(right);
+    if (Number.isFinite(leftTime) && Number.isFinite(rightTime) && leftTime !== rightTime) {
+      return rightTime - leftTime;
+    }
+    if (Number.isFinite(leftTime) !== Number.isFinite(rightTime)) {
+      return Number.isFinite(leftTime) ? -1 : 1;
+    }
+    return asString(right.id).localeCompare(asString(left.id));
+  }
+
   const LANE_ROW_HEIGHT = 28;
   const LANE_ROW_BUFFER = 10;
   const LANE_VIEWPORT_FALLBACK = 480;
@@ -6049,14 +6072,12 @@ export function mount(root, options = {}) {
     column.appendChild(head);
 
     const list = element(doc, "div", "hive-lane-cards");
-    const empty = emptyState("—");
     const inner = element(doc, "div", "hive-lane-virtual");
-    list.appendChild(empty);
     list.appendChild(inner);
     column.appendChild(list);
     lanesNode.appendChild(column);
 
-    const state = { lane, column, list, inner, empty, count, cards: [], visible: new Map() };
+    const state = { lane, column, list, inner, count, cards: [], visible: new Map() };
     list.addEventListener("scroll", () => renderLaneVirtual(state));
     return state;
   }
@@ -6074,7 +6095,6 @@ export function mount(root, options = {}) {
     const end = Math.min(total, Math.ceil((scrollTop + viewport) / row) + LANE_ROW_BUFFER);
     const height = total === 0 ? 0 : total * row - 2;
     setStyle(state.inner, "height", String(height) + "px");
-    state.empty.className = total === 0 ? "hive-empty" : "hive-empty is-hidden";
 
     const next = new Map();
     for (let index = start; index < end; index += 1) {
@@ -6105,7 +6125,7 @@ export function mount(root, options = {}) {
     boardCount.textContent = String(model.stats.total);
     const seen = new Set();
     for (const lane of LANE_ORDER) {
-      const cards = model.lanes[lane] || [];
+      const cards = [...(model.lanes[lane] || [])].sort(compareCardsNewestFirst);
       let state = laneRenderState.get(lane);
       if (!state) {
         state = createLaneState(lane);
