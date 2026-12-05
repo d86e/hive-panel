@@ -11,6 +11,10 @@
 ### Tests
 
 - 130 tests pass after the removals.
+### Published
+
+- npm: `@d86e/hive-panel@1.0.29` on 2026-12-06.
+
 ## [1.0.28] - 2026-12-06
 
 ### Tests
