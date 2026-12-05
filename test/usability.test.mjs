@@ -150,6 +150,24 @@ function collectText(node) {
   return parts.join(" | ");
 }
 
+function cssRule(cssText, selector) {
+  const escaped = selector.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const rule = new RegExp("(?:^|\\n)\\s*" + escaped + "\\s*\\{([^}]*)\\}", "g");
+  let match;
+  let last = null;
+  while ((match = rule.exec(cssText))) last = match[1];
+  assert.ok(last !== null, "missing CSS rule for " + selector);
+  const declarations = Object.create(null);
+  for (const part of last.split(";")) {
+    const index = part.indexOf(":");
+    if (index < 0) continue;
+    const name = part.slice(0, index).trim();
+    const value = part.slice(index + 1).trim().replace(/\s+/g, " ");
+    if (name) declarations[name] = value;
+  }
+  return declarations;
+}
+
 function byClass(node, wanted, result = []) {
   if (String(node.className).split(/\s+/).includes(wanted)) result.push(node);
   for (const child of node.children) byClass(child, wanted, result);
@@ -3523,9 +3541,6 @@ test("the events strip is fixed, paginated, capped and filterable", async () => 
   const list = byClass(drawer, "hive-event-list")[0];
   assert.equal(byClass(harness.root, "hive-events-toggle").length, 0);
   assert.ok(collectText(byClass(drawer, "hive-events-count")[0]).includes("80 / 5000"));
-  const style = harness.doc.querySelector("style[data-hive-panel-overlays]");
-  assert.ok(style.textContent.includes(".hive-events-drawer { display: flex; flex: 0 0 auto; flex-direction: column; height: max(400px, 45vh); min-height: 400px;"));
-  assert.ok(style.textContent.includes(".hive-event-list { flex: 1 1 auto; min-height: 0; max-height: none;"));
   list.clientHeight = 200;
   list.scrollHeight = 800;
   list.scrollTop = 600;
@@ -3844,5 +3859,24 @@ test("event refresh keeps the anchored row, scroll and open details", async () =
   snapshot.eventTotal = 36;
   panel.setSnapshot(snapshot);
   assert.equal(byClass(anchorRow, "hive-event-raw")[0].open, false, "closing details clears the remembered state");
+  panel.destroy();
+});
+
+test("the event strip CSS keeps a fixed internally scrolling viewport", async () => {
+  const harness = createHarness();
+  const panel = mount(harness.root, {
+    fetch: snapshotFetch(createSnapshot(), async () => response({ ok: true, stdout: "", stderr: "" })),
+    intervalMs: 60000,
+  });
+  await settle();
+  const style = harness.doc.querySelector("style[data-hive-panel-overlays]");
+  const drawer = cssRule(style.textContent, ".hive-events-drawer");
+  assert.equal(drawer.height, "max(400px, 45vh)");
+  assert.equal(drawer["min-height"], "400px");
+  assert.equal(drawer.overflow, "hidden");
+  const list = cssRule(style.textContent, ".hive-event-list");
+  assert.equal(list["overflow-y"], "auto");
+  assert.equal(list["max-height"], "none");
+  assert.equal(list["min-height"], "0");
   panel.destroy();
 });
