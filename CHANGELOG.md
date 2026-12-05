@@ -1,5 +1,18 @@
 # Changelog
 
+## [1.0.4] - 2026-12-05
+
+### Fixed
+
+- Card actions are single-flight: while one action is in flight its buttons are
+  disabled, a failure keeps the card dialog open with the error instead of closing it,
+  and "not failed" results are mapped to readable copy instead of raw JSON.
+
+### Tests
+
+- 87 tests pass, including the in-flight disabled state, the failure-keeps-dialog path
+  and the readable result mapping.
+
 ## [1.0.3] - 2026-12-05
 
 ### Fixed
