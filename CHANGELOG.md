@@ -1,5 +1,16 @@
 # Changelog
 
+## [1.0.9] - 2026-12-05
+
+### Reverted
+
+- Reverted the task-row title prefix stripping from 1.0.8: task rows render the title
+  exactly as stored again (the details view was never changed).
+
+### Tests
+
+- 89 tests pass.
+
 ## [1.0.8] - 2026-12-05
 
 ### Fixed

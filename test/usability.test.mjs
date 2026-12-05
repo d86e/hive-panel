@@ -2626,3 +2626,83 @@ test("supervisor health prefers the top-level tick over a stale repo check", asy
 });
 
 
+
+test("last-run markdown renders safe readable blocks", async () => {
+  const harness = createHarness();
+  const snapshot = createSnapshot();
+  snapshot.tasks[0].lastRun = {
+    cardId: "t-1",
+    agent: "dsh",
+    status: "done",
+    output: [
+      "## 结果",
+      "- 第一条",
+      "- **粗体** 和 *斜体* 和 `inline`",
+      "",
+      "> 引用一行",
+      "",
+      "```js",
+      "const value = \"fence\";",
+      "```",
+      "",
+      "[文档](https://example.com/docs)",
+      "",
+      "<b>raw html</b>",
+      "",
+      "普通日志第一行",
+      "普通日志第二行",
+    ].join("\n"),
+  };
+  const panel = mount(harness.root, {
+    fetch: snapshotFetch(snapshot, async () => response({ ok: true, stdout: "", stderr: "" })),
+    intervalMs: 60000,
+  });
+  await settle();
+  byClass(harness.root, "hive-card")[0].dispatch("click");
+  await settle();
+  const markdown = byClass(harness.root, "hive-markdown")[0];
+  const tags = (root, tag) => {
+    const found = [];
+    (function walk(node) {
+      if (node.tagName === tag) found.push(node);
+      for (const child of node.children) walk(child);
+    })(root);
+    return found;
+  };
+  assert.ok(markdown, "the run output is rendered as markdown");
+  assert.equal(byClass(markdown, "hive-md-heading")[0].tagName, "H2");
+  assert.equal(byClass(markdown, "hive-md-list").length, 1);
+  assert.equal(byClass(markdown, "hive-md-list")[0].children.length, 2);
+  assert.equal(tags(markdown, "STRONG").length, 1);
+  assert.equal(tags(markdown, "EM").length, 1);
+  assert.equal(byClass(markdown, "hive-md-code-inline").length, 1);
+  assert.equal(byClass(markdown, "hive-md-quote").length, 1);
+  const anchor = byClass(markdown, "hive-md-link")[0];
+  assert.equal(anchor.attributes.href, "https://example.com/docs");
+  const pre = byClass(markdown, "hive-md-code-block")[0];
+  assert.ok(pre, "fenced code renders as a code block");
+  assert.ok(collectText(pre).includes("const value"));
+  assert.equal(tags(markdown, "B").length, 0, "raw HTML is not interpreted");
+  assert.ok(collectText(markdown).includes("<b>raw html</b>"), "raw HTML is escaped as text");
+  assert.ok(collectText(markdown).includes("普通日志第一行"));
+  assert.ok(collectText(markdown).includes("普通日志第二行"));
+
+  const style = harness.doc.querySelector("style[data-hive-panel-overlays]");
+  assert.ok(style.textContent.includes(".hive-md-code-block"));
+  assert.ok(style.textContent.includes("overflow-x: auto"));
+  assert.ok(style.textContent.includes("white-space: pre"));
+
+  const empty = createHarness();
+  const emptySnapshot = createSnapshot();
+  emptySnapshot.tasks[0].lastRun = { cardId: "t-1", agent: "dsh", status: "done", output: "" };
+  const emptyPanel = mount(empty.root, {
+    fetch: snapshotFetch(emptySnapshot, async () => response({ ok: true, stdout: "", stderr: "" })),
+    intervalMs: 60000,
+  });
+  await settle();
+  byClass(empty.root, "hive-card")[0].dispatch("click");
+  await settle();
+  assert.equal(collectText(byClass(empty.root, "hive-markdown")[0]), "(no output)");
+  panel.destroy();
+  emptyPanel.destroy();
+});

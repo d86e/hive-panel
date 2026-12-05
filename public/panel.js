@@ -2037,6 +2037,21 @@ dialog.hive-dialog .hive-dialog-body { flex: 1 1 auto; min-height: 0; overflow: 
 .hive-supervisor-inline-state.is-normal::before { background: var(--hive-ok); }
 .hive-supervisor-inline-state.is-paused::before { background: var(--hive-warn); }
 .hive-supervisor-inline-state.is-unresponsive::before { background: var(--hive-fg-faint); }
+/* Lightweight markdown in the last-run output. */
+.hive-markdown { color: var(--hive-fg-soft); font-size: 12px; line-height: 1.6; overflow-wrap: anywhere; }
+.hive-markdown p { margin: 0 0 8px; white-space: pre-wrap; }
+.hive-markdown p:last-child { margin-bottom: 0; }
+.hive-markdown .hive-md-heading { margin: 8px 0 6px; color: var(--hive-fg); font-size: 14px; font-weight: 700; line-height: 1.4; }
+.hive-markdown h1.hive-md-heading { font-size: 16px; }
+.hive-markdown h2.hive-md-heading { font-size: 15px; }
+.hive-markdown .hive-md-list { margin: 0 0 8px; padding-left: 20px; }
+.hive-markdown .hive-md-list li { margin: 2px 0; }
+.hive-markdown .hive-md-code-inline { padding: 1px 4px; border: 1px solid var(--hive-line-2); border-radius: var(--hive-radius-sm); background: var(--hive-bg-layer-1); color: var(--hive-fg); font-family: var(--hive-mono); font-size: 11px; }
+.hive-markdown .hive-md-code-block { max-width: 100%; margin: 8px 0; padding: 10px; overflow-x: auto; border: 1px solid var(--hive-line); border-radius: var(--hive-radius-md); background: var(--hive-bg-layer-1); color: var(--hive-fg); font-family: var(--hive-mono); font-size: 11px; line-height: 1.55; white-space: pre; scrollbar-color: var(--hive-line) transparent; scrollbar-width: thin; }
+.hive-markdown .hive-md-code-block code { padding: 0; border: 0; background: transparent; color: inherit; font: inherit; white-space: pre; }
+.hive-markdown .hive-md-quote { margin: 8px 0; padding: 2px 0 2px 10px; border-left: 2px solid var(--hive-line); color: var(--hive-fg-soft); }
+.hive-markdown .hive-md-link { color: var(--hive-accent); text-decoration: underline; text-underline-offset: 2px; }
+.hive-markdown .hive-markdown-empty { color: var(--hive-fg-faint); font-size: 12px; }
 `;
 
 const LANE_LABEL_KEYS = Object.freeze({
@@ -2123,6 +2138,7 @@ export const messages = Object.freeze({
     "drawer.removeClaimed": "A claimed task must be released or reopened before it can be deleted.",
     "drawer.rawJson": "raw json",
     "drawer.lastRun": "Last run",
+    "drawer.noOutput": "(no output)",
     "drawer.runOverlaps": "Also writing",
     "drawer.runLessons": "Read {count} lessons",
     "drawer.runNoLessons": "No lessons to read",
@@ -2387,6 +2403,7 @@ export const messages = Object.freeze({
     "drawer.removeClaimed": "已认领的任务必须先释放或重开才能删除。",
     "drawer.rawJson": "原始 JSON",
     "drawer.lastRun": "最近一次执行",
+    "drawer.noOutput": "（无输出）",
     "drawer.runOverlaps": "同时写入",
     "drawer.runLessons": "读取了 {count} 条经验",
     "drawer.runNoLessons": "没有可读取的经验",
@@ -5490,6 +5507,143 @@ export function mount(root, options = {}) {
    * @param {object|null} run - normalized `lastRun` (see normalizeLastRun)
    * @returns {HTMLElement}
    */
+function safeMarkdownHref(raw) {
+  const href = asString(raw).trim();
+  if (!href) return "";
+  if (/^(https?:\/\/|mailto:)/i.test(href)) return href;
+  if (href.startsWith("#") || href.startsWith("/")) return href;
+  return "";
+}
+
+function markdownTextNode(doc, text) {
+  if (typeof doc.createTextNode === "function") return doc.createTextNode(text);
+  const node = doc.createElement("span");
+  node.textContent = text;
+  return node;
+}
+
+function appendInlineMarkdown(doc, parent, text) {
+  const pattern = /(\x60[^\x60\n]+\x60|\*\*[^*\n]+\*\*|__[^_\n]+__|\*[^*\n]+\*|_[^_\n]+_|\[[^\]\n]+\]\([^)\n]+\))/g;
+  let last = 0;
+  let match = pattern.exec(text);
+  while (match) {
+    if (match.index > last) parent.appendChild(markdownTextNode(doc, text.slice(last, match.index)));
+    const token = match[0];
+    if (token.startsWith("\x60") && token.endsWith("\x60")) {
+      parent.appendChild(element(doc, "code", "hive-md-code-inline", token.slice(1, -1)));
+    } else if ((token.startsWith("**") && token.endsWith("**")) || (token.startsWith("__") && token.endsWith("__"))) {
+      parent.appendChild(element(doc, "strong", null, token.slice(2, -2)));
+    } else if ((token.startsWith("*") && token.endsWith("*")) || (token.startsWith("_") && token.endsWith("_"))) {
+      parent.appendChild(element(doc, "em", null, token.slice(1, -1)));
+    } else if (token.startsWith("[")) {
+      const link = /^\[([^\]]+)\]\(([^)]+)\)$/.exec(token);
+      const href = link ? safeMarkdownHref(link[2]) : "";
+      if (link && href) {
+        const anchor = element(doc, "a", "hive-md-link", link[1]);
+        setAttr(anchor, "href", href);
+        setAttr(anchor, "rel", "noreferrer noopener");
+        parent.appendChild(anchor);
+      } else {
+        parent.appendChild(markdownTextNode(doc, token));
+      }
+    } else {
+      parent.appendChild(markdownTextNode(doc, token));
+    }
+    last = pattern.lastIndex;
+    match = pattern.exec(text);
+  }
+  if (last < text.length) parent.appendChild(markdownTextNode(doc, text.slice(last)));
+}
+
+function renderMarkdownInto(doc, host, source) {
+  const lines = String(source).replace(/\r\n?/g, "\n").split("\n");
+  let index = 0;
+  let paragraph = [];
+  const flushParagraph = () => {
+    if (paragraph.length === 0) return;
+    const p = element(doc, "p", "hive-md-p");
+    appendInlineMarkdown(doc, p, paragraph.join("\n"));
+    host.appendChild(p);
+    paragraph = [];
+  };
+
+  while (index < lines.length) {
+    const line = lines[index];
+    if (/^\s*\x60\x60\x60/.test(line)) {
+      flushParagraph();
+      const fence = /^\s*\x60\x60\x60\s*([^\s]*)/.exec(line);
+      const language = fence ? fence[1] : "";
+      const codeLines = [];
+      index += 1;
+      while (index < lines.length && !/^\s*\x60\x60\x60/.test(lines[index])) {
+        codeLines.push(lines[index]);
+        index += 1;
+      }
+      if (index < lines.length) index += 1;
+      const pre = element(doc, "pre", "hive-md-code-block");
+      if (language) setAttr(pre, "data-lang", language);
+      const code = element(doc, "code", null, codeLines.join("\n"));
+      pre.appendChild(code);
+      host.appendChild(pre);
+      continue;
+    }
+    if (/^\s*$/.test(line)) {
+      flushParagraph();
+      index += 1;
+      continue;
+    }
+    const heading = /^\s*(#{1,6})\s+(.*)$/.exec(line);
+    if (heading) {
+      flushParagraph();
+      const level = heading[1].length;
+      const node = element(doc, "h" + String(level), "hive-md-heading");
+      appendInlineMarkdown(doc, node, heading[2]);
+      host.appendChild(node);
+      index += 1;
+      continue;
+    }
+    if (/^\s*>\s?/.test(line)) {
+      flushParagraph();
+      const quote = element(doc, "blockquote", "hive-md-quote");
+      while (index < lines.length && /^\s*>\s?/.test(lines[index])) {
+        const p = element(doc, "p", "hive-md-p");
+        appendInlineMarkdown(doc, p, lines[index].replace(/^\s*>\s?/, ""));
+        quote.appendChild(p);
+        index += 1;
+      }
+      host.appendChild(quote);
+      continue;
+    }
+    if (/^\s*[-*+]\s+/.test(line)) {
+      flushParagraph();
+      const list = element(doc, "ul", "hive-md-list");
+      while (index < lines.length && /^\s*[-*+]\s+/.test(lines[index])) {
+        const item = element(doc, "li", null);
+        appendInlineMarkdown(doc, item, lines[index].replace(/^\s*[-*+]\s+/, ""));
+        list.appendChild(item);
+        index += 1;
+      }
+      host.appendChild(list);
+      continue;
+    }
+    if (/^\s*\d+[.)]\s+/.test(line)) {
+      flushParagraph();
+      const list = element(doc, "ol", "hive-md-list");
+      while (index < lines.length && /^\s*\d+[.)]\s+/.test(lines[index])) {
+        const item = element(doc, "li", null);
+        appendInlineMarkdown(doc, item, lines[index].replace(/^\s*\d+[.)]\s+/, ""));
+        list.appendChild(item);
+        index += 1;
+      }
+      host.appendChild(list);
+      continue;
+    }
+    paragraph.push(line);
+    index += 1;
+  }
+  flushParagraph();
+}
+
   function buildRunSection(run, actionHost) {
     const section = element(doc, "div", "hive-card-run");
     const addAction = (node) => {
@@ -5535,7 +5689,14 @@ export function mount(root, options = {}) {
         ? translate("drawer.runLessons").replace("{count}", String(lessonCount))
         : translate("drawer.runNoLessons");
     section.appendChild(element(doc, "div", "hive-card-run-meta", lessonsText));
-    section.appendChild(element(doc, "pre", "hive-card-run-output", run.output));
+    const output = element(doc, "div", "hive-card-run-output hive-markdown");
+    const outputText = asString(run.output);
+    if (outputText.trim() === "") {
+      output.appendChild(element(doc, "div", "hive-markdown-empty", translate("drawer.noOutput")));
+    } else {
+      renderMarkdownInto(doc, output, outputText);
+    }
+    section.appendChild(output);
     const foot = element(doc, "div", "hive-card-run-foot");
     const copy = element(doc, "button", "hive-btn hive-btn-ghost hive-card-run-copy", translate("drawer.copyOutput"));
     setAttr(copy, "type", "button");
