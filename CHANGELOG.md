@@ -1,5 +1,17 @@
 # Changelog
 
+## [1.0.23] - 2026-12-05
+
+### Fixed
+
+- Lane virtual windows are sized from the real viewport instead of a fixed row
+  count: 56 rows scroll all the way to the bottom, the inner scroll height is exact
+  (no phantom space), and the window recomputes when the data changes.
+
+### Tests
+
+- 122 tests pass, including the viewport-sized window, the bottom-of-list reach and
+  the recompute-on-data-change path.
 ## [1.0.22] - 2026-12-05
 
 ### Added
