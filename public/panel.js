@@ -8,6 +8,7 @@
 const LANE_ORDER = Object.freeze(["pending", "claimed", "done", "failed"]);
 const MAX_EVENTS = 80;
 const DEFAULT_SNAPSHOT_URL = "/api/snapshot";
+const DEFAULT_STATUS_URL = "/api/status";
 const DEFAULT_ACTIONS_URL = "/api/actions";
 const DEFAULT_SUPERVISOR_URL = "/api/hive-runner";
 const DEFAULT_TASKS_URL = "/api/tasks";
@@ -2154,6 +2155,33 @@ dialog.hive-dialog .hive-dialog-body { flex: 1 1 auto; min-height: 0; overflow: 
 .hive-event.is-expanded .hive-event-sentence { flex-basis: 100%; white-space: normal; }
 .hive-event.is-expanded .hive-event-raw { flex-basis: 100%; }
 .hive-limits-source { color: var(--hive-fg-faint); font-size: 11px; line-height: 1.4; overflow-wrap: anywhere; }
+/* First-paint list skeletons: real chrome, grey rows only inside lists. */
+.hive-lane-initial { display: flex; flex-direction: column; gap: 6px; padding: 0; }
+.hive-lane-initial.is-hidden { display: none; }
+.hive-lane-initial-row { height: 26px; border-radius: var(--hive-radius-sm); background: var(--hive-line-2); opacity: 0.65; }
+.hive-events-initial { display: flex; flex-direction: column; gap: 6px; padding: 4px 0; }
+.hive-events-initial-row { height: 28px; border-radius: var(--hive-radius-sm); background: var(--hive-line-2); opacity: 0.65; }
+.hive-events-retry { margin: 6px 0 0; }
+.hive-lane-head .hive-count { min-width: 0; margin-left: 4px; padding: 0; border-radius: 0; background: none; color: var(--hive-fg-faint); font-family: var(--hive-font, inherit); font-size: 10px; font-weight: 500; line-height: 1.4; }
+.hive-card-check { flex: 0 0 auto; width: 14px; height: 14px; margin: 0 2px 0 0; accent-color: var(--hive-accent); }
+.hive-lane { position: relative; }
+.hive-menu { position: absolute; z-index: 30; top: 34px; right: 8px; display: flex; flex-direction: column; min-width: 150px; padding: 4px; border: 1px solid var(--hive-line-2); border-radius: var(--hive-radius-md); background: var(--hive-bg-layer-2); box-shadow: var(--dsw-elevation-panel, 0 8px 22px rgba(0, 0, 0, 0.18)); }
+.hive-menu.is-hidden { display: none; }
+.hive-menu-item { padding: 6px 9px; border: 0; border-radius: var(--hive-radius-sm); background: transparent; color: var(--hive-fg-soft); font: inherit; font-size: 11px; text-align: left; cursor: pointer; }
+.hive-menu-item:hover { background: var(--hive-hover); color: var(--hive-fg); }
+.hive-menu-item.is-danger { color: var(--hive-danger); }
+.hive-lane-menu-button { padding: 0 5px; font-size: 14px; line-height: 1.2; }
+.hive-events-head { position: relative; }
+.hive-event-check { flex: 0 0 auto; width: 13px; height: 13px; margin: 0 2px 0 0; accent-color: var(--hive-accent); }
+.hive-event.is-selected { background: var(--hive-selected); }
+.hive-events-menu { right: 8px; top: 30px; }
+.hive-events-menu-button { padding: 0 5px; font-size: 14px; line-height: 1.2; }
+.hive-event-prune { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 6px 10px; border-bottom: 1px solid var(--hive-line-2); background: var(--hive-bg-layer-1); }
+.hive-event-prune.is-hidden { display: none; }
+.hive-event-prune-label { display: inline-flex; align-items: center; gap: 5px; color: var(--hive-fg-soft); font-size: 10px; }
+.hive-event-prune-input { width: auto; min-width: 160px; padding: 2px 5px; font-size: 10px; }
+.hive-event-prune-count { color: var(--hive-fg-faint); font-size: 10px; }
+.hive-event-prune-confirm { padding: 2px 7px; font-size: 10px; }
 `;
 
 const LANE_LABEL_KEYS = Object.freeze({
@@ -2185,11 +2213,23 @@ export const messages = Object.freeze({
     "pane.board": "Task board",
     "pane.events": "events",
     "board.filtersAria": "Filter by state",
+    "board.more": "More actions",
+    "board.selectTask": "Select task",
+    "board.selectAll": "Select all",
+    "board.clearSelection": "Clear selection",
+    "board.deleteSelected": "Delete selected",
+    "board.deleteConfirm": "Delete {count} selected tasks? This cannot be undone.",
+    "events.deleteSelected": "Delete selected events",
+    "events.deleteConfirm": "Delete {count} selected events? This cannot be undone.",
+    "events.pruneBefore": "Delete events before",
+    "events.pruneCount": "Will delete {count} events before {time}",
+    "events.pruneConfirm": "Delete {count} events before {time}? This cannot be undone.",
+    "batch.running": "Applying...",
+    "batch.summary": "Succeeded {ok}, failed {fail}",
+    "batch.failed": "Batch failed",
     "board.loadMore": "Load more",
-    "board.latest": "Back to latest",
     "board.recycled": "Recycled {count} older tasks",
     "board.reloadLatest": "Reload latest",
-    "board.latestAria": "Scroll back to the newest tasks",
     "board.loading": "Loading…",
     "board.loadFailed": "Could not load more",
     "board.retry": "Retry",
@@ -2228,6 +2268,8 @@ export const messages = Object.freeze({
     "loading.slow": "Loading · waited {seconds}s",
     "loading.failed": "Could not load",
     "loading.retry": "Retry",
+    "loading.tasks": "Loading…",
+    "loading.events": "Loading…",
     "loading.retryAria": "Retry loading the board",
     "loading.aria": "Loading the board",
     "agents.openAria": "Open agent",
@@ -2539,11 +2581,23 @@ export const messages = Object.freeze({
     "pane.board": "任务看板",
     "pane.events": "事件",
     "board.filtersAria": "按状态筛选",
+    "board.more": "更多操作",
+    "board.selectTask": "选择任务",
+    "board.selectAll": "全选",
+    "board.clearSelection": "清除选择",
+    "board.deleteSelected": "删除所选",
+    "board.deleteConfirm": "删除所选的 {count} 个任务？不可撤销。",
+    "events.deleteSelected": "删除所选事件",
+    "events.deleteConfirm": "删除所选的 {count} 条事件？不可撤销。",
+    "events.pruneBefore": "删除此时间之前的事件",
+    "events.pruneCount": "将删除 {time} 之前的 {count} 条事件",
+    "events.pruneConfirm": "删除 {time} 之前的 {count} 条事件？不可撤销。",
+    "batch.running": "处理中…",
+    "batch.summary": "成功 {ok}，失败 {fail}",
+    "batch.failed": "批量操作失败",
     "board.loadMore": "加载更多",
-    "board.latest": "回到最新",
     "board.recycled": "已回收更早的 {count} 条",
     "board.reloadLatest": "重新加载",
-    "board.latestAria": "滚动回最新任务",
     "board.loading": "加载中…",
     "board.loadFailed": "加载失败",
     "board.retry": "重试",
@@ -2582,6 +2636,8 @@ export const messages = Object.freeze({
     "loading.slow": "正在读取 · 已等 {seconds}s",
     "loading.failed": "读取失败",
     "loading.retry": "重试",
+    "loading.tasks": "加载中…",
+    "loading.events": "加载中…",
     "loading.retryAria": "重试读取看板",
     "loading.aria": "正在读取看板",
     "agents.openAria": "打开智能体",
@@ -4010,11 +4066,13 @@ export function mount(root, options = {}) {
   const opts = isRecord(options) ? options : {};
   const view = doc.defaultView || globalThis;
   const snapshotUrl = asString(opts.snapshotUrl) || DEFAULT_SNAPSHOT_URL;
+  const statusUrl = asString(opts.statusUrl) || DEFAULT_STATUS_URL;
   const supervisorUrl = asString(opts.supervisorUrl) || DEFAULT_SUPERVISOR_URL;
   const actionsUrl = (asString(opts.actionsUrl) || DEFAULT_ACTIONS_URL).replace(/\/+$/, "");
   const tasksUrl = asString(opts.tasksUrl) || DEFAULT_TASKS_URL;
   const taskUrl = asString(opts.taskUrl) || DEFAULT_TASK_URL;
   const eventsUrl = asString(opts.eventsUrl) || DEFAULT_EVENTS_URL;
+  const batchUrl = asString(opts.batchUrl) || "/api/action";
 
   const requestedInterval = Number(opts.intervalMs);
   const intervalMs =
@@ -4097,6 +4155,14 @@ export function mount(root, options = {}) {
   let loadingActive = false;
   let loadingTicks = 0;
   let loadingTimer = null;
+  let statusData = null;
+  let initialDataLoaded = false;
+  let initialDataPromise = null;
+  const taskSlices = { pending: [], claimed: [], done: [], failed: [] };
+  const taskSlicePages = {};
+  const selectedTasks = new Set();
+  const selectedEvents = new Set();
+  let batchBusy = false;
   let loadingPanelError = "";
   let drawerNode = null;
   let drawerState = null;
@@ -4341,15 +4407,7 @@ export function mount(root, options = {}) {
   stage.appendChild(stageChips);
   stage.appendChild(filterEmpty);
   stage.appendChild(lanesNode);
-  const skeletonNode = element(doc, "div", "hive-skeleton");
-  for (const lane of LANE_ORDER) {
-    const laneNode = element(doc, "section", "hive-skeleton-lane");
-    laneNode.appendChild(element(doc, "div", "hive-skeleton-head", laneLabel(lane)));
-    for (let row = 0; row < 3; row += 1) {
-      laneNode.appendChild(element(doc, "div", "hive-skeleton-row", ""));
-    }
-    skeletonNode.appendChild(laneNode);
-  }
+  const skeletonNode = element(doc, "div", "hive-skeleton is-hidden");
   const loadingPanel = element(doc, "div", "hive-loading is-hidden");
   setAttr(loadingPanel, "role", "status");
   setAttr(loadingPanel, "aria-live", "polite");
@@ -4381,8 +4439,92 @@ export function mount(root, options = {}) {
   eventsHead.appendChild(eventsCount);
   eventsHead.appendChild(eventsFilter);
   eventsHead.appendChild(eventsRecycle);
+  const eventsMoreButton = element(doc, "button", "hive-btn hive-btn-ghost hive-events-menu-button", "…");
+  setAttr(eventsMoreButton, "type", "button");
+  setAttr(eventsMoreButton, "title", translate("board.more"));
+  setAttr(eventsMoreButton, "aria-label", translate("board.more"));
+  setAttr(eventsMoreButton, "aria-expanded", "false");
+  eventsHead.appendChild(eventsMoreButton);
+  const eventsMenu = element(doc, "div", "hive-menu hive-events-menu is-hidden");
+  const eventsPrune = element(doc, "div", "hive-event-prune is-hidden");
+  const pruneLabel = element(doc, "label", "hive-event-prune-label");
+  pruneLabel.appendChild(element(doc, "span", null, translate("events.pruneBefore")));
+  const pruneInput = element(doc, "input", "hive-event-prune-input");
+  setAttr(pruneInput, "type", "datetime-local");
+  pruneLabel.appendChild(pruneInput);
+  const pruneCount = element(doc, "div", "hive-event-prune-count", "");
+  const pruneConfirm = element(doc, "button", "hive-btn hive-btn-danger hive-event-prune-confirm", translate("events.pruneBefore"));
+  setAttr(pruneConfirm, "type", "button");
+  eventsPrune.appendChild(pruneLabel);
+  eventsPrune.appendChild(pruneCount);
+  eventsPrune.appendChild(pruneConfirm);
+  const eventMenuAction = (labelKey, handler, danger = false) => {
+    const button = element(doc, "button", "hive-menu-item" + (danger ? " is-danger" : ""), translate(labelKey));
+    setAttr(button, "type", "button");
+    button.addEventListener("click", () => {
+      eventsMenu.className = "hive-menu hive-events-menu is-hidden";
+      setAttr(eventsMoreButton, "aria-expanded", "false");
+      handler();
+    });
+    eventsMenu.appendChild(button);
+    return button;
+  };
+  eventMenuAction("events.deleteSelected", () => {
+    const keys = [...selectedEvents];
+    if (keys.length === 0) return;
+    if (!confirmImpl || !confirmImpl(translate("events.deleteConfirm").replace("{count}", String(keys.length)))) return;
+    selectedEvents.clear();
+    void runBatch("events-delete", { ids: keys, keys });
+  }, true);
+  eventMenuAction("events.pruneBefore", () => {
+    eventsPrune.className = "hive-event-prune";
+    pruneInput.value = "";
+    pruneCount.textContent = translate("events.pruneCount").replace("{count}", "0").replace("{time}", "—");
+    focusNode(pruneInput);
+  });
+  eventsMoreButton.addEventListener("click", () => {
+    const open = eventsMenu.className.includes("is-hidden");
+    eventsMenu.className = "hive-menu hive-events-menu" + (open ? "" : " is-hidden");
+    setAttr(eventsMoreButton, "aria-expanded", open ? "true" : "false");
+  });
+  const pruneBefore = () => {
+    const value = String(pruneInput.value || "");
+    if (!value) return null;
+    const time = Date.parse(value);
+    return Number.isFinite(time) ? time : null;
+  };
+  pruneInput.addEventListener("input", () => {
+    const time = pruneBefore();
+    if (time === null) {
+      pruneCount.textContent = translate("events.pruneCount").replace("{count}", "0").replace("{time}", "—");
+      return;
+    }
+    const count = eventState.items.filter((event) => {
+      const ts = Date.parse(event.ts);
+      return Number.isFinite(ts) && ts < time;
+    }).length;
+    pruneCount.textContent = translate("events.pruneCount").replace("{count}", String(count)).replace("{time}", new Date(time).toLocaleString());
+  });
+  pruneConfirm.addEventListener("click", () => {
+    const time = pruneBefore();
+    if (time === null) return;
+    const count = eventState.items.filter((event) => {
+      const ts = Date.parse(event.ts);
+      return Number.isFinite(ts) && ts < time;
+    }).length;
+    const message = translate("events.pruneConfirm").replace("{count}", String(count)).replace("{time}", new Date(time).toLocaleString());
+    if (!confirmImpl || !confirmImpl(message)) return;
+    eventsPrune.className = "hive-event-prune is-hidden";
+    void runBatch("events-prune", { before: new Date(time).toISOString() });
+  });
+  eventsHead.appendChild(eventsMenu);
   const eventsList = element(doc, "div", "hive-scroll hive-event-list");
+  const eventsSkeleton = element(doc, "div", "hive-events-initial");
+  for (let index = 0; index < 3; index += 1) {
+    eventsSkeleton.appendChild(element(doc, "div", "hive-events-initial-row", ""));
+  }
   eventsDrawer.appendChild(eventsHead);
+  eventsDrawer.appendChild(eventsPrune);
   eventsDrawer.appendChild(eventsList);
   eventsFilter.addEventListener("change", () => {
     eventState.filter = eventsFilter.value || "";
@@ -7355,6 +7497,40 @@ function renderMarkdownInto(doc, host, source) {
     setAttr(agentsCount, "aria-label", label);
   }
 
+  function selectedCount() {
+    return selectedTasks.size + selectedEvents.size;
+  }
+
+  async function runBatch(op, payload, laneNames = []) {
+    if (batchBusy || !fetchImpl) return;
+    batchBusy = true;
+    try {
+      const response = await fetchImpl(batchUrl, {
+        method: "POST",
+        headers: { "content-type": "application/json", accept: "application/json" },
+        body: JSON.stringify({ op, ...payload }),
+      });
+      const data = response && typeof response.json === "function" ? await response.json() : null;
+      if (!response || response.ok === false || !data) throw new Error("batch failed");
+      const results = Array.isArray(data.results) ? data.results : [];
+      const failures = results.filter((entry) => entry && entry.ok === false);
+      const okCount = results.filter((entry) => entry && entry.ok === true).length;
+      const summary = translate("batch.summary").replace("{ok}", String(okCount)).replace("{fail}", String(failures.length));
+      const detail = failures.map((entry) => asString(entry.id || entry.key || "") + ": " + asString(entry.error || entry.stderr || "")).filter(Boolean).join("; ");
+      showToast(failures.length > 0 ? "error" : "success", summary, detail);
+      if (op.startsWith("events-")) {
+        await loadInitialEvents();
+      } else if (laneNames.length > 0) {
+        await Promise.all(laneNames.map((lane) => loadInitialLane(lane)));
+      }
+    } catch (error) {
+      showToast("error", translate("batch.failed"), actionErrorDetail(error));
+      reportError(error);
+    } finally {
+      batchBusy = false;
+    }
+  }
+
   function renderCard(card, lane, existing) {
     const node = existing || element(doc, "article", "hive-card");
     const title = card.title || translate("card.untitled");
@@ -7370,10 +7546,22 @@ function renderMarkdownInto(doc, host, source) {
         if (node._hiveCard) void openCardDetail(node._hiveCard, node._hiveLane, node);
       });
       node._hiveTitle = element(doc, "div", "hive-card-title", "");
+      node._hiveCheck = element(doc, "input", "hive-card-check");
+      setAttr(node._hiveCheck, "type", "checkbox");
+      setAttr(node._hiveCheck, "aria-label", translate("board.selectTask"));
+      node._hiveCheck.addEventListener("click", (event) => {
+        if (event && typeof event.stopPropagation === "function") event.stopPropagation();
+        const next = !node._hiveCheck.checked;
+        node._hiveCheck.checked = next;
+        if (next) selectedTasks.add(String(card.id));
+        else selectedTasks.delete(String(card.id));
+      });
+      node.appendChild(node._hiveCheck);
       node.appendChild(node._hiveTitle);
     }
     node._hiveCard = card;
     node._hiveLane = lane;
+    if (node._hiveCheck) node._hiveCheck.checked = selectedTasks.has(String(card.id));
     node._hiveTitle.textContent = title;
     setAttr(node, "aria-label", translate("card.openAria") + " " + title);
     setAttr(node, "title", title);
@@ -7484,12 +7672,58 @@ function renderMarkdownInto(doc, host, source) {
     const headActions = element(doc, "span", "hive-lane-head-actions");
     const topMore = element(doc, "button", "hive-btn hive-btn-ghost hive-lane-more-top is-hidden", translate("board.loadMore"));
     setAttr(topMore, "type", "button");
-    const latest = element(doc, "button", "hive-btn hive-btn-ghost hive-lane-latest", translate("board.latest"));
-    setAttr(latest, "type", "button");
-    setAttr(latest, "title", translate("board.latestAria"));
-    setAttr(latest, "aria-label", translate("board.latestAria"));
     headActions.appendChild(topMore);
-    headActions.appendChild(latest);
+    const menuButton = element(doc, "button", "hive-btn hive-btn-ghost hive-lane-menu-button", "…");
+    setAttr(menuButton, "type", "button");
+    setAttr(menuButton, "title", translate("board.more"));
+    setAttr(menuButton, "aria-label", translate("board.more"));
+    setAttr(menuButton, "aria-expanded", "false");
+    headActions.appendChild(menuButton);
+    const menu = element(doc, "div", "hive-menu hive-lane-menu is-hidden");
+    const addMenuAction = (labelKey, handler, danger = false) => {
+      const button = element(doc, "button", "hive-menu-item" + (danger ? " is-danger" : ""), translate(labelKey));
+      setAttr(button, "type", "button");
+      button.addEventListener("click", (event) => {
+        if (event && typeof event.stopPropagation === "function") event.stopPropagation();
+        closeLaneMenu();
+        handler();
+      });
+      menu.appendChild(button);
+      return button;
+    };
+    const laneNamesForSelection = () => {
+      const lanes = new Set();
+      for (const laneName of LANE_ORDER) {
+        for (const card of taskSlices[laneName] || []) {
+          if (selectedTasks.has(String(card.id))) lanes.add(laneName);
+        }
+      }
+      return [...lanes];
+    };
+    addMenuAction("board.selectAll", () => {
+      for (const card of state.cards || []) selectedTasks.add(String(card.id));
+      if (lastModel) renderLanes(lastModel);
+    });
+    addMenuAction("board.clearSelection", () => {
+      selectedTasks.clear();
+      if (lastModel) renderLanes(lastModel);
+    });
+    addMenuAction("board.deleteSelected", () => {
+      const ids = [...selectedTasks];
+      if (ids.length === 0) return;
+      if (!confirmImpl || !confirmImpl(translate("board.deleteConfirm").replace("{count}", String(ids.length)))) return;
+      const lanes = laneNamesForSelection();
+      selectedTasks.clear();
+      void runBatch("tasks-rm", { ids }, lanes);
+    }, true);
+    menuButton.addEventListener("click", (event) => {
+      if (event && typeof event.stopPropagation === "function") event.stopPropagation();
+      const open = menu.className.includes("is-hidden");
+      closeLaneMenu();
+      menu.className = "hive-menu hive-lane-menu" + (open ? "" : " is-hidden");
+      setAttr(menuButton, "aria-expanded", open ? "true" : "false");
+    });
+    column.appendChild(menu);
     head.appendChild(headActions);
     column.appendChild(head);
     const recycle = element(doc, "div", "hive-lane-recycle is-hidden");
@@ -7503,10 +7737,15 @@ function renderMarkdownInto(doc, host, source) {
     const list = element(doc, "div", "hive-lane-cards");
     const inner = element(doc, "div", "hive-lane-virtual");
     list.appendChild(inner);
+    const initialSkeleton = element(doc, "div", "hive-lane-initial");
+    for (let index = 0; index < 3; index += 1) {
+      initialSkeleton.appendChild(element(doc, "div", "hive-lane-initial-row", ""));
+    }
+    list.appendChild(initialSkeleton);
     column.appendChild(list);
     lanesNode.appendChild(column);
 
-    const state = { lane, column, list, inner, count, cards: [], visible: new Map() };
+    const state = { lane, column, list, inner, count, cards: [], visible: new Map(), initialSkeleton, initialLoading: true, menu, menuButton };
     const loadingRow = element(doc, "div", "hive-lane-loading is-hidden", translate("board.loading"));
     list.appendChild(loadingRow);
     list.addEventListener("scroll", () => {
@@ -7544,13 +7783,17 @@ function renderMarkdownInto(doc, host, source) {
     recycleButton.addEventListener("click", () => {
       void reloadLaneLatest(state.lane, state);
     });
-    latest.addEventListener("click", () => {
-      state.list.scrollTop = 0;
-    });
     state.topMore = topMore;
-    state.latest = latest;
     observeLaneResize(state);
     return state;
+  }
+
+  function closeLaneMenu() {
+    for (const state of laneRenderState.values()) {
+      if (!state.menu) continue;
+      state.menu.className = "hive-menu hive-lane-menu is-hidden";
+      if (state.menuButton) setAttr(state.menuButton, "aria-expanded", "false");
+    }
   }
 
   function laneViewportHeight(state) {
@@ -7834,6 +8077,14 @@ function renderMarkdownInto(doc, host, source) {
         laneRenderState.set(lane, state);
       }
       state.cards = cards;
+      if (state.initialSkeleton) {
+        if (state.initialLoading) {
+          state.initialSkeleton.className = "hive-lane-initial";
+        } else {
+          if (state.initialSkeleton.parentNode) state.initialSkeleton.parentNode.removeChild(state.initialSkeleton);
+          state.initialSkeleton = null;
+        }
+      }
       const classes = ["hive-lane", "hive-lane-" + lane];
       if (cards.length === 0) classes.push("is-empty");
       if (stageFilter !== "all" && stageFilter !== lane) classes.push("is-filtered-out");
@@ -7842,18 +8093,17 @@ function renderMarkdownInto(doc, host, source) {
       const pageInfo = model.lanePages && model.lanePages[lane] ? model.lanePages[lane] : null;
       const loaded = cards.length;
       const total = pageInfo ? pageInfo.total : loaded;
-      state.count.textContent = total > loaded ? loaded + " / " + total : String(loaded);
+      state.count.textContent = state.initialLoading ? "—" : total > loaded ? loaded + " / " + total : String(loaded);
       const hasMore = Boolean(pageInfo && pageInfo.hasMore);
       state.more.className = "hive-btn hive-btn-ghost hive-lane-more" + (hasMore ? "" : " is-hidden");
       state.recycle.className = "hive-lane-recycle" + (state.recycled > 0 ? "" : " is-hidden");
       state.recycleText.textContent = state.recycled > 0
         ? translate("board.recycled").replace("{count}", String(state.recycled)) + " · "
         : "";
-      state.loadingRow.className = "hive-lane-loading" + (state.loadingPage ? "" : " is-hidden");
+      state.loadingRow.className = "hive-lane-loading" + (state.loadingPage && !state.initialLoading ? "" : " is-hidden");
       state.topMore.className = "hive-btn hive-btn-ghost hive-lane-more-top" + (hasMore ? "" : " is-hidden");
       state.topMore.disabled = state.loadingPage === true;
       state.topMore.textContent = state.loadingPage ? translate("board.loading") : translate("board.loadMore");
-      state.latest.className = "hive-btn hive-btn-ghost hive-lane-latest" + (loaded > 0 ? "" : " is-hidden");
       state.more.disabled = state.loadingPage === true;
       state.more.textContent = state.loadingPage
         ? translate("board.loading")
@@ -8249,13 +8499,27 @@ function renderMarkdownInto(doc, host, source) {
 
   function eventKey(event) {
     const raw = event.raw || {};
-    const ref = raw.task || raw.card || raw.cardId || raw.id || event.task || "";
-    return [event.ts, event.kind, event.actor || raw.actor || "", ref].join("|");
+    const ref = raw.task || event.task || "";
+    return JSON.stringify([String(event.ts || ""), String(event.kind || ""), String(event.actor || raw.actor || ""), String(ref)]);
   }
 
   function createEventRow(event) {
     const key = eventKey(event);
     const row = element(doc, "div", "hive-event");
+    const check = element(doc, "input", "hive-event-check");
+    setAttr(check, "type", "checkbox");
+    setAttr(check, "aria-label", translate("board.selectTask"));
+    check.checked = selectedEvents.has(key);
+    if (check.checked) row.className = "hive-event is-selected";
+    check.addEventListener("click", (inputEvent) => {
+      if (inputEvent && typeof inputEvent.stopPropagation === "function") inputEvent.stopPropagation();
+      const next = !check.checked;
+      check.checked = next;
+      if (next) selectedEvents.add(key);
+      else selectedEvents.delete(key);
+      row.className = "hive-event" + (details.open ? " is-expanded" : "") + (next ? " is-selected" : "");
+    });
+    row.appendChild(check);
     row.appendChild(element(doc, "span", "hive-event-sentence", eventSentence(event)));
     const details = element(doc, "details", "hive-event-raw");
     details.appendChild(element(doc, "summary", "hive-event-summary", translate("events.details")));
@@ -8270,14 +8534,14 @@ function renderMarkdownInto(doc, host, source) {
     if (eventState.expanded.has(key)) {
       details.open = true;
       setAttr(details, "open", "");
-      row.className = "hive-event is-expanded";
+      row.className = "hive-event is-expanded" + (selectedEvents.has(key) ? " is-selected" : "");
     }
     details.addEventListener("toggle", () => {
       if (details.open) {
-        row.className = "hive-event is-expanded";
+        row.className = "hive-event is-expanded" + (selectedEvents.has(key) ? " is-selected" : "");
         eventState.expanded.add(key);
       } else {
-        row.className = "hive-event";
+        row.className = "hive-event" + (selectedEvents.has(key) ? " is-selected" : "");
         eventState.expanded.delete(key);
       }
     });
@@ -8286,6 +8550,11 @@ function renderMarkdownInto(doc, host, source) {
   }
 
   function renderEventRows() {
+    for (const child of [...(eventsList.children || [])]) {
+      if (String(child.className).split(/\s+/).includes("hive-events-initial")) {
+        eventsList.removeChild(child);
+      }
+    }
     const signature =
       eventState.filter +
       "|" + String(eventState.items.length) +
@@ -8410,7 +8679,7 @@ function renderMarkdownInto(doc, host, source) {
     renderEventRows();
   }
 
-  function render(model) {
+  function renderChrome(model) {
     repoNode.textContent = model.repo || "—";
     setAttr(repoNode, "title", model.repo);
 
@@ -8423,6 +8692,10 @@ function renderMarkdownInto(doc, host, source) {
     renderAgents(model);
     renderStageChips(model);
     renderLanes(model);
+  }
+
+  function render(model) {
+    renderChrome(model);
     renderEvents(model);
   }
 
@@ -8488,9 +8761,193 @@ function renderMarkdownInto(doc, host, source) {
     closeToast();
   }
 
+  function normalizeStatusPayload(data) {
+    if (!data || typeof data !== "object") return data;
+    if (data.counts && !data.stats) {
+      const tasks = data.counts.tasks || {};
+      const byState = tasks.byState || {};
+      const lanePages = {};
+      for (const lane of LANE_ORDER) {
+        const total = Number(byState[lane]) || 0;
+        lanePages[lane] = { total, cursor: 0, hasMore: total > 0 };
+      }
+      return {
+        ...data,
+        partial: true,
+        mode: data.mode || { mode: "free" },
+        board: [],
+        stats: {
+          total: Number(tasks.total) || 0,
+          byState,
+          byRole: tasks.byRole || {},
+          oldestPending: null,
+        },
+        lanePages,
+        eventTotal: Number(data.counts.events && data.counts.events.total) || 0,
+        eventKinds: (data.counts.events && data.counts.events.kinds) || [],
+      };
+    }
+    return data;
+  }
+  function emptyLanePages() {
+    const pages = {};
+    for (const lane of LANE_ORDER) {
+      const statusPage = statusData && statusData.lanePages ? statusData.lanePages[lane] : null;
+      pages[lane] = {
+        total: statusPage ? asCount(statusPage.total, 0) : 0,
+        cursor: statusPage ? asCount(statusPage.cursor, 0) : 0,
+        hasMore: Boolean(statusPage && statusPage.hasMore),
+      };
+    }
+    return pages;
+  }
+
+  function buildStatusSnapshot() {
+    const base = isRecord(statusData) ? statusData : {};
+    const lanePages = emptyLanePages();
+    for (const lane of LANE_ORDER) {
+      const page = taskSlicePages[lane];
+      if (!page) continue;
+      lanePages[lane] = page;
+    }
+    return {
+      ...base,
+      tasks: LANE_ORDER.flatMap((lane) => taskSlices[lane] || []),
+      lanePages,
+      events: eventState.items,
+      eventTotal: Math.max(eventState.total, asCount(base.eventTotal, 0)),
+      eventKinds: Array.isArray(base.eventKinds) ? base.eventKinds : [],
+    };
+  }
+
+  function refreshStatusChrome() {
+    if (!statusData) return;
+    lastSnapshot = buildStatusSnapshot();
+    lastModel = renderModel(lastSnapshot);
+    renderChrome(lastModel);
+  }
+
+  function hideEventSkeleton() {
+    if (eventsSkeleton && eventsSkeleton.parentNode) eventsSkeleton.parentNode.removeChild(eventsSkeleton);
+  }
+
+  function applyStatus(data) {
+    statusData = isRecord(data) ? normalizeStatusPayload(data) : {};
+    const snapshot = buildStatusSnapshot();
+    lastSnapshot = snapshot;
+    lastModel = renderModel(snapshot);
+    finishLoading();
+    setStatus(null);
+    renderChrome(lastModel);
+    // Event filters come from status, but rows stay in their loading skeleton
+    // until the independent events request finishes.
+    initializeEventState(lastModel);
+    eventsCount.textContent = "—";
+    hideEventSkeleton();
+    eventsList.appendChild(eventsSkeleton);
+  }
+
+  async function loadInitialLane(lane) {
+    const state = laneRenderState.get(lane);
+    if (!state || !fetchImpl) {
+      if (state) {
+        state.initialLoading = false;
+        renderLanes(lastModel);
+      }
+      return;
+    }
+    try {
+      const url = tasksUrl + (tasksUrl.includes("?") ? "&" : "?") +
+        "state=" + encodeURIComponent(lane) + "&cursor=0&limit=200";
+      const response = await fetchImpl(url, { cache: "no-store", headers: { accept: "application/json" } });
+      if (!response || response.ok === false) throw new Error("tasks failed for " + lane);
+      const payload = await response.json();
+      const items = Array.isArray(payload && payload.items) ? payload.items : [];
+      const total = asCount(payload && payload.total, items.length);
+      const cursor = asCount(payload && payload.cursor, items.length);
+      taskSlices[lane] = items;
+      taskSlicePages[lane] = { total, cursor, hasMore: Boolean(payload && payload.hasMore) };
+      state.initialLoading = false;
+      if (!destroyed) refreshStatusChrome();
+    } catch (error) {
+      state.initialLoading = false;
+      state.pageFailure = actionErrorDetail(error) || translate("loading.failed");
+      if (!destroyed && lastModel) renderLanes(lastModel);
+      reportError(error);
+    }
+  }
+
+  async function loadInitialEvents() {
+    if (!fetchImpl) return;
+    try {
+      const url = eventsUrl + (eventsUrl.includes("?") ? "&" : "?") + "cursor=0&limit=80";
+      const response = await fetchImpl(url, { cache: "no-store", headers: { accept: "application/json" } });
+      if (!response || response.ok === false) throw new Error("events failed");
+      const payload = await response.json();
+      const items = normalizeEvents(Array.isArray(payload && payload.items) ? payload.items : []);
+      eventState.initialized = true;
+      eventState.repo = statusData ? asString(statusData.repo) : "";
+      eventState.items = items;
+      eventState.total = asCount(payload && payload.total, items.length);
+      eventState.cursor = asCount(payload && payload.cursor, items.length);
+      eventState.pollCursor = statusData ? asCount(statusData.eventTotal, eventState.total) : eventState.total;
+      eventState.filter = "";
+      eventState.recycled = 0;
+      eventState.paged = false;
+      eventState.signature = "";
+      hideEventSkeleton();
+      if (!destroyed && lastModel) {
+        eventsFilter.disabled = false;
+        renderEventHeader(lastModel);
+        renderEventRows();
+      }
+    } catch (error) {
+      hideEventSkeleton();
+      eventState.error = "";
+      if (!destroyed) {
+        clearNode(eventsList);
+        const message = actionErrorDetail(error) || translate("events.loadFailed");
+        eventsList.appendChild(element(doc, "div", "hive-event-error", translate("events.loadFailed") + ": " + message));
+        const retry = element(doc, "button", "hive-btn hive-btn-ghost hive-events-retry", translate("loading.retry"));
+        retry.addEventListener("click", () => {
+          void loadInitialEvents();
+        });
+        eventsList.appendChild(retry);
+        reportError(error);
+      }
+    }
+  }
+
+  async function startInitialData() {
+    if (initialDataPromise) return initialDataPromise;
+    initialDataPromise = (async () => {
+      if (!statusData || statusData.initialised === false) {
+        for (const lane of LANE_ORDER) {
+          const state = laneRenderState.get(lane);
+          if (state) state.initialLoading = false;
+        }
+        hideEventSkeleton();
+        if (lastModel) renderLanes(lastModel);
+        return;
+      }
+      await Promise.all([
+        ...LANE_ORDER.map((lane) => loadInitialLane(lane)),
+        loadInitialEvents(),
+      ]);
+      initialDataLoaded = true;
+    })().finally(() => {
+      initialDataPromise = null;
+    });
+    return initialDataPromise;
+  }
+
   function setSnapshot(snapshot) {
     if (destroyed) return null;
     lastSnapshot = isRecord(snapshot) ? snapshot : {};
+    statusData = lastSnapshot;
+    initialDataLoaded = true;
+    for (const state of laneRenderState.values()) state.initialLoading = false;
+    hideEventSkeleton();
     const model = renderModel(lastSnapshot);
     if (lastModel && lastModel.repo !== model.repo) resetRepoState();
     lastModel = model;
@@ -8520,6 +8977,35 @@ function renderMarkdownInto(doc, host, source) {
       }
       return;
     }
+    if (!statusData && !initialDataLoaded) {
+      try {
+        const response = await fetchImpl(statusUrl, {
+          cache: "no-store",
+          headers: { accept: "application/json" },
+        });
+        if (response && response.ok !== false) {
+          const data = await response.json();
+          if (!destroyed) {
+            const hasPageData = Boolean(
+              (Array.isArray(data.tasks) && data.tasks.length > 0) ||
+              (Array.isArray(data.events) && data.events.length > 0) ||
+              Object.values(data.lanePages || {}).some((page) => page && Array.isArray(page.items) && page.items.length > 0),
+            );
+            if (data.partial === true || !hasPageData) {
+              applyStatus(data);
+              await startInitialData();
+              return;
+            }
+            setSnapshot(data);
+            statusData = data;
+            initialDataLoaded = true;
+            return;
+          }
+        }
+      } catch {
+        // Older hosts do not expose /api/status; fall back to the full snapshot.
+      }
+    }
     try {
       const response = await fetchImpl(snapshotUrl, {
         cache: "no-store",
@@ -8537,6 +9023,74 @@ function renderMarkdownInto(doc, host, source) {
         if (!lastModel || loadingActive) failLoading(error);
       }
     }
+  }
+
+  function isNodeVisible(node) {
+    if (!node || !node.parentNode) return false;
+    if (String(node.className).split(/\s+/).includes("is-hidden")) return false;
+    if (typeof node.getBoundingClientRect === "function") {
+      const rect = node.getBoundingClientRect();
+      if (rect && (Number(rect.width) === 0 || Number(rect.height) === 0)) return false;
+    }
+    return true;
+  }
+
+  async function pollEventsIncremental() {
+    if (!fetchImpl || !initialDataLoaded || eventState.filter) return;
+    if (!isNodeVisible(eventsDrawer)) return;
+    const after = Math.max(0, Math.floor(Number(eventState.pollCursor) || 0));
+    try {
+      const url = eventsUrl + (eventsUrl.includes("?") ? "&" : "?") +
+        "after=" + encodeURIComponent(String(after)) + "&limit=50";
+      const response = await fetchImpl(url, { cache: "no-store", headers: { accept: "application/json" } });
+      if (!response || response.ok === false) return;
+      const payload = await response.json();
+      const items = normalizeEvents(Array.isArray(payload && payload.items) ? payload.items : []);
+      const nextCursor = asCount(payload && payload.cursor, after);
+      const total = asCount(payload && payload.total, eventState.total);
+      eventState.pollCursor = nextCursor;
+      eventState.total = Math.max(total, eventState.items.length);
+      const known = new Set(eventState.items.map((event) => eventKey(event)));
+      const fresh = items.filter((event) => !known.has(eventKey(event)));
+      if (fresh.length > 0) {
+        eventState.items = fresh.concat(eventState.items);
+        eventState.signature = "";
+        if (!destroyed && lastModel) {
+          renderEventHeader(lastModel);
+          renderEventRows();
+        }
+      }
+    } catch (error) {
+      reportError(error);
+    }
+  }
+
+  async function pollVisibleData() {
+    if (destroyed || doc.hidden) return;
+    if (!initialDataLoaded || !statusData) {
+      await refresh();
+      return;
+    }
+    try {
+      const response = await fetchImpl(statusUrl, {
+        cache: "no-store",
+        headers: { accept: "application/json" },
+      });
+      if (response && response.ok !== false) {
+        const data = await response.json();
+        if (!destroyed && data) {
+          const normalized = normalizeStatusPayload(data);
+          statusData = { ...statusData, ...(normalized && normalized.partial === true ? normalized : data) };
+          refreshStatusChrome();
+          eventsCount.textContent = translate("events.loaded")
+            .replace("{loaded}", String(eventState.items.length))
+            .replace("{total}", String(eventState.total));
+        }
+      }
+    } catch (error) {
+      reportError(error);
+    }
+    await pollEventsIncremental();
   }
 
   function refresh() {
@@ -8658,14 +9212,30 @@ function renderMarkdownInto(doc, host, source) {
     agentsCount.disabled = disabled;
   }
 
-  function showSkeletonStats() {
-    clearNode(statsNode);
-    for (let index = 0; index < 2; index += 1) {
-      statsNode.appendChild(element(doc, "span", "hive-skeleton-pill", ""));
+  function primeInitialUI() {
+    for (const lane of LANE_ORDER) {
+      if (laneRenderState.has(lane)) continue;
+      const state = createLaneState(lane);
+      state.initialLoading = true;
+      state.count.textContent = "—";
+      laneRenderState.set(lane, state);
     }
-    agentsCount.textContent = "…";
-    agentsCount.disabled = true;
+    eventsLabel.textContent = translate("pane.events");
+    eventsCount.textContent = "—";
+    eventsFilter.disabled = true;
+    eventsList.appendChild(eventsSkeleton);
+    showStatusPlaceholders();
+  }
+
+  function showStatusPlaceholders() {
+    clearNode(statsNode);
+    statsNode.appendChild(element(doc, "span", "hive-stat is-total", "—"));
+    agentsCount.textContent = "—";
     queenBadge.className = "hive-queen-badge is-hidden";
+  }
+
+  function showSkeletonStats() {
+    showStatusPlaceholders();
   }
 
   function showLoadingPanel(text) {
@@ -8694,13 +9264,11 @@ function renderMarkdownInto(doc, host, source) {
     loadingTicks = 0;
     loadingPanelError = "";
     loadingPanel.className = "hive-loading is-hidden";
-    loadingBadge.className = "hive-loading-badge";
-    loadingBadge.textContent = translate("loading.label");
-    skeletonNode.className = "hive-skeleton";
+    loadingBadge.className = "hive-loading-badge is-hidden";
+    skeletonNode.className = "hive-skeleton is-hidden";
     showSkeletonStats();
     setLoadingInteractions(true);
     stopLoadingTimer();
-    loadingTimer = scheduleTimeout(loadingTick, 1000);
   }
 
   function finishLoading() {
@@ -8732,7 +9300,7 @@ function renderMarkdownInto(doc, host, source) {
   function startPolling() {
     if (destroyed || timer !== null || doc.hidden) return;
     timer = schedule(() => {
-      void refresh();
+      if (!doc.hidden) void pollVisibleData();
     }, intervalMs);
   }
 
@@ -8742,13 +9310,15 @@ function renderMarkdownInto(doc, host, source) {
       stopPolling();
     } else {
       startPolling();
-      void refresh();
+      if (initialDataLoaded) void pollVisibleData();
+      else void refresh();
     }
   }
 
   if (typeof doc.addEventListener === "function") {
     doc.addEventListener("visibilitychange", onVisibilityChange);
   }
+  primeInitialUI();
   beginLoading();
   startPolling();
   void refresh();

@@ -130,15 +130,15 @@ export function createServer({ repo, publicDir, env = process.env, writable = fa
       const payload = await body(request);
       const op = String(payload.op || "");
       let results = [];
-      if (op === "task-delete") {
+      if (op === "tasks-rm" || op === "task-delete") {
         const ids = Array.isArray(payload.ids) ? payload.ids.map(String) : [];
         for (const id of ids) {
           const result = await runAction("remove", { id }, { cwd: repo, env });
           results.push({ id, ok: result.ok === true, error: result.ok ? "" : String(result.stderr || result.stdout || "failed").trim() });
         }
-      } else if (op === "event-delete") {
-        results = deleteEvents(repo, payload.keys);
-      } else if (op === "event-prune") {
+      } else if (op === "events-delete" || op === "event-delete") {
+        results = deleteEvents(repo, payload.keys || payload.ids);
+      } else if (op === "events-prune" || op === "event-prune") {
         results = pruneEventsBefore(repo, payload.before);
       } else {
         response.writeHead(400, { "content-type": "application/json" });
