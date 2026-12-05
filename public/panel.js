@@ -2300,7 +2300,7 @@ export const messages = Object.freeze({
     "events.role.architect": "Architect agent",
     "events.role.worker": "Executor agent",
     "events.role.service": "Service agent",
-    "events.actor.role": "{role} agent",
+    "events.actor.role": "Agent",
     "events.unknown": "Other event: {kind}",
     "events.say.task_add": "created task \"{title}\"",
     "events.say.task_claim": "claimed task \"{title}\"",
@@ -2649,7 +2649,7 @@ export const messages = Object.freeze({
     "events.role.architect": "架构智能体",
     "events.role.worker": "执行智能体",
     "events.role.service": "服务智能体",
-    "events.actor.role": "{role} 角色",
+    "events.actor.role": "智能体",
     "events.unknown": "其它事件：{kind}",
     "events.say.task_add": "创建了任务《{title}》",
     "events.say.task_claim": "认领了任务《{title}》",
@@ -7892,7 +7892,7 @@ function renderMarkdownInto(doc, host, source) {
     const key = "events.role." + name;
     const translated = translate(key);
     if (translated !== key) return translated;
-    return translate("events.actor.role").replace("{role}", name);
+    return translate("events.actor.role");
   }
 
   function eventActor(event) {

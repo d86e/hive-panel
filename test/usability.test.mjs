@@ -3761,7 +3761,7 @@ test("event actors and roles are localised without internal names", async () => 
   assert.ok(zh.some((text) => text.includes("· 架构智能体 ·")));
   assert.ok(zh.some((text) => text.includes("· 执行智能体 ·")));
   assert.ok(zh.some((text) => text.includes("· 服务智能体 ·")));
-  assert.ok(zh.some((text) => text.includes("· qa 角色 ·")));
+  assert.ok(zh.some((text) => text.includes("· 智能体 ·")));
   assert.ok(zh.some((text) => text.includes("· dsh ·")));
   assert.ok(zh.every((text) => !text.includes("worker") && !text.includes("supervisor")));
 
@@ -3774,6 +3774,6 @@ test("event actors and roles are localised without internal names", async () => 
   assert.ok(en.some((text) => text.includes("· Architect agent ·")));
   assert.ok(en.some((text) => text.includes("· Executor agent ·")));
   assert.ok(en.some((text) => text.includes("· Service agent ·")));
-  assert.ok(en.some((text) => text.includes("· qa agent ·")));
+  assert.ok(en.some((text) => text.includes("· Agent ·")));
   assert.ok(en.some((text) => text.includes("· dsh ·")));
 });
