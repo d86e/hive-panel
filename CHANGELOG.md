@@ -1,5 +1,16 @@
 # Changelog
 
+## [1.0.29] - 2026-12-06
+
+### Removed
+
+- The agent count chip and its dialog are gone, together with their styles and tests,
+  and the unused task search was removed as well. The snapshot no longer carries the
+  chip-only fields.
+
+### Tests
+
+- 130 tests pass after the removals.
 ## [1.0.28] - 2026-12-06
 
 ### Tests
