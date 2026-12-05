@@ -3524,7 +3524,7 @@ test("the events strip is fixed, paginated, capped and filterable", async () => 
   assert.equal(byClass(harness.root, "hive-events-toggle").length, 0);
   assert.ok(collectText(byClass(drawer, "hive-events-count")[0]).includes("80 / 5000"));
   const style = harness.doc.querySelector("style[data-hive-panel-overlays]");
-  assert.ok(style.textContent.includes(".hive-events-drawer { display: flex; flex: 0 0 auto; flex-direction: column; height: max(320px, 38vh); min-height: 320px;"));
+  assert.ok(style.textContent.includes(".hive-events-drawer { display: flex; flex: 0 0 auto; flex-direction: column; height: max(400px, 45vh); min-height: 400px;"));
   assert.ok(style.textContent.includes(".hive-event-list { flex: 1 1 auto; min-height: 0; max-height: none;"));
   list.clientHeight = 200;
   list.scrollHeight = 800;
