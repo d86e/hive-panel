@@ -16,6 +16,10 @@
 
 - All panel tests pass, including the merged role list, the source labels and the
   unknown-payload-key guard.
+### Published
+
+- npm: `@d86e/hive-panel@1.0.22` on 2026-12-05.
+
 ## [1.0.21] - 2026-12-05
 
 ### Changed
