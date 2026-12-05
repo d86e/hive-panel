@@ -1,5 +1,18 @@
 # Changelog
 
+## [1.0.30] - 2026-12-06
+
+### Fixed
+
+- P0: a malformed batch response or a malformed URL no longer crashes the board;
+  batch reads treat 204/205 as an empty success (idempotent prune/delete).
+- Event paging uses a stable cursor and unique event keys, reloads on a dropped
+  response, and reads the prune preview count from the server instead of guessing it
+  client-side. The lanes render synchronously on the first frame.
+
+### Tests
+
+- 139 tests pass, covering the crash paths, cursor/key stability and the prune count.
 ## [1.0.29] - 2026-12-06
 
 ### Removed
