@@ -2232,6 +2232,7 @@ export const messages = Object.freeze({
     "batch.running": "Applying...",
     "batch.summary": "Succeeded {ok}, failed {fail}",
     "batch.failed": "Batch failed",
+    "batch.unavailable": "API unavailable ({status})",
     "board.loadMore": "Load more",
     "board.recycled": "Recycled {count} older tasks",
     "board.reloadLatest": "Reload latest",
@@ -2605,6 +2606,7 @@ export const messages = Object.freeze({
     "batch.running": "处理中…",
     "batch.summary": "成功 {ok}，失败 {fail}",
     "batch.failed": "批量操作失败",
+    "batch.unavailable": "接口不可用({status})",
     "board.loadMore": "加载更多",
     "board.recycled": "已回收更早的 {count} 条",
     "board.reloadLatest": "重新加载",
@@ -7478,16 +7480,6 @@ function renderMarkdownInto(doc, host, source) {
     const banner = element(doc, "div", "hive-freeze-banner");
     setAttr(banner, "role", "status");
     banner.appendChild(element(doc, "span", "hive-freeze-text", translate("mode.freeze.banner")));
-    if (model.writable) {
-      const button = element(doc, "button", "hive-btn", translate("action.unfreeze"));
-      setAttr(button, "type", "button");
-      setAttr(button, "title", translate("help.action.unfreeze"));
-      setAttr(button, "aria-label", translate("help.action.unfreeze"));
-      button.addEventListener("click", () => {
-        void postAction("mode", { mode: "free", reason: "panel" });
-      });
-      banner.appendChild(button);
-    }
     freezeSlot.appendChild(banner);
   }
 
@@ -7544,20 +7536,112 @@ function renderMarkdownInto(doc, host, source) {
     return selectedTasks.size + selectedEvents.size;
   }
 
+  function setBatchBusyState(busy) {
+    for (const state of laneRenderState.values()) {
+      if (!state.menu) continue;
+      for (const child of state.menu.children || []) {
+        if ("disabled" in child) child.disabled = busy;
+      }
+    }
+    if (typeof eventSelectAllButton !== "undefined") {
+      eventSelectAllButton.disabled = busy || eventState.items.length === 0;
+      eventClearSelectionButton.disabled = busy || selectedEvents.size === 0;
+      eventDeleteButton.disabled = busy || selectedEvents.size === 0;
+      pruneConfirm.disabled = busy;
+    }
+  }
+
+  async function readBatchResponse(response) {
+    const status = Number(response && response.status) || 0;
+    const contentType = response && response.headers && typeof response.headers.get === "function"
+      ? String(response.headers.get("content-type") || "")
+      : "";
+    let text = "";
+    if (response && typeof response.text === "function") {
+      try {
+        text = await response.text();
+      } catch {
+        text = "";
+      }
+    }
+    if (text !== "") {
+      if (contentType !== "" && !contentType.includes("json")) {
+        return { status, text, invalid: true };
+      }
+      try {
+        return { status, data: JSON.parse(text) };
+      } catch {
+        return { status, text, invalid: true };
+      }
+    }
+    if (response && typeof response.json === "function") {
+      try {
+        return { status, data: await response.json() };
+      } catch {
+        return { status, text: "", invalid: true };
+      }
+    }
+    return { status, text: "", invalid: true };
+  }
+
+  async function fallbackTaskBatch(op, payload) {
+    if (op !== "tasks-rm") return null;
+    const ids = Array.isArray(payload.ids) ? payload.ids : [];
+    const results = [];
+    for (const id of ids) {
+      const result = await requestAction("remove", { id });
+      results.push({ id, ok: result.ok === true, error: result.ok ? "" : actionErrorDetail(result.error) });
+    }
+    return results;
+  }
+
   async function runBatch(op, payload, laneNames = []) {
     if (batchBusy || !fetchImpl) return;
     batchBusy = true;
+    setBatchBusyState(true);
     try {
-      const response = await fetchImpl(batchUrl, {
-        method: "POST",
-        headers: { "content-type": "application/json", accept: "application/json" },
-        body: JSON.stringify({ op, ...payload }),
-      });
-      const data = response && typeof response.json === "function" ? await response.json() : null;
-      if (!response || response.ok === false || !data) throw new Error("batch failed");
-      const results = Array.isArray(data.results) ? data.results : [];
-      const failures = results.filter((entry) => entry && entry.ok === false);
-      const okCount = results.filter((entry) => entry && entry.ok === true).length;
+      let status = 0;
+      let results = null;
+      try {
+        const response = await fetchImpl(batchUrl, {
+          method: "POST",
+          headers: { "content-type": "application/json", accept: "application/json" },
+          body: JSON.stringify({ op, ...payload }),
+        });
+        status = Number(response && response.status) || 0;
+        const parsed = await readBatchResponse(response);
+        if (!response || response.ok === false || parsed.invalid || !parsed.data) {
+          if (status === 404 || status === 405 || status === 501 || parsed.invalid) {
+            results = await fallbackTaskBatch(op, payload);
+            if (results === null) {
+              const error = new Error("batch endpoint unavailable");
+              error.unavailable = true;
+              error.status = status;
+              error.detail = asString(parsed.text || (parsed.data && parsed.data.error));
+              throw error;
+            }
+          } else {
+            throw new Error("batch failed");
+          }
+        } else {
+          results = Array.isArray(parsed.data.results) ? parsed.data.results : [];
+        }
+      } catch (error) {
+        if (error && error.unavailable) throw error;
+        if (status === 404 || status === 405 || status === 501 || /not found/i.test(String(error && error.message))) {
+          results = await fallbackTaskBatch(op, payload);
+          if (results === null) {
+            const unavailable = new Error("batch endpoint unavailable");
+            unavailable.unavailable = true;
+            unavailable.status = status;
+            throw unavailable;
+          }
+        } else {
+          throw error;
+        }
+      }
+      const failures = (results || []).filter((entry) => entry && entry.ok === false);
+      const okCount = (results || []).filter((entry) => entry && entry.ok === true).length;
       const summary = translate("batch.summary").replace("{ok}", String(okCount)).replace("{fail}", String(failures.length));
       const detail = failures.map((entry) => asString(entry.id || entry.key || "") + ": " + asString(entry.error || entry.stderr || "")).filter(Boolean).join("; ");
       showToast(failures.length > 0 ? "error" : "success", summary, detail);
@@ -7567,10 +7651,15 @@ function renderMarkdownInto(doc, host, source) {
         await Promise.all(laneNames.map((lane) => loadInitialLane(lane)));
       }
     } catch (error) {
-      showToast("error", translate("batch.failed"), actionErrorDetail(error));
+      if (error && error.unavailable) {
+        showToast("error", translate("batch.unavailable").replace("{status}", String(error.status || "?")), asString(error.detail || ""));
+      } else {
+        showToast("error", translate("batch.failed"), actionErrorDetail(error));
+      }
       reportError(error);
     } finally {
       batchBusy = false;
+      setBatchBusyState(false);
     }
   }
 

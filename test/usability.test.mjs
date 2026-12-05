@@ -546,8 +546,11 @@ test("toolbar Pause drives the paused banner and Resume", async () => {
   const banner = byClass(harness.root, "hive-freeze-banner")[0];
   assert.ok(banner, "freeze mode should show a warning banner");
   assert.ok(collectText(banner).includes(messages.zh["mode.freeze.banner"]));
-  const resume = buttons(banner).find((button) => button.textContent === "恢复");
-  assert.ok(resume, "paused mode should show a Resume button");
+  assert.equal(buttons(banner).length, 0, "the status banner has no duplicate Resume button");
+  const toolbar = byClass(harness.root, "hive-actions")[0];
+  const resumeButtons = buttons(toolbar).filter((button) => button.textContent === "恢复");
+  assert.equal(resumeButtons.length, 1, "the toolbar keeps exactly one Pause/Resume toggle");
+  const resume = resumeButtons[0];
   assert.equal(resume.attributes.title, messages.zh["help.action.unfreeze"]);
   assert.equal(resume.attributes["aria-label"], messages.zh["help.action.unfreeze"]);
 
@@ -4504,5 +4507,68 @@ test("task and event checkboxes toggle, keep state and support select-all counts
   menu = byClass(harness.root, "hive-events-menu").find((node) => !node.className.includes("is-hidden"));
   buttonByText(menu, "Clear selection").dispatch("click");
   assert.ok(selectionText().includes("Selected 0"));
+  panel.destroy();
+});
+
+test("batch falls back to per-item actions when the batch route is missing", async () => {
+  const harness = createHarness();
+  const snapshot = createSnapshot();
+  const actionUrls = [];
+  const fetch = async (url) => {
+    const textUrl = String(url);
+    if (textUrl.endsWith("/snapshot")) return response(snapshot);
+    if (textUrl === "/api/action") {
+      return { ok: false, status: 404, headers: { get: () => "text/plain" }, text: async () => "not found", json: async () => { throw new SyntaxError("not JSON"); } };
+    }
+    if (textUrl.includes("/api/actions/remove")) {
+      actionUrls.push(textUrl);
+      return response({ ok: true, stdout: "", stderr: "" });
+    }
+    if (textUrl.includes("/api/tasks?")) return response({ ok: true, items: [], total: 0, cursor: 0, hasMore: false });
+    if (textUrl.includes("/api/hive-runner")) throw new Error("no supervisor");
+    throw new Error("unexpected url: " + textUrl);
+  };
+  const panel = mount(harness.root, { fetch, intervalMs: 60000, confirm: () => true });
+  await settle();
+  byClass(byClass(harness.root, "hive-lane-pending")[0], "hive-lane-menu-button")[0].dispatch("click");
+  let menu = byClass(harness.root, "hive-lane-menu").find((node) => !node.className.includes("is-hidden"));
+  buttonByText(menu, "Select all").dispatch("click");
+  byClass(byClass(harness.root, "hive-lane-pending")[0], "hive-lane-menu-button")[0].dispatch("click");
+  menu = byClass(harness.root, "hive-lane-menu").find((node) => !node.className.includes("is-hidden"));
+  buttonByText(menu, "Delete selected").dispatch("click");
+  await settle();
+  assert.equal(actionUrls.length, 1, "the missing batch route falls back to the existing action route");
+  const toast = byClass(harness.root, "hive-toast")[0];
+  assert.ok(collectText(toast).includes("Succeeded 1, failed 0"));
+  panel.destroy();
+});
+
+test("a non-JSON action response reports an unavailable API instead of crashing", async () => {
+  const harness = createHarness();
+  const snapshot = createSnapshot();
+  snapshot.events = [{ ts: "2026-12-04T02:00:00.000Z", kind: "task_add", actor: "dsh", task: "t-1" }];
+  snapshot.eventTotal = 1;
+  snapshot.eventKinds = [];
+  const fetch = async (url) => {
+    const textUrl = String(url);
+    if (textUrl.endsWith("/snapshot")) return response(snapshot);
+    if (textUrl === "/api/action") {
+      return { ok: false, status: 404, headers: { get: () => "text/plain" }, text: async () => "not found", json: async () => JSON.parse("not found") };
+    }
+    if (textUrl.includes("/api/events?")) return response({ ok: true, items: snapshot.events, total: 1, cursor: 1 });
+    if (textUrl.includes("/api/hive-runner")) throw new Error("no supervisor");
+    throw new Error("unexpected url: " + textUrl);
+  };
+  const panel = mount(harness.root, { fetch, intervalMs: 60000, confirm: () => true });
+  await settle();
+  byClass(harness.root, "hive-event-check")[0].dispatch("click");
+  byClass(harness.root, "hive-events-menu-button")[0].dispatch("click");
+  const menu = byClass(harness.root, "hive-events-menu").find((node) => !node.className.includes("is-hidden"));
+  buttonByText(menu, "Delete selected events").dispatch("click");
+  await settle();
+  const toast = byClass(harness.root, "hive-toast")[0];
+  const text = collectText(toast);
+  assert.ok(text.includes("API unavailable (404)"), "non-JSON errors become a readable unavailable message");
+  assert.ok(!text.includes("Unexpected token"), "parse errors never reach the user");
   panel.destroy();
 });
