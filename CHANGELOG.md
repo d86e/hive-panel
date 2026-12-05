@@ -1,5 +1,18 @@
 # Changelog
 
+## [1.0.3] - 2026-12-05
+
+### Fixed
+
+- When no worker is live (`workers = 0`) but claimed tasks remain — the supervisor has
+  not reclaimed them yet — the header count now shows "等待回收 N / waiting to reclaim N"
+  instead of implying that nothing is happening, with a tooltip explaining that the
+  supervisor reclaims them when capacity allows.
+
+### Tests
+
+- 85 tests pass, including the zero-workers-with-claims chip and its tooltip copy.
+
 ## [1.0.2] - 2026-12-05
 
 ### Changed
