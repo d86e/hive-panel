@@ -2052,6 +2052,24 @@ dialog.hive-dialog .hive-dialog-body { flex: 1 1 auto; min-height: 0; overflow: 
 .hive-markdown .hive-md-quote { margin: 8px 0; padding: 2px 0 2px 10px; border-left: 2px solid var(--hive-line); color: var(--hive-fg-soft); }
 .hive-markdown .hive-md-link { color: var(--hive-accent); text-decoration: underline; text-underline-offset: 2px; }
 .hive-markdown .hive-markdown-empty { color: var(--hive-fg-faint); font-size: 12px; }
+/* Initial loading skeleton and progress. */
+.hive-skeleton { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; flex: 1 1 auto; padding: 8px; min-height: 200px; }
+.hive-skeleton.is-hidden { display: none; }
+.hive-skeleton-lane { display: flex; flex-direction: column; gap: 6px; min-width: 0; padding: 8px; border: 1px solid var(--hive-line-2); border-radius: var(--hive-radius-md); background: var(--hive-bg-layer-1); }
+.hive-skeleton-head { color: var(--hive-fg-faint); font-size: 11px; font-weight: 600; line-height: 1.5; }
+.hive-skeleton-row { height: 26px; border-radius: var(--hive-radius-sm); background: var(--hive-line-2); opacity: 0.65; }
+.hive-skeleton-pill { width: 44px; height: 22px; border-radius: var(--hive-radius-sm); background: var(--hive-line-2); opacity: 0.65; }
+.hive-loading { display: flex; align-items: center; justify-content: center; gap: 8px; flex-wrap: wrap; padding: 10px 8px; color: var(--hive-fg-soft); font-size: 12px; line-height: 1.5; }
+.hive-loading.is-hidden { display: none; }
+.hive-loading-badge { padding: 2px 7px; border: 1px solid var(--hive-line-2); border-radius: var(--hive-radius-sm); color: var(--hive-fg-soft); font-size: 11px; line-height: 1.4; }
+.hive-loading-badge.is-hidden { display: none; }
+/* Card scope block in the task dialog. */
+.hive-scope-block { display: flex; flex-direction: column; gap: 4px; margin-bottom: 10px; }
+.hive-scope-title { color: var(--hive-fg); font-size: 12px; font-weight: 700; line-height: 1.5; }
+.hive-scope-hint { color: var(--hive-fg-faint); font-size: 11px; line-height: 1.5; }
+.hive-scope-list { display: flex; flex-wrap: wrap; gap: 4px; min-width: 0; }
+.hive-scope-path { max-width: 100%; padding: 2px 6px; border: 1px solid var(--hive-line-2); border-radius: var(--hive-radius-sm); background: var(--hive-bg-layer-1); color: var(--hive-fg-soft); font-family: var(--hive-mono); font-size: 10.5px; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
+.hive-scope-more { padding: 2px 6px; font-size: 10.5px; }
 `;
 
 const LANE_LABEL_KEYS = Object.freeze({
@@ -2109,6 +2127,13 @@ export const messages = Object.freeze({
     "stats.byRoleTitle": "by role: ",
     "status.actionFailed": "action failed",
     "status.disconnected": "disconnected",
+    "loading.updating": "Updating",
+    "loading.label": "Loading",
+    "loading.slow": "Loading · waited {seconds}s",
+    "loading.failed": "Could not load",
+    "loading.retry": "Retry",
+    "loading.retryAria": "Retry loading the board",
+    "loading.aria": "Loading the board",
     "agents.openAria": "Open agent",
     "agents.runningTooltip": "Running {running} / board identities {identities}",
     "agents.fallbackTooltip": "Board identities {identities} (supervisor disconnected or repository not registered)",
@@ -2139,6 +2164,9 @@ export const messages = Object.freeze({
     "drawer.rawJson": "raw json",
     "drawer.lastRun": "Last run",
     "drawer.noOutput": "(no output)",
+    "drawer.scopeTitle": "Work scope",
+    "drawer.scopeHint": "Directories/files this task may change; leave everything else alone.",
+    "drawer.scopeMore": "+{count} items",
     "drawer.runOverlaps": "Also writing",
     "drawer.runLessons": "Read {count} lessons",
     "drawer.runNoLessons": "No lessons to read",
@@ -2374,6 +2402,13 @@ export const messages = Object.freeze({
     "stats.byRoleTitle": "按角色：",
     "status.actionFailed": "操作失败",
     "status.disconnected": "连接断开",
+    "loading.updating": "更新中",
+    "loading.label": "加载中",
+    "loading.slow": "正在读取 · 已等 {seconds}s",
+    "loading.failed": "读取失败",
+    "loading.retry": "重试",
+    "loading.retryAria": "重试读取看板",
+    "loading.aria": "正在读取看板",
     "agents.openAria": "打开智能体",
     "agents.runningTooltip": "运行中 {running} / 公告板身份 {identities}",
     "agents.fallbackTooltip": "公告板身份 {identities}（监督器未连接或未注册该仓库）",
@@ -2404,6 +2439,9 @@ export const messages = Object.freeze({
     "drawer.rawJson": "原始 JSON",
     "drawer.lastRun": "最近一次执行",
     "drawer.noOutput": "（无输出）",
+    "drawer.scopeTitle": "工作范围",
+    "drawer.scopeHint": "这个任务允许改动的目录/文件，其余不该动",
+    "drawer.scopeMore": "+{count} 项",
     "drawer.runOverlaps": "同时写入",
     "drawer.runLessons": "读取了 {count} 条经验",
     "drawer.runNoLessons": "没有可读取的经验",
@@ -3675,6 +3713,10 @@ export function mount(root, options = {}) {
     typeof view.setInterval === "function" ? view.setInterval.bind(view) : globalThis.setInterval.bind(globalThis);
   const unschedule =
     typeof view.clearInterval === "function" ? view.clearInterval.bind(view) : globalThis.clearInterval.bind(globalThis);
+  const scheduleTimeout =
+    typeof view.setTimeout === "function" ? view.setTimeout.bind(view) : globalThis.setTimeout.bind(globalThis);
+  const clearScheduledTimeout =
+    typeof view.clearTimeout === "function" ? view.clearTimeout.bind(view) : globalThis.clearTimeout.bind(globalThis);
 
   const translator = typeof opts.t === "function" ? opts.t : null;
 
@@ -3706,6 +3748,10 @@ export function mount(root, options = {}) {
   let refreshPromise = null;
   let lastSnapshot = null;
   let lastModel = null;
+  let loadingActive = false;
+  let loadingTicks = 0;
+  let loadingTimer = null;
+  let loadingPanelError = "";
   let drawerNode = null;
   let drawerState = null;
   let drawerTrigger = null;
@@ -3803,6 +3849,10 @@ export function mount(root, options = {}) {
 
   const statusNode = element(doc, "span", "hive-status", "");
   bar.appendChild(statusNode);
+
+  const loadingBadge = element(doc, "span", "hive-loading-badge is-hidden", translate("loading.label"));
+  setAttr(loadingBadge, "role", "status");
+  bar.appendChild(loadingBadge);
 
   const actionGroup = element(doc, "div", "hive-action-group");
   const actionsNode = element(doc, "div", "hive-actions");
@@ -3915,6 +3965,31 @@ export function mount(root, options = {}) {
   stage.appendChild(stageChips);
   stage.appendChild(filterEmpty);
   stage.appendChild(lanesNode);
+  const skeletonNode = element(doc, "div", "hive-skeleton");
+  for (const lane of LANE_ORDER) {
+    const laneNode = element(doc, "section", "hive-skeleton-lane");
+    laneNode.appendChild(element(doc, "div", "hive-skeleton-head", laneLabel(lane)));
+    for (let row = 0; row < 3; row += 1) {
+      laneNode.appendChild(element(doc, "div", "hive-skeleton-row", ""));
+    }
+    skeletonNode.appendChild(laneNode);
+  }
+  const loadingPanel = element(doc, "div", "hive-loading is-hidden");
+  setAttr(loadingPanel, "role", "status");
+  setAttr(loadingPanel, "aria-live", "polite");
+  const loadingText = element(doc, "span", "hive-loading-text", "");
+  const loadingRetry = element(doc, "button", "hive-btn hive-loading-retry", translate("loading.retry"));
+  setAttr(loadingRetry, "type", "button");
+  setAttr(loadingRetry, "title", translate("loading.retryAria"));
+  setAttr(loadingRetry, "aria-label", translate("loading.retryAria"));
+  loadingRetry.addEventListener("click", () => {
+    beginLoading();
+    void refresh();
+  });
+  loadingPanel.appendChild(loadingText);
+  loadingPanel.appendChild(loadingRetry);
+  stage.appendChild(skeletonNode);
+  stage.appendChild(loadingPanel);
   boardPane.appendChild(stage);
   main.appendChild(boardPane);
 
@@ -5742,7 +5817,6 @@ function renderMarkdownInto(doc, host, source) {
     const id = card.id || translate("card.noId");
     const role = asString(card.role) || "—";
     const status = laneLabel(lane);
-    const repo = lastModel ? lastModel.repo : "";
     const ariaLabel = translate("drawer.cardAria") + " " + (card.title || card.id || translate("card.untitled"));
 
     const dialog = element(doc, "dialog", "hive-dialog hive-card-dialog hive-drawer");
@@ -5755,7 +5829,7 @@ function renderMarkdownInto(doc, host, source) {
     const titleBox = element(doc, "div", "hive-dialog-head-title");
     titleBox.appendChild(element(doc, "h2", "hive-dialog-title", title));
     const subline = element(doc, "div", "hive-card-subline");
-    const sublineText = [id, role, status, repo].filter(Boolean).join(" · ");
+    const sublineText = [id, role, status].filter(Boolean).join(" · ");
     subline.textContent = sublineText;
     setAttr(subline, "title", sublineText);
     titleBox.appendChild(subline);
@@ -5768,14 +5842,40 @@ function renderMarkdownInto(doc, host, source) {
 
     const body = element(doc, "div", "hive-dialog-body hive-card-body");
     if (Array.isArray(card.scope) && card.scope.length > 0) {
-      const drawerScopes = element(doc, "div", "hive-scopes");
-      for (const scope of card.scope) {
-        const chip = element(doc, "span", "hive-scope", scope);
-        setAttr(chip, "title", scope);
-        drawerScopes.appendChild(chip);
+      const scopeBlock = element(doc, "div", "hive-scope-block");
+      scopeBlock.appendChild(element(doc, "div", "hive-scope-title", translate("drawer.scopeTitle")));
+      scopeBlock.appendChild(element(doc, "div", "hive-scope-hint", translate("drawer.scopeHint")));
+      const scopeList = element(doc, "div", "hive-scope-list");
+      const scopes = card.scope.filter((scope) => asString(scope) !== "");
+      const visibleScopes = scopes.slice(0, 5);
+      for (const scope of visibleScopes) {
+        const path = element(doc, "code", "hive-scope-path", asString(scope));
+        setAttr(path, "title", asString(scope));
+        scopeList.appendChild(path);
       }
-      body.appendChild(drawerScopes);
+      const hiddenScopes = scopes.slice(5);
+      if (hiddenScopes.length > 0) {
+        const more = element(
+          doc,
+          "button",
+          "hive-btn hive-btn-ghost hive-scope-more",
+          translate("drawer.scopeMore").replace("{count}", String(hiddenScopes.length)),
+        );
+        setAttr(more, "type", "button");
+        more.addEventListener("click", () => {
+          for (const scope of hiddenScopes) {
+            const path = element(doc, "code", "hive-scope-path", asString(scope));
+            setAttr(path, "title", asString(scope));
+            scopeList.appendChild(path);
+          }
+          more.parentNode.removeChild(more);
+        });
+        scopeList.appendChild(more);
+      }
+      scopeBlock.appendChild(scopeList);
+      body.appendChild(scopeBlock);
     }
+
     const runActions = [];
     body.appendChild(buildRunSection(card.lastRun, runActions));
     dialog.appendChild(body);
@@ -6811,6 +6911,7 @@ function renderMarkdownInto(doc, host, source) {
       closeHelp(false);
       openHelp();
     }
+    finishLoading();
     return model;
   }
 
@@ -6837,6 +6938,7 @@ function renderMarkdownInto(doc, host, source) {
       if (!destroyed) {
         setStatus("status.disconnected", "error");
         reportError(error);
+        if (!lastModel || loadingActive) failLoading(error);
       }
     }
   }
@@ -6880,6 +6982,7 @@ function renderMarkdownInto(doc, host, source) {
       unschedule(timer);
       timer = null;
     }
+    stopLoadingTimer();
     if (typeof doc.removeEventListener === "function") {
       doc.removeEventListener("visibilitychange", onVisibilityChange);
     }
@@ -6946,6 +7049,84 @@ function renderMarkdownInto(doc, host, source) {
     }
   }
 
+
+  function setLoadingInteractions(disabled) {
+    frame.className =
+      "hive" +
+      (disabled ? " is-loading" : "") +
+      (lastModel && lastModel.initialised === false ? " is-uninitialised" : "");
+    setAttr(stage, "aria-busy", disabled ? "true" : "false");
+    for (const child of actionsNode.children) {
+      if ("disabled" in child) child.disabled = disabled;
+    }
+    agentsCount.disabled = disabled;
+  }
+
+  function showSkeletonStats() {
+    clearNode(statsNode);
+    for (let index = 0; index < 2; index += 1) {
+      statsNode.appendChild(element(doc, "span", "hive-skeleton-pill", ""));
+    }
+    agentsCount.textContent = "…";
+    agentsCount.disabled = true;
+    queenBadge.className = "hive-queen-badge is-hidden";
+  }
+
+  function showLoadingPanel(text) {
+    loadingText.textContent = text;
+    loadingPanel.className = "hive-loading";
+  }
+
+  function stopLoadingTimer() {
+    if (loadingTimer === null) return;
+    clearScheduledTimeout(loadingTimer);
+    loadingTimer = null;
+  }
+
+  function loadingTick() {
+    if (!loadingActive || destroyed) return;
+    loadingTicks += 1;
+    if (loadingTicks >= 5) {
+      showLoadingPanel(translate("loading.slow").replace("{seconds}", String(loadingTicks)));
+    }
+    loadingTimer = scheduleTimeout(loadingTick, 1000);
+  }
+
+  function beginLoading() {
+    if (destroyed) return;
+    loadingActive = true;
+    loadingTicks = 0;
+    loadingPanelError = "";
+    loadingPanel.className = "hive-loading is-hidden";
+    loadingBadge.className = "hive-loading-badge";
+    loadingBadge.textContent = translate("loading.label");
+    skeletonNode.className = "hive-skeleton";
+    showSkeletonStats();
+    setLoadingInteractions(true);
+    stopLoadingTimer();
+    loadingTimer = scheduleTimeout(loadingTick, 1000);
+  }
+
+  function finishLoading() {
+    loadingActive = false;
+    loadingPanelError = "";
+    stopLoadingTimer();
+    skeletonNode.className = "hive-skeleton is-hidden";
+    loadingPanel.className = "hive-loading is-hidden";
+    loadingBadge.className = "hive-loading-badge is-hidden";
+    setLoadingInteractions(false);
+  }
+
+  function failLoading(error) {
+    loadingActive = false;
+    stopLoadingTimer();
+    const detail = asString(error && error.message) || translate("loading.failed");
+    loadingPanelError = detail;
+    showLoadingPanel(translate("loading.failed") + ": " + detail);
+    loadingBadge.className = "hive-loading-badge is-hidden";
+    setLoadingInteractions(true);
+  }
+
   function stopPolling() {
     if (timer === null) return;
     unschedule(timer);
@@ -6972,6 +7153,7 @@ function renderMarkdownInto(doc, host, source) {
   if (typeof doc.addEventListener === "function") {
     doc.addEventListener("visibilitychange", onVisibilityChange);
   }
+  beginLoading();
   startPolling();
   void refresh();
 

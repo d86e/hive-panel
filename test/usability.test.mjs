@@ -1736,9 +1736,10 @@ test("card details open in a centered modal and close with Esc, mask or focus re
   assert.equal(dialog.attributes["aria-modal"], "true");
   assert.equal(byClass(harness.root, "hive-dialog-title")[0].textContent, "First task");
   const subline = byClass(harness.root, "hive-card-subline")[0].textContent;
-  for (const expected of ["t-1", "coder", "pending", "/tmp/hive-usability"]) {
+  for (const expected of ["t-1", "coder", "pending"]) {
     assert.ok(subline.includes(expected), "card subline is missing " + expected);
   }
+  assert.equal(subline.includes("/tmp/hive-usability"), false, "the subline never repeats the repo path");
   const runSection = byClass(harness.root, "hive-card-run")[0];
   assert.ok(runSection, "the card modal shows the last-run section");
   assert.equal(byClass(harness.root, "hive-card-json").length, 0, "the raw JSON block is gone");
@@ -2705,4 +2706,102 @@ test("last-run markdown renders safe readable blocks", async () => {
   assert.equal(collectText(byClass(empty.root, "hive-markdown")[0]), "(no output)");
   panel.destroy();
   emptyPanel.destroy();
+});
+
+test("the board shows a skeleton until the first snapshot", async () => {
+  const harness = createHarness();
+  const panel = mount(harness.root, {
+    fetch: () => new Promise(() => {}),
+    intervalMs: 60000,
+  });
+  const skeleton = byClass(harness.root, "hive-skeleton")[0];
+  assert.ok(skeleton);
+  assert.equal(skeleton.className.includes("is-hidden"), false);
+  assert.equal(byClass(skeleton, "hive-skeleton-lane").length, 4);
+  for (const lane of byClass(skeleton, "hive-skeleton-lane")) {
+    assert.equal(byClass(lane, "hive-skeleton-row").length, 3);
+  }
+  assert.equal(byClass(harness.root, "hive-skeleton-pill").length, 2);
+  assert.ok(collectText(byClass(harness.root, "hive-loading-badge")[0]).includes("Loading"));
+  assert.equal(byClass(harness.root, "hive-card").length, 0);
+  const actions = byClass(harness.root, "hive-actions")[0];
+  for (const button of buttons(actions)) assert.equal(button.disabled, true);
+  assert.equal(byClass(harness.root, "hive-agent-count")[0].disabled, true);
+
+  panel.setSnapshot(createSnapshot());
+  assert.equal(byClass(harness.root, "hive-skeleton")[0].className.includes("is-hidden"), true);
+  assert.equal(byClass(harness.root, "hive-card").length, 2);
+  assert.equal(byClass(harness.root, "hive-loading-badge")[0].className.includes("is-hidden"), true);
+  assert.equal(byClass(harness.root, "hive-card")[0].listeners.get("click").length > 0, true);
+  panel.destroy();
+});
+
+test("slow loading shows elapsed seconds and a retry", async () => {
+  const harness = createHarness();
+  const pending = [];
+  harness.view.setTimeout = (handler) => {
+    pending.push(handler);
+    return pending.length;
+  };
+  harness.view.clearTimeout = () => {};
+  const panel = mount(harness.root, {
+    fetch: () => new Promise(() => {}),
+    intervalMs: 60000,
+  });
+  for (let second = 0; second < 5; second += 1) {
+    const ticker = pending.shift();
+    assert.ok(ticker, "the loading clock is scheduled");
+    ticker();
+  }
+  assert.ok(collectText(byClass(harness.root, "hive-loading")[0]).includes("Loading · waited 5s"));
+  assert.ok(buttonByText(byClass(harness.root, "hive-loading")[0], "Retry"));
+  panel.destroy();
+});
+
+test("a failed first load keeps the skeleton and offers a retry", async () => {
+  const harness = createHarness();
+  const panel = mount(harness.root, {
+    fetch: async () => {
+      throw new Error("network down");
+    },
+    intervalMs: 60000,
+  });
+  await settle();
+  const loading = byClass(harness.root, "hive-loading")[0];
+  assert.ok(collectText(loading).includes("Could not load"));
+  assert.ok(collectText(loading).includes("network down"));
+  assert.ok(buttonByText(loading, "Retry"));
+  assert.equal(byClass(harness.root, "hive-skeleton")[0].className.includes("is-hidden"), false);
+  panel.destroy();
+});
+
+test("the card dialog labels scopes and folds more than five paths", async () => {
+  const harness = createHarness();
+  const snapshot = createSnapshot();
+  snapshot.tasks[0].scope = [
+    "apps/server/src/channels/xiaohongshu/",
+    "apps/server/src/channels/wechat/",
+    "apps/server/src/channels/douyin/",
+    "apps/server/src/channels/kuaishou/",
+    "apps/server/src/channels/bilibili/",
+    "apps/server/src/channels/weibo/",
+    "docs/channels.md",
+  ];
+  const panel = mount(harness.root, {
+    fetch: snapshotFetch(snapshot, async () => response({ ok: true, stdout: "", stderr: "" })),
+    intervalMs: 60000,
+  });
+  await settle();
+  byClass(harness.root, "hive-card")[0].dispatch("click");
+  await settle();
+  const dialog = byClass(harness.root, "hive-card-dialog")[0];
+  assert.ok(collectText(dialog).includes("Work scope"));
+  assert.ok(collectText(dialog).includes("Directories/files this task may change; leave everything else alone."));
+  assert.equal(byClass(dialog, "hive-scope-path").length, 5);
+  const more = byClass(dialog, "hive-scope-more")[0];
+  assert.ok(more);
+  assert.equal(collectText(more), "+2 items");
+  more.dispatch("click");
+  assert.equal(byClass(dialog, "hive-scope-path").length, 7);
+  panel.destroy();
 });
