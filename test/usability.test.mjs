@@ -4272,6 +4272,8 @@ test("polling pauses while hidden and merges new events incrementally", async ()
 test("lane counts are inline and batch selection deletes selected tasks", async () => {
   const harness = createHarness();
   const snapshot = createSnapshot();
+  snapshot.tasks[1].state = "pending";
+  snapshot.stats = { total: 2, byState: { pending: 2, claimed: 0 }, byRole: {}, oldestPending: null };
   const batchBodies = [];
   let confirmation = "";
   const fetch = async (url, init = {}) => {
@@ -4305,16 +4307,13 @@ test("lane counts are inline and batch selection deletes selected tasks", async 
   const pendingChecks = byClass(byClass(harness.root, "hive-lane-pending")[0], "hive-card-check");
   assert.ok(pendingChecks.length > 0);
   assert.ok(pendingChecks.every((check) => check.checked === true), "select all checks the lane rows");
-  const claimedCheck = byClass(byClass(harness.root, "hive-lane-claimed")[0], "hive-card-check")[0];
-  claimedCheck.dispatch("click");
-
   byClass(byClass(harness.root, "hive-lane-pending")[0], "hive-lane-menu-button")[0].dispatch("click");
   const reopen = byClass(harness.root, "hive-lane-menu").find((node) => !node.className.includes("is-hidden"));
   buttonByText(reopen, "Delete selected").dispatch("click");
   await settle();
   assert.ok(confirmation.includes("Delete 2 selected tasks"));
   assert.deepEqual(batchBodies[0].op, "tasks-rm");
-  assert.deepEqual(batchBodies[0].ids, ["t-1", "t-2"]);
+  assert.deepEqual(batchBodies[0].ids, ["t-2", "t-1"]);
   const toast = byClass(harness.root, "hive-toast")[0];
   assert.ok(collectText(toast).includes("Succeeded 1, failed 1"));
   assert.ok(collectText(toast).includes("locked"));
@@ -4630,5 +4629,60 @@ test("event pagination failures keep loaded rows and retry at the bottom", async
   list.dispatch("scroll");
   await settle();
   assert.equal(pageCalls, 2, "no-more data does not trigger another request");
+  panel.destroy();
+});
+
+test("claimed tasks cannot be selected or batch-deleted", async () => {
+  const harness = createHarness();
+  const snapshot = createSnapshot();
+  const batchBodies = [];
+  const fetch = async (url, init = {}) => {
+    const textUrl = String(url);
+    if (textUrl.endsWith("/snapshot")) return response(snapshot);
+    if (textUrl === "/api/action") {
+      batchBodies.push(JSON.parse(init.body || "{}"));
+      return response({ ok: true, results: batchBodies[batchBodies.length - 1].ids.map((id) => ({ id, ok: true })) });
+    }
+    if (textUrl.includes("/api/tasks?")) return response({ ok: true, items: [], total: 0, cursor: 0, hasMore: false });
+    if (textUrl.includes("/api/hive-runner")) throw new Error("no supervisor");
+    throw new Error("unexpected url: " + textUrl);
+  };
+  const panel = mount(harness.root, {
+    fetch,
+    intervalMs: 60000,
+    confirm: () => true,
+    t: (key) => messages.zh[key] ?? key,
+  });
+  await settle();
+  const claimedLane = byClass(harness.root, "hive-lane-claimed")[0];
+  const claimedCheck = byClass(claimedLane, "hive-card-check")[0];
+  assert.equal(claimedCheck.disabled, true, "a claimed row checkbox is disabled");
+  assert.equal(claimedCheck.attributes.title, "进行中的任务不能删除，请先中止或等它完成");
+  assert.equal(claimedCheck.attributes["aria-label"], "进行中的任务不能删除，请先中止或等它完成");
+
+  byClass(byClass(harness.root, "hive-lane-pending")[0], "hive-lane-menu-button")[0].dispatch("click");
+  let menu = byClass(harness.root, "hive-lane-menu").find((node) => !node.className.includes("is-hidden"));
+  buttonByText(menu, "全选").dispatch("click");
+  byClass(claimedLane, "hive-lane-menu-button")[0].dispatch("click");
+  menu = byClass(harness.root, "hive-lane-menu").find((node) => !node.className.includes("is-hidden"));
+  buttonByText(menu, "全选").dispatch("click");
+  byClass(byClass(harness.root, "hive-lane-pending")[0], "hive-lane-menu-button")[0].dispatch("click");
+  menu = byClass(harness.root, "hive-lane-menu").find((node) => !node.className.includes("is-hidden"));
+  buttonByText(menu, "删除所选").dispatch("click");
+  await settle();
+  assert.deepEqual(batchBodies[0].ids, ["t-1"], "the claimed id is filtered out of the delete request");
+  const toast = byClass(harness.root, "hive-toast")[0];
+  assert.ok(collectText(toast).includes("1 条进行中被跳过"));
+
+  batchBodies.length = 0;
+  byClass(claimedLane, "hive-lane-menu-button")[0].dispatch("click");
+  menu = byClass(harness.root, "hive-lane-menu").find((node) => !node.className.includes("is-hidden"));
+  buttonByText(menu, "全选").dispatch("click");
+  byClass(claimedLane, "hive-lane-menu-button")[0].dispatch("click");
+  menu = byClass(harness.root, "hive-lane-menu").find((node) => !node.className.includes("is-hidden"));
+  buttonByText(menu, "删除所选").dispatch("click");
+  await settle();
+  assert.equal(batchBodies.length, 0, "an all-claimed selection sends no delete request");
+  assert.ok(collectText(byClass(harness.root, "hive-toast")[0]).includes("1 条进行中被跳过"));
   panel.destroy();
 });

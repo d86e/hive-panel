@@ -2224,6 +2224,8 @@ export const messages = Object.freeze({
     "board.clearSelection": "Clear selection",
     "board.deleteSelected": "Delete selected",
     "board.deleteConfirm": "Delete {count} selected tasks? This cannot be undone.",
+    "board.claimedNoDelete": "In-progress tasks cannot be deleted; abort or wait for them to finish.",
+    "batch.skippedClaimed": "{count} in-progress tasks skipped",
     "events.selectAll": "Select all",
     "events.clearSelection": "Clear selection",
     "events.selectionCount": "Selected {count}",
@@ -2600,6 +2602,8 @@ export const messages = Object.freeze({
     "board.clearSelection": "清除选择",
     "board.deleteSelected": "删除所选",
     "board.deleteConfirm": "删除所选的 {count} 个任务？不可撤销。",
+    "board.claimedNoDelete": "进行中的任务不能删除，请先中止或等它完成",
+    "batch.skippedClaimed": "{count} 条进行中被跳过",
     "events.selectAll": "全选",
     "events.clearSelection": "清除选择",
     "events.selectionCount": "已选 {count}",
@@ -7608,11 +7612,47 @@ function renderMarkdownInto(doc, host, source) {
     return results;
   }
 
+  function taskStateById(id) {
+    const wanted = String(id);
+    for (const lane of LANE_ORDER) {
+      const task = (taskSlices[lane] || []).find((entry) => String(entry.id) === wanted);
+      if (task) return String(task.state || lane);
+    }
+    if (lastModel) {
+      for (const lane of LANE_ORDER) {
+        const card = ((lastModel.lanes && lastModel.lanes[lane]) || []).find((entry) => String(entry.id) === wanted);
+        if (card) return String(card.state || lane);
+      }
+      const task = (lastModel.taskList || []).find((entry) => String(entry.id) === wanted);
+      if (task) return String(task.state || "pending");
+    }
+    return "";
+  }
+
+  function batchSummaryText(okCount, failCount, skipped) {
+    let text = translate("batch.summary").replace("{ok}", String(okCount)).replace("{fail}", String(failCount));
+    if (skipped > 0) text += " · " + translate("batch.skippedClaimed").replace("{count}", String(skipped));
+    return text;
+  }
+
   async function runBatch(op, payload, laneNames = []) {
     if (batchBusy || !fetchImpl) return;
     batchBusy = true;
     setBatchBusyState(true);
+    let skippedClaimed = 0;
     try {
+      if (op === "tasks-rm" && Array.isArray(payload.ids)) {
+        const deletable = [];
+        for (const id of payload.ids) {
+          if (taskStateById(id) === "claimed") skippedClaimed += 1;
+          else deletable.push(id);
+        }
+        payload = { ...payload, ids: deletable };
+        if (deletable.length === 0) {
+          showToast(skippedClaimed > 0 ? "error" : "success", batchSummaryText(0, 0, skippedClaimed), "");
+          return;
+        }
+      }
       let status = 0;
       let results = null;
       try {
@@ -7655,7 +7695,7 @@ function renderMarkdownInto(doc, host, source) {
       }
       const failures = (results || []).filter((entry) => entry && entry.ok === false);
       const okCount = (results || []).filter((entry) => entry && entry.ok === true).length;
-      const summary = translate("batch.summary").replace("{ok}", String(okCount)).replace("{fail}", String(failures.length));
+      const summary = batchSummaryText(okCount, failures.length, skippedClaimed);
       const detail = failures.map((entry) => asString(entry.id || entry.key || "") + ": " + asString(entry.error || entry.stderr || "")).filter(Boolean).join("; ");
       showToast(failures.length > 0 ? "error" : "success", summary, detail);
       if (op.startsWith("events-")) {
@@ -7722,8 +7762,14 @@ function renderMarkdownInto(doc, host, source) {
     node._hiveCard = card;
     node._hiveLane = lane;
     if (node._hiveCheck) {
+      const claimed = String(card.state || lane) === "claimed";
       node._hiveCheck.checked = selectedTasks.has(String(card.id));
       node._hiveKnown = node._hiveCheck.checked;
+      node._hiveCheck.disabled = claimed;
+      const label = claimed ? translate("board.claimedNoDelete") : translate("board.selectTask");
+      setAttr(node._hiveCheck, "title", label);
+      setAttr(node._hiveCheck, "aria-label", label);
+      node._hiveCheck.className = "hive-card-check" + (claimed ? " is-disabled" : "");
     }
     node._hiveTitle.textContent = title;
     setAttr(node, "aria-label", translate("card.openAria") + " " + title);
