@@ -17,6 +17,10 @@
 - The full panel suite passes, covering the flattened experience section, the renamed
   dependency section and the state-aware execution view.
 
+### Published
+
+- npm: `@d86e/hive-panel@1.0.13` on 2026-12-05.
+
 ## [1.0.12] - 2026-12-05
 
 ### Changed
