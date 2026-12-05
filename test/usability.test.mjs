@@ -2805,3 +2805,53 @@ test("the card dialog labels scopes and folds more than five paths", async () =>
   assert.equal(byClass(dialog, "hive-scope-path").length, 7);
   panel.destroy();
 });
+
+test("card dependencies render both directions and jump to the task", async () => {
+  const harness = createHarness();
+  const snapshot = createSnapshot();
+  snapshot.tasks = [
+    { id: "t-0", title: "Root", state: "done", role: "coder", owner: "", scope: [], after: [], reason: "" },
+    { id: "t-1", title: "First task", state: "pending", role: "coder", owner: "", scope: [], after: ["t-0"], reason: "" },
+    { id: "t-2", title: "Second task", state: "claimed", role: "tester", owner: "w1", scope: [], after: ["t-1"], reason: "" },
+    { id: "t-3", title: "Failed child", state: "failed", role: "tester", owner: "", scope: [], after: ["t-1"], reason: "" },
+    { id: "t-4", title: "Isolated", state: "pending", role: "coder", owner: "", scope: [], after: [], reason: "" },
+  ];
+  snapshot.stats = { total: 5, byState: { done: 1, pending: 2, claimed: 1, failed: 1 }, byRole: {}, oldestPending: null };
+  const panel = mount(harness.root, {
+    fetch: snapshotFetch(snapshot, async () => response({ ok: true, stdout: "", stderr: "" })),
+    intervalMs: 60000,
+  });
+  await settle();
+  const first = byClass(harness.root, "hive-card").find((card) => collectText(card).includes("First task"));
+  first.dispatch("click");
+  await settle();
+  let dialog = byClass(harness.root, "hive-card-dialog")[0];
+  assert.ok(collectText(dialog).includes("Depends on"));
+  assert.ok(collectText(dialog).includes("Required by"));
+  const rootItem = byClass(dialog, "hive-dep-item").find((item) => collectText(item).includes("Root"));
+  assert.ok(rootItem);
+  const done = byClass(rootItem, "hive-dep-status")[0];
+  assert.equal(done.className.includes("is-done"), true);
+  assert.equal(collectText(done), "✓");
+  const failedItem = byClass(dialog, "hive-dep-item").find((item) => collectText(item).includes("Failed child"));
+  assert.equal(byClass(failedItem, "hive-dep-status")[0].className.includes("is-failed"), true);
+  rootItem.dispatch("click");
+  dialog = byClass(harness.root, "hive-card-dialog")[0];
+  assert.equal(byClass(dialog, "hive-dialog-title")[0].textContent, "Root");
+
+  panel.destroy();
+});
+test("a task without dependencies omits the block", async () => {
+  const harness = createHarness();
+  const snapshot = createSnapshot();
+  snapshot.tasks = [{ id: "t-9", title: "Isolated", state: "pending", role: "coder", owner: "", scope: [], after: [], reason: "" }];
+  const panel = mount(harness.root, {
+    fetch: snapshotFetch(snapshot, async () => response({ ok: true, stdout: "", stderr: "" })),
+    intervalMs: 60000,
+  });
+  await settle();
+  byClass(harness.root, "hive-card")[0].dispatch("click");
+  await settle();
+  assert.equal(byClass(harness.root, "hive-deps").length, 0);
+  panel.destroy();
+});

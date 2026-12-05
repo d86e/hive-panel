@@ -2070,6 +2070,19 @@ dialog.hive-dialog .hive-dialog-body { flex: 1 1 auto; min-height: 0; overflow: 
 .hive-scope-list { display: flex; flex-wrap: wrap; gap: 4px; min-width: 0; }
 .hive-scope-path { max-width: 100%; padding: 2px 6px; border: 1px solid var(--hive-line-2); border-radius: var(--hive-radius-sm); background: var(--hive-bg-layer-1); color: var(--hive-fg-soft); font-family: var(--hive-mono); font-size: 10.5px; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
 .hive-scope-more { padding: 2px 6px; font-size: 10.5px; }
+/* Dependency rows in the task dialog. */
+.hive-deps { display: flex; flex-direction: column; gap: 6px; margin-bottom: 10px; }
+.hive-dep-row { display: flex; align-items: flex-start; gap: 8px; min-width: 0; }
+.hive-dep-label { flex: 0 0 48px; padding-top: 2px; color: var(--hive-fg-faint); font-size: 11px; font-weight: 600; line-height: 1.5; }
+.hive-dep-items { display: flex; flex-wrap: wrap; gap: 4px; min-width: 0; }
+.hive-dep-item { display: inline-flex; align-items: center; gap: 4px; max-width: 100%; padding: 2px 6px; border: 1px solid var(--hive-line-2); border-radius: var(--hive-radius-sm); background: transparent; color: var(--hive-fg-soft); font-size: 11px; line-height: 1.5; text-align: left; cursor: pointer; }
+.hive-dep-item:hover { background: var(--hive-hover); color: var(--hive-fg); }
+.hive-dep-status { flex: 0 0 auto; font-size: 10px; line-height: 1; }
+.hive-dep-status.is-done { color: var(--hive-ok); }
+.hive-dep-status.is-failed { color: var(--hive-danger); }
+.hive-dep-status.is-pending { color: var(--hive-fg-faint); }
+.hive-dep-status.is-claimed { color: var(--hive-accent); }
+.hive-dep-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 `;
 
 const LANE_LABEL_KEYS = Object.freeze({
@@ -2165,6 +2178,8 @@ export const messages = Object.freeze({
     "drawer.lastRun": "Last run",
     "drawer.noOutput": "(no output)",
     "drawer.scopeTitle": "Work scope",
+    "drawer.dependsOn": "Depends on",
+    "drawer.requiredBy": "Required by",
     "drawer.scopeHint": "Directories/files this task changes.",
     "drawer.scopeMore": "+{count} items",
     "drawer.runOverlaps": "Also writing",
@@ -2440,6 +2455,8 @@ export const messages = Object.freeze({
     "drawer.lastRun": "最近一次执行",
     "drawer.noOutput": "（无输出）",
     "drawer.scopeTitle": "工作范围",
+    "drawer.dependsOn": "依赖",
+    "drawer.requiredBy": "被依赖",
     "drawer.scopeHint": "这个任务改动的目录/文件",
     "drawer.scopeMore": "+{count} 项",
     "drawer.runOverlaps": "同时写入",
@@ -2747,9 +2764,11 @@ function normalizeCard(task) {
   return {
     id: asString(task.id),
     title: asString(task.title),
+    state: asString(task.state),
     role: asString(task.role),
     owner: asString(task.owner),
     scope: normalizeScope(task.scope),
+    after: Array.isArray(task.after) ? task.after.map((id) => asString(id)).filter(Boolean) : [],
     reason: asString(task.reason),
     stateChangedAt: asString(task.stateChangedAt),
     createdAt: asString(task.createdAt),
@@ -2976,6 +2995,7 @@ export function renderModel(snapshot) {
     writable,
     lanes,
     laneOrder: [...LANE_ORDER],
+    taskList: tasks.map(normalizeCard),
     stats: normalizeStats(source.stats, tasks),
     agents: normalizeAgents(source.board),
     // A board read that failed is not the same as an idle swarm: keep the
@@ -5806,6 +5826,58 @@ function renderMarkdownInto(doc, host, source) {
     return section;
   }
 
+  function renderDependencies(card, body) {
+    const tasks = lastModel && Array.isArray(lastModel.taskList) ? lastModel.taskList : [];
+    const byId = new Map();
+    for (const task of tasks) if (task && task.id) byId.set(task.id, task);
+    const dependsOn = (Array.isArray(card.after) ? card.after : [])
+      .map((id) => byId.get(id))
+      .filter(Boolean);
+    const requiredBy = tasks.filter(
+      (task) =>
+        task &&
+        task.id !== card.id &&
+        Array.isArray(task.after) &&
+        task.after.includes(card.id),
+    );
+    if (dependsOn.length === 0 && requiredBy.length === 0) return;
+
+    const block = element(doc, "div", "hive-deps");
+    const addRow = (label, list) => {
+      if (list.length === 0) return;
+      const row = element(doc, "div", "hive-dep-row");
+      row.appendChild(element(doc, "div", "hive-dep-label", label));
+      const items = element(doc, "div", "hive-dep-items");
+      for (const task of list) {
+        const button = element(doc, "button", "hive-dep-item");
+        setAttr(button, "type", "button");
+        const status = asString(task.state) || "pending";
+        const marker = element(
+          doc,
+          "span",
+          "hive-dep-status is-" + safeClassToken(status),
+          status === "done" ? "✓" : "●",
+        );
+        setAttr(marker, "title", laneLabel(status));
+        button.appendChild(marker);
+        const title = task.title || task.id || translate("card.untitled");
+        button.appendChild(element(doc, "span", "hive-dep-title", title));
+        const aria = translate("card.openAria") + " " + title;
+        setAttr(button, "title", aria);
+        setAttr(button, "aria-label", aria);
+        button.addEventListener("click", () => {
+          openDrawer(task, status);
+        });
+        items.appendChild(button);
+      }
+      row.appendChild(items);
+      block.appendChild(row);
+    };
+    addRow(translate("drawer.dependsOn"), dependsOn);
+    addRow(translate("drawer.requiredBy"), requiredBy);
+    if (block.children.length > 0) body.appendChild(block);
+  }
+
   function openDrawer(card, lane, trigger) {
     closeHelp(false);
     closePlanDialog(false);
@@ -5876,6 +5948,7 @@ function renderMarkdownInto(doc, host, source) {
       body.appendChild(scopeBlock);
     }
 
+    renderDependencies(card, body);
     const runActions = [];
     body.appendChild(buildRunSection(card.lastRun, runActions));
     dialog.appendChild(body);

@@ -1189,3 +1189,17 @@ dialog.hive-dialog .hive-dialog-body { flex: 1 1 auto; min-height: 0; overflow: 
 .hive-scope-path { max-width: 100%; padding: 2px 6px; border: 1px solid var(--hive-line-2); border-radius: var(--hive-radius-sm); background: var(--hive-bg-layer-1); color: var(--hive-fg-soft); font-family: var(--hive-mono); font-size: 10.5px; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
 .hive-scope-more { padding: 2px 6px; font-size: 10.5px; }
 
+/* Dependency rows in the task dialog. */
+.hive-deps { display: flex; flex-direction: column; gap: 6px; margin-bottom: 10px; }
+.hive-dep-row { display: flex; align-items: flex-start; gap: 8px; min-width: 0; }
+.hive-dep-label { flex: 0 0 48px; padding-top: 2px; color: var(--hive-fg-faint); font-size: 11px; font-weight: 600; line-height: 1.5; }
+.hive-dep-items { display: flex; flex-wrap: wrap; gap: 4px; min-width: 0; }
+.hive-dep-item { display: inline-flex; align-items: center; gap: 4px; max-width: 100%; padding: 2px 6px; border: 1px solid var(--hive-line-2); border-radius: var(--hive-radius-sm); background: transparent; color: var(--hive-fg-soft); font-size: 11px; line-height: 1.5; text-align: left; cursor: pointer; }
+.hive-dep-item:hover { background: var(--hive-hover); color: var(--hive-fg); }
+.hive-dep-status { flex: 0 0 auto; font-size: 10px; line-height: 1; }
+.hive-dep-status.is-done { color: var(--hive-ok); }
+.hive-dep-status.is-failed { color: var(--hive-danger); }
+.hive-dep-status.is-pending { color: var(--hive-fg-faint); }
+.hive-dep-status.is-claimed { color: var(--hive-accent); }
+.hive-dep-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
