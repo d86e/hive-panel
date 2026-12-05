@@ -618,7 +618,7 @@ test("the agents dialog has a one-line empty state", async () => {
   panel.destroy();
 });
 
-test("the event drawer starts with 3 events and expands to all", async () => {
+test("the event strip shows all events by default without a collapse control", async () => {
   const harness = createHarness();
   const snapshot = createSnapshot();
   snapshot.events = Array.from({ length: 6 }, (_, index) => ({
@@ -632,21 +632,12 @@ test("the event drawer starts with 3 events and expands to all", async () => {
     intervalMs: 60000,
   });
   await settle();
-
-  const toggle = byClass(harness.root, "hive-events-toggle")[0];
-  assert.equal(byClass(harness.root, "hive-event").length, 3);
-  assert.equal(toggle.attributes.title, messages.en["events.showAll"]);
-  assert.equal(toggle.attributes["aria-expanded"], "false");
-  toggle.dispatch("click");
+  assert.equal(byClass(harness.root, "hive-events-toggle").length, 0);
+  assert.equal(byClass(harness.root, "hive-events-caret").length, 0);
   assert.equal(byClass(harness.root, "hive-event").length, 6);
-  assert.equal(toggle.attributes.title, messages.en["events.collapse"]);
-  assert.equal(toggle.attributes["aria-expanded"], "true");
   const text = collectText(byClass(harness.root, "hive-event-list")[0]);
   assert.ok(text.includes("event-5"));
   assert.ok(text.includes("t-5"));
-  toggle.dispatch("click");
-  assert.equal(byClass(harness.root, "hive-event").length, 3);
-
   panel.destroy();
 });
 
@@ -919,14 +910,12 @@ test("a repo change resets the drawer, event expansion and state filter", async 
   assert.ok(byClass(harness.root, "hive-drawer").length > 0);
   const pendingChip = byClass(harness.root, "hive-stage-chip").find((chip) => chip.textContent.startsWith("pending"));
   pendingChip.dispatch("click");
-  byClass(harness.root, "hive-events-toggle")[0].dispatch("click");
   assert.equal(byClass(harness.root, "hive-event").length, 5);
 
   panel.setSnapshot(snapshotB);
 
   assert.equal(byClass(harness.root, "hive-drawer").length, 0);
-  assert.equal(byClass(harness.root, "hive-event").length, 3);
-  assert.equal(byClass(harness.root, "hive-events-toggle")[0].attributes["aria-expanded"], "false");
+  assert.equal(byClass(harness.root, "hive-event").length, 5);
   const chips = byClass(harness.root, "hive-stage-chip");
   const all = chips.find((chip) => chip.textContent.startsWith("all"));
   assert.ok(all.className.includes("is-active"));
@@ -3494,5 +3483,157 @@ test("lane and event wheels only consume scrolling they can perform", async () =
   event = wheelEvent(80);
   events.dispatch("wheel", event);
   assert.equal(event.defaultPrevented, false, "the event list also bubbles at its edge");
+  panel.destroy();
+});
+
+test("the events strip is fixed, paginated, capped and filterable", async () => {
+  const harness = createHarness();
+  const snapshot = createSnapshot();
+  const first = Array.from({ length: 80 }, (_, index) => ({
+    ts: new Date(Date.UTC(2026, 11, 4, 2, 0, index)).toISOString(),
+    kind: index % 2 === 0 ? "task_run" : "board",
+    task: "t-" + index,
+    actor: "w1",
+  }));
+  snapshot.events = first;
+  snapshot.eventTotal = 5000;
+  snapshot.eventKinds = [{ kind: "task_run", count: 4000 }, { kind: "board", count: 1000 }];
+  let eventCalls = 0;
+  let lastUrl = "";
+  const panel = mount(harness.root, {
+    fetch: async (url) => {
+      const textUrl = String(url);
+      lastUrl = textUrl;
+      if (textUrl.endsWith("/snapshot")) return response(snapshot);
+      if (textUrl.includes("/api/events?")) {
+        eventCalls += 1;
+        return response({ ok: true, items: Array.from({ length: 80 }, (_, index) => ({
+          ts: new Date(Date.UTC(2026, 11, 3, 2, 0, index)).toISOString(),
+          kind: "old-" + index, task: "old-" + index, actor: "w2",
+        })), total: 5000, cursor: 160, hasMore: true });
+      }
+      if (textUrl.startsWith("/api/tasks/")) return response({ ok: true, task: snapshot.tasks[0] });
+      throw new Error("unexpected url: " + textUrl);
+    },
+    intervalMs: 60000,
+  });
+  await settle();
+  const drawer = byClass(harness.root, "hive-events-drawer")[0];
+  const list = byClass(drawer, "hive-event-list")[0];
+  assert.equal(byClass(harness.root, "hive-events-toggle").length, 0);
+  assert.ok(collectText(byClass(drawer, "hive-events-count")[0]).includes("80 / 5000"));
+  const style = harness.doc.querySelector("style[data-hive-panel-overlays]");
+  assert.ok(style.textContent.includes(".hive-events-drawer { display: flex; flex: 0 0 auto; flex-direction: column; height: max(320px, 38vh); min-height: 320px;"));
+  assert.ok(style.textContent.includes(".hive-event-list { flex: 1 1 auto; min-height: 0; max-height: none;"));
+  list.clientHeight = 200;
+  list.scrollHeight = 800;
+  list.scrollTop = 600;
+  list.dispatch("scroll");
+  await settle();
+  assert.equal(eventCalls, 1);
+  assert.ok(collectText(byClass(drawer, "hive-events-count")[0]).includes("160 / 5000"));
+  assert.equal(list.scrollTop, 600, "appending events keeps scrollTop unchanged");
+
+  const filter = byClass(drawer, "hive-events-filter")[0];
+  filter.value = "task_run";
+  filter.dispatch("change");
+  await settle();
+  assert.equal(eventCalls, 2);
+  assert.ok(lastUrl.includes("kind=task_run"), "filtering happens on the server");
+  assert.equal(list.scrollTop, 0, "filter changes return to the top");
+
+  panel.destroy();
+});
+
+test("event data is capped at 5000 with a recycle notice", async () => {
+  const harness = createHarness();
+  const snapshot = createSnapshot();
+  snapshot.events = Array.from({ length: 80 }, (_, index) => ({
+    ts: new Date(Date.UTC(2026, 11, 4, 2, 0, index)).toISOString(),
+    kind: "task_run", task: "new-" + index, actor: "w1",
+  }));
+  snapshot.eventTotal = 5040;
+  snapshot.eventKinds = [{ kind: "task_run", count: 5040 }];
+  let pageCalls = 0;
+  const panel = mount(harness.root, {
+    fetch: async (url) => {
+      const textUrl = String(url);
+      if (textUrl.endsWith("/snapshot")) return response(snapshot);
+      if (textUrl.includes("/api/events?")) {
+        const match = /cursor=(\d+)/.exec(textUrl);
+        const cursor = match ? Number(match[1]) : 0;
+        pageCalls += 1;
+        const items = Array.from({ length: 80 }, (_, index) => ({
+          ts: new Date(Date.UTC(2026, 10, 1, 2, 0, cursor + index)).toISOString(),
+          kind: "task_run", task: "old-" + String(cursor + index), actor: "w2",
+        }));
+        return response({ ok: true, items, total: 5040, cursor: cursor + items.length, hasMore: cursor + items.length < 5040 });
+      }
+      if (textUrl.startsWith("/api/tasks/")) return response({ ok: true, task: snapshot.tasks[0] });
+      throw new Error("unexpected url: " + textUrl);
+    },
+    intervalMs: 60000,
+  });
+  await settle();
+  const list = byClass(harness.root, "hive-event-list")[0];
+  list.clientHeight = 200;
+  list.scrollHeight = 100000;
+  list.scrollTop = 99900;
+  for (let page = 0; page < 62; page += 1) {
+    list.dispatch("scroll");
+    await settle();
+  }
+  assert.equal(pageCalls, 62);
+  assert.ok(collectText(byClass(harness.root, "hive-events-count")[0]).includes("5000 / 5040"));
+  assert.ok(collectText(byClass(harness.root, "hive-events-recycle")[0]).includes("Recycled 40 older events"));
+  assert.equal(list.scrollTop, 99900, "event appends keep scrollTop fixed");
+  panel.destroy();
+});
+
+test("the first data frame uses the real lane viewport and does not repaint", async () => {
+  const harness = createHarness();
+  let rectHeight = 560;
+  const originalCreate = harness.doc.createElement.bind(harness.doc);
+  harness.doc.createElement = (tag) => {
+    const node = originalCreate(tag);
+    if (String(tag).toLowerCase() === "div") {
+      node.getBoundingClientRect = () => ({ x: 0, y: 0, width: 240, height: rectHeight, top: 0, left: 0, right: 240, bottom: rectHeight });
+    }
+    return node;
+  };
+  const observers = [];
+  harness.view.ResizeObserver = class {
+    constructor(callback) { this.callback = callback; observers.push(this); }
+    observe() {}
+    disconnect() {}
+  };
+  const snapshot = createSnapshot();
+  snapshot.tasks = Array.from({ length: 40 }, (_, index) => ({
+    id: "t-" + String(index + 1),
+    title: "Task " + String(index + 1),
+    state: "pending",
+    role: "coder",
+  }));
+  snapshot.stats = { total: 40, byState: { pending: 40 }, byRole: {}, oldestPending: null };
+  let resolveSnapshot;
+  const pending = new Promise((resolve) => { resolveSnapshot = resolve; });
+  const panel = mount(harness.root, {
+    fetch: () => pending,
+    intervalMs: 60000,
+  });
+  assert.equal(byClass(harness.root, "hive-card").length, 0);
+  panel.setSnapshot(snapshot);
+  const lane = byClass(harness.root, "hive-lane-pending")[0];
+  assert.equal(byClass(lane, "hive-card").length, 20, "the first synchronized frame renders the full viewport");
+  assert.equal(byClass(harness.root, "hive-skeleton")[0].className.includes("is-hidden"), true);
+  const firstNode = byClass(lane, "hive-card")[0];
+  for (const observer of observers) observer.callback();
+  assert.equal(byClass(lane, "hive-card").length, 20, "a same-size resize callback does not repaint");
+  assert.equal(byClass(lane, "hive-card")[0], firstNode);
+
+  rectHeight = 280;
+  for (const observer of observers) observer.callback();
+  assert.equal(byClass(lane, "hive-card").length, 14, "a real resize recalculates the visible rows");
+  void resolveSnapshot;
   panel.destroy();
 });

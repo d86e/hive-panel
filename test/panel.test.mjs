@@ -4,7 +4,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
-import { findTaskById, snapshot, snapshotTasksPage } from "../src/data.js";
+import { findTaskById, readEventKinds, readEventPage, snapshot, snapshotTasksPage } from "../src/data.js";
 import { initialisedRepo } from "./helpers.mjs";
 
 function fixture() {
@@ -239,4 +239,26 @@ test("snapshot pages each lane and serves later pages and one task by id", async
 
   const deep = findTaskById(dir, "t-1", env);
   assert.equal(deep.title, "Task 1");
+});
+
+test("snapshot pages events and exposes total and kinds", () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "hp-events-"));
+  fs.mkdirSync(path.join(dir, ".hive"), { recursive: true });
+  const lines = Array.from({ length: 200 }, (_, index) => JSON.stringify({
+    ts: new Date(Date.UTC(2026, 11, 4, 2, 0, index)).toISOString(),
+    kind: index % 2 === 0 ? "task_run" : "board",
+    task: "t-" + index,
+  }));
+  fs.writeFileSync(path.join(dir, ".hive", "events.jsonl"), lines.join("\n") + "\n");
+  const data = snapshot(dir, { ...process.env, HIVE_TASKS_BIN: "nope", HIVE_BIN: "nope" });
+  assert.equal(data.events.length, 80);
+  assert.equal(data.eventTotal, 200);
+  assert.equal(data.eventKinds.find((entry) => entry.kind === "task_run").count, 100);
+  const page = readEventPage(dir, { cursor: 80, limit: 80 });
+  assert.equal(page.items.length, 80);
+  assert.equal(page.total, 200);
+  const filtered = readEventPage(dir, { cursor: 0, limit: 80, kind: "board" });
+  assert.equal(filtered.total, 100);
+  assert.ok(filtered.items.every((event) => event.kind === "board"));
+  assert.equal(readEventKinds(dir)[0].count, 100);
 });

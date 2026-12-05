@@ -12,6 +12,7 @@ const DEFAULT_ACTIONS_URL = "/api/actions";
 const DEFAULT_SUPERVISOR_URL = "/api/hive-runner";
 const DEFAULT_TASKS_URL = "/api/tasks";
 const DEFAULT_TASK_URL = "/api/tasks/{id}";
+const DEFAULT_EVENTS_URL = "/api/events";
 const QUEEN_DISMISS_KEY = "hive.queenNoticeDismissed";
 const DEFAULT_INTERVAL_MS = 3000;
 
@@ -2130,6 +2131,16 @@ dialog.hive-dialog .hive-dialog-body { flex: 1 1 auto; min-height: 0; overflow: 
 @media (prefers-reduced-motion: reduce) {
   .hive-card-dialog.is-entering { animation: none; }
 }
+/* Bottom events strip: fixed height, header fixed, list owns the scrollbar. */
+.hive-events-drawer { display: flex; flex: 0 0 auto; flex-direction: column; height: max(320px, 38vh); min-height: 320px; max-height: 420px; overflow: hidden; }
+.hive-events-head { display: flex; flex: 0 0 auto; align-items: center; gap: 8px; padding: 7px 12px; border-bottom: 1px solid var(--hive-line); }
+.hive-events-title { min-width: 0; color: var(--hive-fg-soft); font-size: 12px; font-weight: 650; letter-spacing: 0.08em; text-transform: uppercase; }
+.hive-events-count { color: var(--hive-fg-faint); font-family: var(--hive-mono); font-size: 11px; white-space: nowrap; }
+.hive-events-filter { max-width: 180px; margin-left: auto; padding: 2px 4px; border: 1px solid var(--hive-line-2); border-radius: var(--hive-radius-sm); background: var(--hive-bg-layer-1); color: var(--hive-fg-soft); font: inherit; font-size: 11px; }
+.hive-events-recycle { color: var(--hive-warn); font-size: 10.5px; line-height: 1.4; overflow-wrap: anywhere; }
+.hive-events-recycle.is-hidden { display: none; }
+.hive-event-list { flex: 1 1 auto; min-height: 0; max-height: none; padding: 8px 10px; overflow-x: hidden; overflow-y: auto; overscroll-behavior: auto; }
+.hive-event-error { color: var(--hive-danger); font-size: 11px; line-height: 1.5; }
 `;
 
 const LANE_LABEL_KEYS = Object.freeze({
@@ -2269,6 +2280,11 @@ export const messages = Object.freeze({
     "drawer.openChat": "Open agent chat",
     "events.empty": "No events yet.",
     "events.showAll": "Show all events",
+    "events.loaded": "Loaded {loaded} / {total}",
+    "events.filterAria": "Filter events by kind",
+    "events.filterAll": "All kinds",
+    "events.recycled": "Recycled {count} older events",
+    "events.loadFailed": "Could not load events",
     "events.collapse": "Collapse events",
     "supervisor.aria": "Supervisor status",
     "supervisor.label": "supervisor",
@@ -2578,6 +2594,11 @@ export const messages = Object.freeze({
     "drawer.openChat": "打开智能体对话",
     "events.empty": "暂无事件。",
     "events.showAll": "展开全部事件",
+    "events.loaded": "已加载 {loaded} / {total}",
+    "events.filterAria": "按事件类型筛选",
+    "events.filterAll": "全部事件",
+    "events.recycled": "已回收更早的 {count} 条",
+    "events.loadFailed": "事件加载失败",
     "events.collapse": "收起事件",
     "supervisor.aria": "Supervisor 状态",
     "supervisor.label": "监督器",
@@ -3047,6 +3068,17 @@ function normalizeAgents(board) {
   return agents;
 }
 
+function normalizeEventKinds(value) {
+  const rows = [];
+  for (const entry of asArray(value)) {
+    if (!isRecord(entry)) continue;
+    const kind = asString(entry.kind);
+    if (!kind) continue;
+    rows.push({ kind, count: asCount(entry.count, 0) });
+  }
+  return rows;
+}
+
 function normalizeEvents(events) {
   const decorated = [];
   const list = asArray(events);
@@ -3197,6 +3229,8 @@ export function renderModel(snapshot) {
     // diagnostic so the agents strip can show it instead of "no agents".
     boardError: asString(source.boardError) || null,
     events: normalizeEvents(source.events),
+    eventTotal: asCount(source.eventTotal, normalizeEvents(source.events).length),
+    eventKinds: normalizeEventKinds(source.eventKinds),
     actions: initialised ? toolbarActions(writable, mode) : [],
   };
 }
@@ -3886,6 +3920,7 @@ export function mount(root, options = {}) {
   const actionsUrl = (asString(opts.actionsUrl) || DEFAULT_ACTIONS_URL).replace(/\/+$/, "");
   const tasksUrl = asString(opts.tasksUrl) || DEFAULT_TASKS_URL;
   const taskUrl = asString(opts.taskUrl) || DEFAULT_TASK_URL;
+  const eventsUrl = asString(opts.eventsUrl) || DEFAULT_EVENTS_URL;
 
   const requestedInterval = Number(opts.intervalMs);
   const intervalMs =
@@ -3995,7 +4030,19 @@ export function mount(root, options = {}) {
   let stageFilter = "all";
   let stageChipEntries = [];
   const laneRenderState = new Map();
-  let eventsExpanded = false;
+  let eventState = {
+    items: [],
+    total: 0,
+    cursor: 0,
+    filter: "",
+    recycled: 0,
+    loading: false,
+    error: "",
+    repo: "",
+    initialized: false,
+    paged: false,
+    signature: "",
+  };
   let initBusy = false;
   let initOutput = null;
   let initErrorMessage = "";
@@ -4226,26 +4273,37 @@ export function mount(root, options = {}) {
   boardPane.appendChild(stage);
   main.appendChild(boardPane);
 
-  // Bottom events drawer.
+  // Bottom events strip: fixed height, own infinite scroll, no collapse.
   const eventsDrawer = element(doc, "section", "hive-events-drawer");
-  const eventsToggle = element(doc, "button", "hive-events-toggle");
-  setAttr(eventsToggle, "type", "button");
-  setAttr(eventsToggle, "aria-expanded", "false");
+  const eventsHead = element(doc, "div", "hive-events-head");
   const eventsLabel = element(doc, "span", "hive-events-title", "");
   const eventsCount = element(doc, "span", "hive-events-count", "0");
-  const eventsCaret = element(doc, "span", "hive-events-caret", "▸");
-  setAttr(eventsCaret, "aria-hidden", "true");
-  eventsToggle.appendChild(eventsLabel);
-  eventsToggle.appendChild(eventsCount);
-  eventsToggle.appendChild(eventsCaret);
+  const eventsFilter = element(doc, "select", "hive-events-filter");
+  setAttr(eventsFilter, "aria-label", translate("events.filterAria"));
+  const eventsRecycle = element(doc, "span", "hive-events-recycle is-hidden", "");
+  eventsHead.appendChild(eventsLabel);
+  eventsHead.appendChild(eventsCount);
+  eventsHead.appendChild(eventsFilter);
+  eventsHead.appendChild(eventsRecycle);
   const eventsList = element(doc, "div", "hive-scroll hive-event-list");
-  eventsDrawer.appendChild(eventsToggle);
+  eventsDrawer.appendChild(eventsHead);
   eventsDrawer.appendChild(eventsList);
-  eventsToggle.addEventListener("click", () => {
-    eventsExpanded = !eventsExpanded;
-    if (lastModel) renderEvents(lastModel);
+  eventsFilter.addEventListener("change", () => {
+    eventState.filter = eventsFilter.value || "";
+    eventState.items = [];
+    eventState.cursor = 0;
+    eventState.total = 0;
+    eventState.recycled = 0;
+    eventState.signature = "";
+    eventsList.scrollTop = 0;
+    void loadEventPage(true);
   });
-  bindScrollWheel(eventsList);
+  bindScrollWheel(eventsList, () => maybeLoadEventPage());
+  eventsList.addEventListener("scroll", () => {
+    if (eventsList.scrollTop + eventsList.clientHeight >= eventsList.scrollHeight - 24) {
+      maybeLoadEventPage();
+    }
+  });
 
   frame.appendChild(bar);
   frame.appendChild(freezeSlot);
@@ -4342,9 +4400,7 @@ export function mount(root, options = {}) {
     setAttr(helpButton, "aria-label", translate("menu.open"));
     setAttr(stageChips, "aria-label", translate("board.filtersAria"));
     eventsLabel.textContent = translate("pane.events");
-    const eventsToggleLabel = eventsExpanded ? translate("events.collapse") : translate("events.showAll");
-    setAttr(eventsToggle, "title", eventsToggleLabel);
-    setAttr(eventsToggle, "aria-label", eventsToggleLabel);
+    setAttr(eventsFilter, "aria-label", translate("events.filterAria"));
     if (statusKey) statusNode.textContent = translate(statusKey);
   }
 
@@ -7309,6 +7365,8 @@ function renderMarkdownInto(doc, host, source) {
     state.recycleText = recycleText;
     state.recycleButton = recycleButton;
     state.recycled = 0;
+    state.resizeObserver = null;
+    state.lastViewportHeight = null;
     state.loadingPage = false;
     state.pageFailure = "";
     more.addEventListener("click", () => {
@@ -7325,17 +7383,42 @@ function renderMarkdownInto(doc, host, source) {
     });
     state.topMore = topMore;
     state.latest = latest;
+    observeLaneResize(state);
     return state;
+  }
+
+  function laneViewportHeight(state) {
+    let height = 0;
+    try {
+      if (state.list && typeof state.list.getBoundingClientRect === "function") {
+        const rect = state.list.getBoundingClientRect();
+        if (rect && Number(rect.height) > 0) height = Number(rect.height);
+      }
+    } catch {
+      // Measurement can fail in a detached tree; fall through to the DOM sizes.
+    }
+    if (height <= 0 && Number(state.list.clientHeight) > 0) height = Number(state.list.clientHeight);
+    return height > 0 ? height : LANE_VIEWPORT_FALLBACK;
+  }
+
+  function observeLaneResize(state) {
+    const Observer = view && typeof view.ResizeObserver === "function" ? view.ResizeObserver : null;
+    if (!Observer || state.resizeObserver) return;
+    state.resizeObserver = new Observer(() => {
+      if (destroyed) return;
+      const height = laneViewportHeight(state);
+      if (state.lastViewportHeight !== null && Math.abs(height - state.lastViewportHeight) < 1) return;
+      renderLaneVirtual(state);
+    });
+    state.resizeObserver.observe(state.list);
   }
 
   function renderLaneVirtual(state) {
     const cards = state.cards;
     const total = cards.length;
     const row = LANE_ROW_HEIGHT;
-    const viewport =
-      Number.isFinite(state.list.clientHeight) && state.list.clientHeight > 0
-        ? state.list.clientHeight
-        : LANE_VIEWPORT_FALLBACK;
+    const viewport = laneViewportHeight(state);
+    state.lastViewportHeight = viewport;
     const scrollTop = Number(state.list.scrollTop) || 0;
     const start = Math.max(0, Math.floor(scrollTop / row) - LANE_ROW_BUFFER);
     let end = Math.min(total, Math.ceil((scrollTop + viewport) / row) + LANE_ROW_BUFFER);
@@ -7512,7 +7595,8 @@ function renderMarkdownInto(doc, host, source) {
       state.recycled += dropped;
       const lanePages = { ...(isRecord(lastSnapshot.lanePages) ? lastSnapshot.lanePages : {}) };
       lanePages[lane] = { total, cursor, hasMore };
-      setSnapshot({ ...lastSnapshot, tasks: kept, lanePages });
+      lastSnapshot = { ...lastSnapshot, tasks: kept, lanePages };
+      lastModel = renderModel(lastSnapshot);
     } catch (error) {
       state.pageFailure = pageErrorMessage(error);
       reportError(error);
@@ -7616,6 +7700,7 @@ function renderMarkdownInto(doc, host, source) {
     }
     for (const [lane, state] of laneRenderState) {
       if (seen.has(lane)) continue;
+      if (state.resizeObserver) state.resizeObserver.disconnect();
       if (state.column.parentNode) state.column.parentNode.removeChild(state.column);
       laneRenderState.delete(lane);
     }
@@ -7631,30 +7716,77 @@ function renderMarkdownInto(doc, host, source) {
     }
   }
 
-  function renderEvents(model) {
+  function eventPageUrl(cursor) {
+    const params = ["cursor=" + encodeURIComponent(String(cursor)), "limit=80"];
+    if (eventState.filter) params.push("kind=" + encodeURIComponent(eventState.filter));
+    return eventsUrl + (eventsUrl.includes("?") ? "&" : "?") + params.join("&");
+  }
+
+  function initializeEventState(model) {
+    if (!eventState.initialized || eventState.repo !== model.repo) {
+      eventState.items = model.events.slice();
+      eventState.total = model.eventTotal;
+      eventState.cursor = model.events.length;
+      eventState.filter = "";
+      eventState.recycled = 0;
+      eventState.loading = false;
+      eventState.error = "";
+      eventState.repo = model.repo;
+      eventState.initialized = true;
+      eventState.paged = false;
+      eventState.signature = "";
+    } else {
+      eventState.total = Math.max(eventState.total, model.eventTotal);
+      if (!eventState.paged) {
+        eventState.items = model.events.slice();
+        eventState.cursor = model.events.length;
+        eventState.total = model.eventTotal;
+        eventState.signature = "";
+      }
+    }
+  }
+
+  function renderEventHeader(model) {
+    eventsCount.textContent = translate("events.loaded")
+      .replace("{loaded}", String(eventState.items.length))
+      .replace("{total}", String(eventState.total));
+    eventsRecycle.className = "hive-events-recycle" + (eventState.recycled > 0 ? "" : " is-hidden");
+    eventsRecycle.textContent = eventState.recycled > 0
+      ? translate("events.recycled").replace("{count}", String(eventState.recycled))
+      : "";
+    const kinds = Array.isArray(model.eventKinds) ? model.eventKinds : [];
+    clearNode(eventsFilter);
+    const all = element(doc, "option", null, translate("events.filterAll"));
+    setAttr(all, "value", "");
+    eventsFilter.appendChild(all);
+    for (const entry of kinds) {
+      if (!entry.kind) continue;
+      const option = element(doc, "option", null, entry.kind + " (" + String(entry.count) + ")");
+      setAttr(option, "value", entry.kind);
+      eventsFilter.appendChild(option);
+    }
+    eventsFilter.value = eventState.filter;
+  }
+
+  function renderEventRows() {
+    const signature =
+      eventState.filter +
+      "|" + String(eventState.items.length) +
+      "|" + String(eventState.recycled) +
+      "|" + (eventState.items[0] ? eventState.items[0].ts : "") +
+      "|" + (eventState.items[eventState.items.length - 1] ? eventState.items[eventState.items.length - 1].ts : "");
+    if (signature === eventState.signature) return;
+    eventState.signature = signature;
     clearNode(eventsList);
-    eventsLabel.textContent = translate("pane.events");
-    if (model.initialised === false) {
-      eventsCount.textContent = "0";
-      eventsCaret.textContent = "▸";
-      eventsDrawer.className = "hive-events-drawer";
-      setAttr(eventsToggle, "aria-expanded", "false");
+    if (eventState.error) {
+      eventsList.appendChild(element(doc, "div", "hive-event-error", eventState.error));
       return;
     }
-    eventsCount.textContent = String(model.events.length);
-    eventsCaret.textContent = eventsExpanded ? "▾" : "▸";
-    eventsDrawer.className = "hive-events-drawer" + (eventsExpanded ? " is-open" : "");
-    setAttr(eventsToggle, "aria-expanded", eventsExpanded ? "true" : "false");
-    const toggleLabel = eventsExpanded ? translate("events.collapse") : translate("events.showAll");
-    setAttr(eventsToggle, "title", toggleLabel);
-    setAttr(eventsToggle, "aria-label", toggleLabel);
-
-    const events = eventsExpanded ? model.events : model.events.slice(0, 3);
-    if (events.length === 0) {
+    if (eventState.items.length === 0) {
       eventsList.appendChild(emptyState(translate("events.empty")));
       return;
     }
-    for (const event of events) {
+    for (const event of eventState.items) {
       const row = element(doc, "div", "hive-event");
       const time = element(doc, "time", "hive-event-time", formatTime(event.ts));
       setAttr(time, "datetime", event.ts);
@@ -7666,6 +7798,75 @@ function renderMarkdownInto(doc, host, source) {
       row.appendChild(element(doc, "span", "hive-event-text", detail.join(" ") || "—"));
       eventsList.appendChild(row);
     }
+  }
+
+  function maybeLoadEventPage() {
+    if (eventState.loading || !fetchImpl || !lastModel) return;
+    if (eventState.items.length >= eventState.total) return;
+    const list = eventsList;
+    if (list.scrollHeight <= list.clientHeight) return;
+    if (list.scrollTop + list.clientHeight >= list.scrollHeight - 24) void loadEventPage(false);
+  }
+
+  async function loadEventPage(reset) {
+    if (eventState.loading || !fetchImpl || !lastModel) return;
+    eventState.loading = true;
+    eventState.error = "";
+    eventState.paged = true;
+    const beforeTop = Number(eventsList.scrollTop) || 0;
+    const cursor = reset ? 0 : eventState.cursor;
+    try {
+      const response = await fetchImpl(eventPageUrl(cursor), {
+        cache: "no-store",
+        headers: { accept: "application/json" },
+      });
+      if (!response || response.ok === false) throw new Error("events page failed");
+      const payload = await response.json();
+      const items = Array.isArray(payload && payload.items) ? payload.items : [];
+      const total = asCount(payload && payload.total, eventState.total);
+      const next = asCount(payload && payload.cursor, cursor + items.length);
+      if (reset) {
+        eventState.items = items;
+        eventState.recycled = 0;
+        eventsList.scrollTop = 0;
+      } else {
+        eventState.items = eventState.items.concat(items);
+        if (eventState.items.length > 5000) {
+          const dropped = eventState.items.length - 5000;
+          eventState.items = eventState.items.slice(0, 5000);
+          eventState.recycled += dropped;
+        }
+      }
+      eventState.cursor = next;
+      eventState.total = total;
+      eventState.signature = "";
+      if (!destroyed && lastModel) renderEvents(lastModel);
+      if (!reset) eventsList.scrollTop = beforeTop;
+    } catch (error) {
+      eventState.error = translate("events.loadFailed");
+      reportError(error);
+      eventState.signature = "";
+      if (!destroyed && lastModel) renderEvents(lastModel);
+    } finally {
+      eventState.loading = false;
+    }
+  }
+
+  function renderEvents(model) {
+    eventsLabel.textContent = translate("pane.events");
+    if (model.initialised === false) {
+      eventState.initialized = false;
+      eventState.items = [];
+      eventState.signature = "";
+      eventsCount.textContent = "0";
+      clearNode(eventsFilter);
+      eventsRecycle.className = "hive-events-recycle is-hidden";
+      clearNode(eventsList);
+      return;
+    }
+    initializeEventState(model);
+    renderEventHeader(model);
+    renderEventRows();
   }
 
   function render(model) {
@@ -7725,7 +7926,17 @@ function renderMarkdownInto(doc, host, source) {
     queenBusy = false;
     stageFilter = "all";
     stageChipEntries = [];
-    eventsExpanded = false;
+    eventState.initialized = false;
+    eventState.repo = "";
+    eventState.filter = "";
+    eventState.items = [];
+    eventState.total = 0;
+    eventState.cursor = 0;
+    eventState.recycled = 0;
+    eventState.error = "";
+    eventState.paged = false;
+    eventState.signature = "";
+    eventsList.scrollTop = 0;
     planTriggerButton = null;
     closeHelp(false);
     closePlanDialog(false);
@@ -7740,6 +7951,9 @@ function renderMarkdownInto(doc, host, source) {
     const model = renderModel(lastSnapshot);
     if (lastModel && lastModel.repo !== model.repo) resetRepoState();
     lastModel = model;
+    // Hide the skeleton before measuring lane heights so the first data frame
+    // already has the final viewport and renders once, in the same task.
+    finishLoading();
     try {
       render(model);
       setStatus(null);
@@ -7760,7 +7974,6 @@ function renderMarkdownInto(doc, host, source) {
       const updated = model.taskList.find((task) => task.id === drawerState.card.id);
       if (updated) openDrawer(updated, updated.state || drawerState.lane);
     }
-    finishLoading();
     return model;
   }
 

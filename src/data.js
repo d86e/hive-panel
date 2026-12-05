@@ -19,6 +19,40 @@ export function readMode(repo) {
   try { return JSON.parse(result.stdout); } catch { return { mode: "free" }; }
 }
 
+export const EVENT_PAGE_LIMIT = 80;
+
+export function readEventRows(repo) {
+  const file = path.join(repo, ".hive", "events.jsonl");
+  if (!fs.existsSync(file)) return [];
+  return fs.readFileSync(file, "utf8").split("\n").filter(Boolean).map((line) => {
+    try { return JSON.parse(line); } catch { return null; }
+  }).filter(Boolean).reverse();
+}
+
+export function readEventPage(repo, { cursor = 0, limit = EVENT_PAGE_LIMIT, kind = "" } = {}) {
+  const wantedKind = String(kind || "");
+  const rows = readEventRows(repo).filter((event) => !wantedKind || String(event.kind || "") === wantedKind);
+  const total = rows.length;
+  const offset = Math.max(0, Math.floor(Number(cursor) || 0));
+  const size = Math.max(1, Math.min(200, Math.floor(Number(limit) || EVENT_PAGE_LIMIT)));
+  const items = rows.slice(offset, offset + size);
+  const next = offset + items.length;
+  return { items, total, cursor: next, hasMore: next < total, kind: wantedKind };
+}
+
+export function readEventKinds(repo) {
+  const counts = new Map();
+  for (const event of readEventRows(repo)) {
+    const kind = String(event.kind || "");
+    if (!kind) continue;
+    counts.set(kind, (counts.get(kind) || 0) + 1);
+  }
+  return [...counts.entries()]
+    .map(([kind, count]) => ({ kind, count }))
+    .sort((left, right) => right.count - left.count || left.kind.localeCompare(right.kind))
+    .slice(0, 30);
+}
+
 export function readEvents(repo, limit = 80) {
   const file = path.join(repo, ".hive", "events.jsonl");
   if (!fs.existsSync(file)) return [];
@@ -137,6 +171,7 @@ export function findTaskById(repo, id, env = process.env) {
 
 export function snapshot(repo, env = process.env) {
   const initialised = isInitialised(repo);
+  const eventPage = readEventPage(repo, { limit: EVENT_PAGE_LIMIT });
   const data = {
     at: new Date().toISOString(),
     repo,
@@ -145,7 +180,9 @@ export function snapshot(repo, env = process.env) {
     board: [],
     tasks: [],
     stats: null,
-    events: readEvents(repo),
+    events: eventPage.items,
+    eventTotal: eventPage.total,
+    eventKinds: readEventKinds(repo),
   };
   if (!initialised) {
     data.lanePages = paginateTasks([], null);

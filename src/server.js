@@ -2,7 +2,7 @@ import fs from "node:fs";
 import http from "node:http";
 import path from "node:path";
 import { execFile } from "node:child_process";
-import { findTaskById, snapshot, snapshotTasksPage } from "./data.js";
+import { findTaskById, readEventPage, snapshot, snapshotTasksPage } from "./data.js";
 import { listActions, runAction } from "./actions.js";
 
 const MIME = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8", ".svg": "image/svg+xml" };
@@ -42,6 +42,16 @@ export function createServer({ repo, publicDir, env = process.env, writable = fa
       const data = { ...snapshot(repo, env), writable };
       response.writeHead(200, { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" });
       return response.end(JSON.stringify(data));
+    }
+
+    if (request.method === "GET" && url.pathname === "/api/events") {
+      const page = readEventPage(repo, {
+        cursor: url.searchParams.get("cursor") || "0",
+        limit: url.searchParams.get("limit") || "80",
+        kind: url.searchParams.get("kind") || "",
+      });
+      response.writeHead(200, { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" });
+      return response.end(JSON.stringify(page));
     }
 
     if (request.method === "GET" && url.pathname === "/api/tasks") {
