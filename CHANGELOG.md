@@ -1,5 +1,19 @@
 # Changelog
 
+## [1.0.2] - 2026-12-05
+
+### Changed
+
+- Agent details open in a centered dialog (matching the card dialog) with a readable
+  two-column list instead of a narrow side panel.
+- The board header count prioritises live workers, and the technical detail block (run
+  record JSON, ids) is collapsed behind a "Technical details" disclosure.
+
+### Tests
+
+- 84 tests pass, covering the agents dialog rendering, the worker-first count and the
+  collapsed technical details.
+
 ## [1.0.1] - 2026-12-05
 
 ### Fixed
