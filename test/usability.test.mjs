@@ -581,7 +581,7 @@ test("the agent count chip opens a readable agents dialog", async () => {
 
   assert.equal(byClass(harness.root, "hive-agents-strip").length, 0, "the old agents strip is gone");
   const chip = byClass(harness.root, "hive-agent-count")[0];
-  assert.ok(chip.attributes.title.toLowerCase().includes("board identities 1"));
+  assert.equal(chip.attributes.title, "");
   chip.dispatch("click");
   const dialog = byClass(harness.root, "hive-agents-dialog")[0];
   assert.ok(dialog, "clicking the agent chip opens a centered dialog");
@@ -2428,13 +2428,15 @@ test("top chips order tasks, agents and queen without an agents empty state", as
   const queen = bar.children.findIndex((child) => child.className.includes("hive-queen-badge"));
   assert.ok(stats >= 0 && agents > stats && queen > agents, "chips are ordered tasks, agents, queen");
   assert.equal(byClass(harness.root, "hive-agents-empty").length, 0);
-  assert.ok(collectText(byClass(bar, "hive-agent-count")[0]).includes("agents 0"));
+  assert.ok(collectText(byClass(bar, "hive-agent-count")[0]).includes("—"));
   panel.destroy();
 });
 
 test("agent chip shows supervisor workers instead of board identities", async () => {
   const harness = createHarness();
   const snapshot = createSnapshot();
+  snapshot.tasks = [];
+  snapshot.stats = { total: 0, byState: { claimed: 0 }, byRole: {}, oldestPending: null };
   snapshot.board = [
     { agent: "w1", state: "working", task: "t-1", files: [], updatedAt: "2026-12-04T01:59:00.000Z" },
     { agent: "w2", state: "working", task: "t-2", files: [], updatedAt: "2026-12-04T01:59:00.000Z" },
@@ -2444,6 +2446,7 @@ test("agent chip shows supervisor workers instead of board identities", async ()
       repo: "/tmp/hive-usability",
       state: "running",
       running: 6,
+      workers: [{ cardId: "c1" }, { cardId: "c2" }, { cardId: "c3" }, { cardId: "c4" }, { cardId: "c5" }, { cardId: "c6" }],
       roles: [{ role: "coder", live: 4 }, { role: "tester", live: 2 }],
     }],
   };
@@ -2458,7 +2461,7 @@ test("agent chip shows supervisor workers instead of board identities", async ()
   });
   await settle();
   const chip = byClass(harness.root, "hive-agent-count")[0];
-  assert.equal(collectText(chip), "agents 6");
+  assert.equal(collectText(chip), "6");
   assert.equal(chip.attributes.title, "Running 6 / board identities 2");
   panel.destroy();
 });
@@ -2466,6 +2469,8 @@ test("agent chip shows supervisor workers instead of board identities", async ()
 test("agent chip sums live role workers and falls back on disconnect", async () => {
   const harness = createHarness();
   const snapshot = createSnapshot();
+  snapshot.tasks = [];
+  snapshot.stats = { total: 0, byState: { claimed: 0 }, byRole: {}, oldestPending: null };
   snapshot.board = [
     { agent: "w1", state: "working", task: "t-1", files: [], updatedAt: "2026-12-04T01:59:00.000Z" },
     { agent: "w2", state: "working", task: "t-2", files: [], updatedAt: "2026-12-04T01:59:00.000Z" },
@@ -2474,6 +2479,7 @@ test("agent chip sums live role workers and falls back on disconnect", async () 
     repos: [{
       repo: "/tmp/hive-usability",
       state: "running",
+      workers: [],
       roles: [{ role: "coder", live: 4 }, { role: "tester", live: 2 }],
     }],
   };
@@ -2492,15 +2498,15 @@ test("agent chip sums live role workers and falls back on disconnect", async () 
   });
   await settle();
   let chip = byClass(harness.root, "hive-agent-count")[0];
-  assert.equal(collectText(chip), "agents 6", "role live totals stand in for workers");
-  assert.equal(chip.attributes.title, "Running 6 / board identities 2");
+  assert.equal(collectText(chip), "0", "workers=0 is the real count, not board identities");
+  assert.equal(chip.attributes.title, "Running 0 / board identities 2");
 
   supervisorUp = false;
   await panel.refresh();
   await settle();
   chip = byClass(harness.root, "hive-agent-count")[0];
-  assert.equal(collectText(chip), "agents 2", "disconnect falls back to board identities");
-  assert.ok(chip.attributes.title.includes("supervisor disconnected or repository not registered"));
+  assert.equal(collectText(chip), "—", "a disconnected supervisor never falls back to board identities");
+  assert.equal(chip.attributes.title, "");
   panel.destroy();
 });
 
@@ -2529,7 +2535,7 @@ test("agent chip waits to reclaim claimed tasks without live workers", async () 
   });
   await settle();
   const chip = byClass(harness.root, "hive-agent-count")[0];
-  assert.equal(collectText(chip), "Waiting to reclaim 3");
+  assert.equal(collectText(chip), "0");
   assert.equal(
     chip.attributes.title,
     "3 tasks are claimed but no agent is running (waiting to be reclaimed after a process restart)",
@@ -4690,5 +4696,79 @@ test("claimed tasks cannot be selected or batch-deleted", async () => {
   await settle();
   assert.equal(batchBodies.length, 0, "an all-claimed selection sends no delete request");
   assert.ok(collectText(byClass(harness.root, "hive-toast")[0]).includes("1 条进行中被跳过"));
+  panel.destroy();
+});
+
+test("agent chip marks its source, shows — for unmanaged repos and updates with supervisor data", async () => {
+  const deferredStatus = (() => {
+    let resolve;
+    const promise = new Promise((done) => { resolve = done; });
+    return { promise, resolve };
+  })();
+  const harness = createHarness();
+  const snapshot = createSnapshot();
+  snapshot.tasks = [];
+  snapshot.stats = { total: 0, byState: { claimed: 0 }, byRole: {}, oldestPending: null };
+  snapshot.board = [
+    { agent: "w1", state: "working", task: "t-1", files: [], updatedAt: "2026-12-04T01:59:00.000Z" },
+    { agent: "w2", state: "working", task: "t-2", files: [], updatedAt: "2026-12-04T01:59:00.000Z" },
+  ];
+  const panel = mount(harness.root, {
+    fetch: async (url) => {
+      const textUrl = String(url);
+      if (textUrl.includes("/api/hive-runner")) return deferredStatus.promise;
+      if (textUrl.endsWith("/snapshot")) return response(snapshot);
+      throw new Error("unexpected url: " + textUrl);
+    },
+    intervalMs: 60000,
+  });
+  await settle();
+  let chip = byClass(harness.root, "hive-agent-count")[0];
+  assert.equal(collectText(chip), "—", "missing supervisor data never uses board identities");
+  assert.equal(chip.attributes.title, "");
+
+  deferredStatus.resolve(response({ repos: [{ repo: "/tmp/hive-usability", state: "running", workers: [] }] }));
+  await settle();
+  chip = byClass(harness.root, "hive-agent-count")[0];
+  assert.equal(collectText(chip), "0", "data arrival recomputes the chip");
+  panel.destroy();
+
+  const unmanagedHarness = createHarness();
+  const unmanagedSnapshot = createSnapshot();
+  unmanagedSnapshot.board = snapshot.board;
+  const unmanagedPanel = mount(unmanagedHarness.root, {
+    fetch: async (url) => {
+      const textUrl = String(url);
+      if (textUrl.includes("/api/hive-runner")) return response({ repos: [{ repo: "/tmp/hive-usability", state: "running", unmanaged: true, workers: [] }] });
+      if (textUrl.endsWith("/snapshot")) return response(unmanagedSnapshot);
+      throw new Error("unexpected url: " + textUrl);
+    },
+    intervalMs: 60000,
+  });
+  await settle();
+  const unmanagedChip = byClass(unmanagedHarness.root, "hive-agent-count")[0];
+  assert.equal(collectText(unmanagedChip), "—");
+  assert.equal(unmanagedChip.attributes.title, "");
+  unmanagedPanel.destroy();
+});
+
+test("agent chip shows — when the supervisor row has no workers field", async () => {
+  const harness = createHarness();
+  const snapshot = createSnapshot();
+  snapshot.tasks = [];
+  snapshot.stats = { total: 0, byState: { claimed: 0 }, byRole: {}, oldestPending: null };
+  const panel = mount(harness.root, {
+    fetch: async (url) => {
+      const textUrl = String(url);
+      if (textUrl.includes("/api/hive-runner")) return response({ repos: [{ repo: "/tmp/hive-usability", state: "running", running: 2 }] });
+      if (textUrl.endsWith("/snapshot")) return response(snapshot);
+      throw new Error("unexpected url: " + textUrl);
+    },
+    intervalMs: 60000,
+  });
+  await settle();
+  const chip = byClass(harness.root, "hive-agent-count")[0];
+  assert.equal(collectText(chip), "—", "a missing workers field is unavailable, not a board identity count");
+  assert.equal(chip.attributes.title, "");
   panel.destroy();
 });

@@ -3664,6 +3664,10 @@ function normalizeSupervisorStatus(payload) {
       lastError,
       roles: roleRows,
       workers: normalizeSupervisorWorkers(source),
+      workersKnown: Array.isArray(source.workers),
+      unmanaged: source.unmanaged === true || source.waiting === "no-queen-session",
+      waiting: asString(source.waiting),
+      queenSessionId: asString(source.queenSessionId),
     });
   }
   const result = [...rows.values()].sort((left, right) => left.repo.localeCompare(right.repo));
@@ -7564,31 +7568,34 @@ function renderMarkdownInto(doc, host, source) {
   function renderAgents(model) {
     if (model.initialised === false) {
       agentsCount.className = "hive-stat hive-agent-count is-hidden";
-      agentsCount.textContent = translate("pane.agents") + " 0";
+      agentsCount.textContent = "0";
       agentsCount._agent = null;
       agentsCount.disabled = true;
       return;
     }
     const identities = model.agents.length;
     const row = currentSupervisorRow();
-    const workers = supervisorWorkerCount(row);
-    const running = workers !== null ? workers : identities;
+    const managed = Boolean(row && row.unmanaged !== true && row.waiting !== "no-queen-session");
+    const hasWorkers = Boolean(managed && row.workersKnown === true && Array.isArray(row.workers));
+    const workers = hasWorkers ? row.workers.length : null;
     const claimed = asCount(model.stats.byState.claimed, (model.lanes.claimed || []).length);
     const waitingToReclaim = workers === 0 && claimed > 0;
     agentsCount.className = "hive-stat hive-agent-count";
-    agentsCount.textContent = waitingToReclaim
-      ? translate("agents.waitingReclaim").replace("{count}", String(claimed))
-      : translate("pane.agents") + " " + String(running);
-    const first = identities > 0 ? model.agents[0] : null;
-    agentsCount._agent = first;
     agentsCount.disabled = false;
+    agentsCount._agent = identities > 0 ? model.agents[0] : null;
+    if (!hasWorkers) {
+      agentsCount.textContent = "—";
+      const label = model.boardError ? model.boardError : "";
+      setAttr(agentsCount, "title", label);
+      setAttr(agentsCount, "aria-label", label);
+      return;
+    }
+    agentsCount.textContent = String(workers);
     const message = waitingToReclaim
       ? translate("agents.waitingReclaimTooltip").replace("{count}", String(claimed))
-      : workers !== null
-        ? translate("agents.runningTooltip")
-            .replace("{running}", String(running))
-            .replace("{identities}", String(identities))
-        : translate("agents.fallbackTooltip").replace("{identities}", String(identities));
+      : translate("agents.runningTooltip")
+          .replace("{running}", String(workers))
+          .replace("{identities}", String(identities));
     const label = model.boardError ? message + " · " + model.boardError : message;
     setAttr(agentsCount, "title", label);
     setAttr(agentsCount, "aria-label", label);

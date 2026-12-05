@@ -216,7 +216,8 @@ test("without a translator the panel stays on the built-in English copy", async 
   const panel = mount(root, { fetch: okFetch(SNAPSHOT), intervalMs: 60000 });
   await settle();
   const text = collectText(root);
-  assert.ok(text.includes("agents"), "agents pane label");
+  const agentChip = findClass(root, "hive-agent-count");
+  assert.equal(collectText(agentChip), "—", "agent chip shows only the number placeholder");
   assert.ok(text.includes("board"), "board pane label");
   assert.ok(text.includes("events"), "events pane label");
   assert.ok(text.includes("New task"), "toolbar action label");
@@ -245,7 +246,7 @@ test("a locale subscription re-renders the whole panel and its drawer", async ()
 
   locale.set("zh");
   const text = collectText(root);
-  for (const phrase of ["智能体", "任务", "事件", "待办", "进行中", "已完成", "新建任务"]) {
+  for (const phrase of ["任务", "事件", "待办", "进行中", "已完成", "新建任务"]) {
     assert.ok(text.includes(phrase), "zh copy is missing: " + phrase);
   }
 
