@@ -14,6 +14,10 @@
 
 - All panel tests pass, including the paging-failure/retry path and the claimed-task
   skip.
+### Published
+
+- npm: `@d86e/hive-panel@1.0.25` on 2026-12-06.
+
 ## [1.0.24] - 2026-12-06
 
 ### Added
