@@ -12,6 +12,10 @@
 
 - All panel tests pass, including verbatim role rendering and the built-in
   localisation.
+### Published
+
+- npm: `@d86e/hive-panel@1.0.19` on 2026-12-05.
+
 ## [1.0.18] - 2026-12-05
 
 ### Changed
