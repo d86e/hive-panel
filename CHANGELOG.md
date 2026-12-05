@@ -1,5 +1,16 @@
 # Changelog
 
+## [1.0.31] - 2026-12-06
+
+### Fixed
+
+- When the supervisor is auto-paused (status `paused` with `pausedBy`), the toolbar
+  toggle shows "Resume" and can resume the repository instead of appearing stuck on
+  "Pause".
+
+### Tests
+
+- 142 tests pass, including the auto-paused resume path.
 ## [1.0.30] - 2026-12-06
 
 ### Fixed
