@@ -1310,7 +1310,7 @@ dialog.hive-dialog .hive-dialog-body { flex: 1 1 auto; min-height: 0; overflow: 
 }
 
 /* Bottom events strip: fixed height, header fixed, list owns the scrollbar. */
-.hive-events-drawer { display: flex; flex: 0 0 auto; flex-direction: column; height: max(320px, 38vh); min-height: 320px; max-height: 420px; overflow: hidden; }
+.hive-events-drawer { display: flex; flex: 0 0 auto; flex-direction: column; height: max(400px, 45vh); min-height: 400px; overflow: hidden; }
 .hive-events-head { display: flex; flex: 0 0 auto; align-items: center; gap: 8px; padding: 7px 12px; border-bottom: 1px solid var(--hive-line); }
 .hive-events-title { min-width: 0; color: var(--hive-fg-soft); font-size: 12px; font-weight: 650; letter-spacing: 0.08em; text-transform: uppercase; }
 .hive-events-count { color: var(--hive-fg-faint); font-family: var(--hive-mono); font-size: 11px; white-space: nowrap; }
@@ -1323,9 +1323,12 @@ dialog.hive-dialog .hive-dialog-body { flex: 1 1 auto; min-height: 0; overflow: 
 
 
 /* Human-readable event rows with collapsed raw details. */
-.hive-event { display: flex; flex-direction: column; gap: 2px; padding: 5px 7px; font-size: 11px; line-height: 1.5; }
-.hive-event-sentence { color: var(--hive-fg-soft); overflow-wrap: anywhere; }
-.hive-event-raw { margin-top: 1px; }
-.hive-event-summary { width: fit-content; color: var(--hive-fg-faint); font-size: 10px; line-height: 1.5; cursor: pointer; }
+.hive-event { display: flex; flex-direction: row; align-items: center; gap: 8px; height: 28px; min-height: 28px; padding: 0 7px; overflow: hidden; font-size: 11px; line-height: 1.5; }
+.hive-event-sentence { flex: 1 1 auto; min-width: 0; overflow: hidden; color: var(--hive-fg-soft); text-overflow: ellipsis; white-space: nowrap; }
+.hive-event-raw { flex: 0 0 auto; }
+.hive-event-summary { width: fit-content; color: var(--hive-fg-faint); font-size: 10px; line-height: 1.5; cursor: pointer; white-space: nowrap; }
 .hive-event-json { max-height: 180px; margin: 4px 0 0; padding: 6px; overflow: auto; font-size: 10px; }
+.hive-event:has(.hive-event-raw[open]) { flex-wrap: wrap; align-items: flex-start; height: auto; min-height: 28px; padding: 5px 7px; overflow: visible; }
+.hive-event:has(.hive-event-raw[open]) .hive-event-sentence { flex-basis: 100%; white-space: normal; }
+.hive-event:has(.hive-event-raw[open]) .hive-event-raw { flex-basis: 100%; }
 

@@ -1,5 +1,19 @@
 # Changelog
 
+## [1.0.17] - 2026-12-05
+
+### Changed
+
+- Event rows read as human sentences: the actor is rendered from the event instead of
+  raw JSON, actor roles are localised (English/Chinese), and an unknown role collapses
+  to a generic agent (智能体) instead of showing a raw identifier. Event details are
+  static (no accidental edits) and the event strip scrolls infinitely with wheel
+  bubbling to the page; lanes render on the first frame.
+
+### Tests
+
+- The full panel suite passes, including actor humanising/localisation, the unknown
+  role fallback, static details and the first-frame render.
 ## [1.0.16] - 2026-12-05
 
 ### Reverted

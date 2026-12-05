@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import test from "node:test";
 
 import { messages, mount } from "../public/panel.js";
@@ -3776,4 +3777,18 @@ test("event actors and roles are localised without internal names", async () => 
   assert.ok(en.some((text) => text.includes("· Service agent ·")));
   assert.ok(en.some((text) => text.includes("· Agent ·")));
   assert.ok(en.some((text) => text.includes("· dsh ·")));
+});
+
+test("event drawer fits at least twelve fixed-height rows at 900px", () => {
+  const css = readFileSync(new URL("../public/panel.css", import.meta.url), "utf8");
+  const drawer = /\.hive-events-drawer \{([^}]*)\}/.exec(css)[1];
+  assert.match(drawer, /height:\s*max\(400px,\s*45vh\)/);
+  assert.match(drawer, /min-height:\s*400px/);
+  assert.doesNotMatch(drawer, /max-height:\s*420px/);
+  const row = [...css.matchAll(/\.hive-event \{([^}]*)\}/g)].at(-1)[1];
+  assert.match(row, /height:\s*28px/);
+  assert.match(row, /min-height:\s*28px/);
+  const drawerHeight = Math.max(400, 900 * 0.45);
+  const capacity = Math.floor((drawerHeight - 31 - 16) / 28);
+  assert.ok(capacity >= 12, "the 900px viewport shows " + String(capacity) + " event rows");
 });
