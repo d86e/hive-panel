@@ -534,24 +534,86 @@ test("toolbar Pause drives the paused banner and Resume", async () => {
   panel.destroy();
 });
 
-test("the agent count chip opens a raw agent drawer", async () => {
+test("the agent count chip opens a readable agents dialog", async () => {
   const harness = createHarness();
+  const snapshot = createSnapshot();
+  snapshot.board[0].files = ["src/a.js", "src/b.js"];
+  snapshot.board[0].updatedAt = "2026-12-04T01:59:00.000Z";
   const panel = mount(harness.root, {
-    fetch: snapshotFetch(createSnapshot(), async () => response({ ok: true, stdout: "", stderr: "" })),
+    fetch: snapshotFetch(snapshot, async () => response({ ok: true, stdout: "", stderr: "" })),
     intervalMs: 60000,
   });
   await settle();
 
   assert.equal(byClass(harness.root, "hive-agents-strip").length, 0, "the old agents strip is gone");
   const chip = byClass(harness.root, "hive-agent-count")[0];
-  assert.ok(chip.attributes.title.includes("w1"));
-  assert.ok(chip.attributes["aria-label"].includes("w1"));
+  assert.ok(chip.attributes.title.toLowerCase().includes("board identities 1"));
   chip.dispatch("click");
-  const drawer = byClass(harness.root, "hive-drawer")[0];
-  assert.ok(drawer, "clicking the agent chip should open the drawer");
-  assert.ok(collectText(drawer).includes('"agent": "w1"'));
-  assert.ok(collectText(drawer).includes('"task": "t-1"'));
+  const dialog = byClass(harness.root, "hive-agents-dialog")[0];
+  assert.ok(dialog, "clicking the agent chip opens a centered dialog");
+  assert.equal(byClass(dialog, "hive-dialog-title")[0].textContent, "agents");
+  const row = byClass(dialog, "hive-agent-row")[0];
+  assert.ok(collectText(row).includes("w1"));
+  assert.ok(collectText(row).includes("First task"));
+  assert.ok(collectText(row).includes("2 files"));
+  const technical = byClass(dialog, "hive-agents-technical")[0];
+  assert.ok(technical, "technical details stay folded at the bottom");
+  assert.equal(technical.attributes.open, undefined, "raw JSON is collapsed by default");
+  assert.equal(byClass(dialog, "hive-json").length, 1, "raw JSON only lives in the folded technical block");
+  byClass(dialog, "hive-dialog-close")[0].dispatch("click");
+  assert.equal(byClass(harness.root, "hive-agents-dialog").length, 0);
+  panel.destroy();
+});
 
+test("the agents dialog lists supervisor workers", async () => {
+  const harness = createHarness();
+  const snapshot = createSnapshot();
+  const status = {
+    repos: [{
+      repo: "/tmp/hive-usability",
+      state: "running",
+      workers: [{
+        cardId: "t-1",
+        role: "coder",
+        agent: "dsh",
+        startedAt: "2026-12-04T01:00:00.000Z",
+      }],
+    }],
+  };
+  const panel = mount(harness.root, {
+    fetch: async (url) => {
+      const textUrl = String(url);
+      if (textUrl.includes("/api/hive-runner")) return response(status);
+      if (textUrl.endsWith("/snapshot")) return response(snapshot);
+      throw new Error("unexpected url: " + textUrl);
+    },
+    intervalMs: 60000,
+  });
+  await settle();
+  byClass(harness.root, "hive-agent-count")[0].dispatch("click");
+  const dialog = byClass(harness.root, "hive-agents-dialog")[0];
+  assert.equal(byClass(dialog, "hive-agents-workers-title")[0].textContent, "Active work units");
+  assert.ok(collectText(byClass(dialog, "hive-agent-worker-task")[0]).includes("First task"));
+  const meta = collectText(byClass(dialog, "hive-agent-worker-meta")[0]);
+  assert.ok(meta.includes("coder"));
+  assert.ok(meta.includes("Started"));
+  assert.ok(meta.includes("Running for"));
+  panel.destroy();
+});
+
+test("the agents dialog has a one-line empty state", async () => {
+  const harness = createHarness();
+  const snapshot = createSnapshot();
+  snapshot.board = [];
+  const panel = mount(harness.root, {
+    fetch: snapshotFetch(snapshot, async () => response({ ok: true, stdout: "", stderr: "" })),
+    intervalMs: 60000,
+  });
+  await settle();
+  byClass(harness.root, "hive-agent-count")[0].dispatch("click");
+  const dialog = byClass(harness.root, "hive-agents-dialog")[0];
+  assert.equal(byClass(dialog, "hive-agent-row").length, 0);
+  assert.equal(byClass(dialog, "hive-agents-empty-note")[0].textContent, "No agents.");
   panel.destroy();
 });
 
@@ -1955,7 +2017,7 @@ test("a failed board read shows its diagnostic instead of the empty agents state
   await settle();
 
   const chip = byClass(harness.root, "hive-agent-count")[0];
-  assert.equal(chip.attributes.title, snapshot.boardError, "the chip tooltip keeps the board diagnostic");
+  assert.ok(chip.attributes.title.includes(snapshot.boardError), "the chip tooltip keeps the board diagnostic");
   assert.equal(byClass(harness.root, "hive-agents-empty").length, 0, "a failed board read is not reported as No agents yet");
   panel.destroy();
 });
@@ -2281,5 +2343,77 @@ test("top chips order tasks, agents and queen without an agents empty state", as
   assert.ok(stats >= 0 && agents > stats && queen > agents, "chips are ordered tasks, agents, queen");
   assert.equal(byClass(harness.root, "hive-agents-empty").length, 0);
   assert.ok(collectText(byClass(bar, "hive-agent-count")[0]).includes("agents 0"));
+  panel.destroy();
+});
+
+test("agent chip shows supervisor workers instead of board identities", async () => {
+  const harness = createHarness();
+  const snapshot = createSnapshot();
+  snapshot.board = [
+    { agent: "w1", state: "working", task: "t-1", files: [], updatedAt: "2026-12-04T01:59:00.000Z" },
+    { agent: "w2", state: "working", task: "t-2", files: [], updatedAt: "2026-12-04T01:59:00.000Z" },
+  ];
+  const status = {
+    repos: [{
+      repo: "/tmp/hive-usability",
+      state: "running",
+      running: 6,
+      roles: [{ role: "coder", live: 4 }, { role: "tester", live: 2 }],
+    }],
+  };
+  const panel = mount(harness.root, {
+    fetch: async (url) => {
+      const textUrl = String(url);
+      if (textUrl.includes("/api/hive-runner")) return response(status);
+      if (textUrl.endsWith("/snapshot")) return response(snapshot);
+      throw new Error("unexpected url: " + textUrl);
+    },
+    intervalMs: 60000,
+  });
+  await settle();
+  const chip = byClass(harness.root, "hive-agent-count")[0];
+  assert.equal(collectText(chip), "agents 6");
+  assert.equal(chip.attributes.title, "Running 6 / board identities 2");
+  panel.destroy();
+});
+
+test("agent chip sums live role workers and falls back on disconnect", async () => {
+  const harness = createHarness();
+  const snapshot = createSnapshot();
+  snapshot.board = [
+    { agent: "w1", state: "working", task: "t-1", files: [], updatedAt: "2026-12-04T01:59:00.000Z" },
+    { agent: "w2", state: "working", task: "t-2", files: [], updatedAt: "2026-12-04T01:59:00.000Z" },
+  ];
+  const status = {
+    repos: [{
+      repo: "/tmp/hive-usability",
+      state: "running",
+      roles: [{ role: "coder", live: 4 }, { role: "tester", live: 2 }],
+    }],
+  };
+  let supervisorUp = true;
+  const panel = mount(harness.root, {
+    fetch: async (url) => {
+      const textUrl = String(url);
+      if (textUrl.includes("/api/hive-runner")) {
+        if (!supervisorUp) throw new Error("supervisor down");
+        return response(status);
+      }
+      if (textUrl.endsWith("/snapshot")) return response(snapshot);
+      throw new Error("unexpected url: " + textUrl);
+    },
+    intervalMs: 60000,
+  });
+  await settle();
+  let chip = byClass(harness.root, "hive-agent-count")[0];
+  assert.equal(collectText(chip), "agents 6", "role live totals stand in for workers");
+  assert.equal(chip.attributes.title, "Running 6 / board identities 2");
+
+  supervisorUp = false;
+  await panel.refresh();
+  await settle();
+  chip = byClass(harness.root, "hive-agent-count")[0];
+  assert.equal(collectText(chip), "agents 2", "disconnect falls back to board identities");
+  assert.ok(chip.attributes.title.includes("supervisor disconnected or repository not registered"));
   panel.destroy();
 });

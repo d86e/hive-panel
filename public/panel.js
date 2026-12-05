@@ -2017,6 +2017,22 @@ dialog.hive-dialog .hive-dialog-body { flex: 1 1 auto; min-height: 0; overflow: 
 }
 .hive-agent-count { font: inherit; cursor: pointer; }
 .hive-agent-count:disabled { cursor: default; }
+/* Agents dialog */
+.hive-agents-dialog { width: min(560px, 92vw); max-height: 80vh; }
+.hive-agents-body { display: flex; flex-direction: column; gap: 8px; min-height: 0; overflow: auto; }
+.hive-agents-empty-note { padding: 10px 0; color: var(--hive-fg-soft); font-size: 12px; line-height: 1.5; }
+.hive-agent-row { display: flex; align-items: flex-start; gap: 8px; padding: 8px 0; border-bottom: 1px solid var(--hive-line-2); }
+.hive-agent-row-main { display: flex; flex: 1 1 auto; flex-direction: column; gap: 2px; min-width: 0; }
+.hive-agent-row-name { color: var(--hive-fg); font-size: 14px; font-weight: 600; line-height: 1.5; overflow-wrap: anywhere; }
+.hive-agent-row-task { color: var(--hive-fg-soft); font-size: 12px; line-height: 1.5; overflow-wrap: anywhere; }
+.hive-agent-row-meta { color: var(--hive-fg-faint); font-size: 12px; line-height: 1.5; overflow-wrap: anywhere; }
+.hive-agents-workers-title { padding-top: 4px; color: var(--hive-fg); font-size: 14px; font-weight: 700; line-height: 1.5; }
+.hive-agent-worker-row { padding: 8px 0; border-bottom: 1px solid var(--hive-line-2); }
+.hive-agent-worker-task { color: var(--hive-fg); font-size: 14px; font-weight: 600; line-height: 1.5; overflow-wrap: anywhere; }
+.hive-agent-worker-meta { color: var(--hive-fg-soft); font-size: 12px; line-height: 1.5; overflow-wrap: anywhere; }
+.hive-agents-technical { border-top: 1px solid var(--hive-line-2); padding-top: 8px; }
+.hive-agents-technical-summary { color: var(--hive-fg-soft); font-size: 12px; line-height: 1.5; cursor: pointer; }
+.hive-agents-technical-json { max-height: 220px; margin-top: 8px; }
 `;
 
 const LANE_LABEL_KEYS = Object.freeze({
@@ -2075,6 +2091,14 @@ export const messages = Object.freeze({
     "status.actionFailed": "action failed",
     "status.disconnected": "disconnected",
     "agents.openAria": "Open agent",
+    "agents.runningTooltip": "Running {running} / board identities {identities}",
+    "agents.fallbackTooltip": "Board identities {identities} (supervisor disconnected or repository not registered)",
+    "agents.modalEmpty": "No agents.",
+    "agents.fileCount": "{count} files",
+    "agents.workersTitle": "Active work units",
+    "agents.workerStarted": "Started {time}",
+    "agents.workerElapsed": "Running for {duration}",
+    "agents.technical": "Technical details",
     "agent.idle": "idle",
     "agent.task": "task",
     "agent.unknown": "unknown",
@@ -2316,6 +2340,14 @@ export const messages = Object.freeze({
     "status.actionFailed": "操作失败",
     "status.disconnected": "连接断开",
     "agents.openAria": "打开智能体",
+    "agents.runningTooltip": "运行中 {running} / 公告板身份 {identities}",
+    "agents.fallbackTooltip": "公告板身份 {identities}（监督器未连接或未注册该仓库）",
+    "agents.modalEmpty": "暂无智能体。",
+    "agents.fileCount": "{count} 个文件",
+    "agents.workersTitle": "运行中的工作单元",
+    "agents.workerStarted": "开始于 {time}",
+    "agents.workerElapsed": "已运行 {duration}",
+    "agents.technical": "技术详情",
     "agent.idle": "空闲",
     "agent.task": "任务",
     "agent.unknown": "未知",
@@ -2889,7 +2921,7 @@ function normalizeSupervisorRoles(source) {
   const ensure = (role) => {
     const name = asString(role).trim();
     if (!name) return null;
-    if (!rows.has(name)) rows.set(name, { role: name, limit: null, inFlight: null, queued: null });
+    if (!rows.has(name)) rows.set(name, { role: name, limit: null, live: null, inFlight: null, queued: null });
     return rows.get(name);
   };
   const setLimit = (role, value) => {
@@ -2920,6 +2952,12 @@ function normalizeSupervisorRoles(source) {
     for (const field of ["inFlight", "inflight", "in_flight", "inFlightCount", "running", "running_count", "active", "active_count", "current", "now", "inProgress", "busy"]) {
       if (supervisorNumber(raw[field]) !== null) {
         row.inFlight = supervisorNumber(raw[field]);
+        break;
+      }
+    }
+    for (const field of ["live", "liveCount", "live_count", "workers", "workerCount"]) {
+      if (supervisorNumber(raw[field]) !== null) {
+        row.live = supervisorNumber(raw[field]);
         break;
       }
     }
@@ -3009,6 +3047,26 @@ function supervisorEntriesFrom(payload, depth = 0) {
 }
 
 /** Normalize the supervisor status endpoint into per-repository rows. */
+function normalizeSupervisorWorkers(source) {
+  const raw = source && Array.isArray(source.workers) ? source.workers : [];
+  const rows = [];
+  for (const entry of raw) {
+    if (!isRecord(entry)) continue;
+    const cardId = asString(entry.cardId || entry.card || entry.task || entry.id);
+    if (!cardId) continue;
+    rows.push({
+      cardId,
+      role: asString(entry.role),
+      agent: asString(entry.agent || entry.adapter),
+      agentName: asString(entry.agentName || entry.agent_name || entry.name),
+      sessionId: asString(entry.sessionId || entry.session_id),
+      startedAt: asString(entry.startedAt || entry.started_at),
+      lastOutputAt: asString(entry.lastOutputAt || entry.last_output_at),
+    });
+  }
+  return rows;
+}
+
 function normalizeSupervisorStatus(payload) {
   const rows = new Map();
   for (const raw of supervisorEntriesFrom(payload)) {
@@ -3031,9 +3089,28 @@ function normalizeSupervisorStatus(payload) {
     else if (/run|active|busy|working/.test(rawState)) state = "running";
     else if (/idle|ready|free/.test(rawState)) state = "idle";
     else if (running !== null && running > 0) state = "running";
-    rows.set(repo, { repo, state, running, roles: normalizeSupervisorRoles(source) });
+    rows.set(repo, { repo, state, running, roles: normalizeSupervisorRoles(source), workers: normalizeSupervisorWorkers(source) });
   }
   return [...rows.values()].sort((left, right) => left.repo.localeCompare(right.repo));
+}
+
+function supervisorWorkerCount(row) {
+  if (!row) return null;
+  if (Array.isArray(row.workers) && row.workers.length > 0) return row.workers.length;
+  const direct = supervisorNumber(row.running);
+  if (direct !== null) return direct;
+  let total = 0;
+  let found = false;
+  for (const role of Array.isArray(row.roles) ? row.roles : []) {
+    if (!isRecord(role)) continue;
+    const live = supervisorNumber(role.live);
+    const inFlight = live !== null ? live : supervisorNumber(role.inFlight);
+    if (inFlight !== null) {
+      total += inFlight;
+      found = true;
+    }
+  }
+  return found ? total : null;
 }
 
 function element(doc, tag, className, text) {
@@ -3563,7 +3640,7 @@ export function mount(root, options = {}) {
   const agentsCount = element(doc, "button", "hive-stat hive-agent-count");
   setAttr(agentsCount, "type", "button");
   agentsCount.addEventListener("click", () => {
-    if (agentsCount._agent) openAgentDrawer(agentsCount._agent);
+    openAgentsDialog();
   });
   bar.appendChild(agentsCount);
 
@@ -5155,6 +5232,101 @@ export function mount(root, options = {}) {
     return body;
   }
 
+  function taskTitleForId(id) {
+    const wanted = asString(id);
+    if (!wanted || !lastModel) return "";
+    for (const lane of LANE_ORDER) {
+      for (const card of lastModel.lanes[lane] || []) {
+        if (asString(card.id) === wanted) return card.title || wanted;
+      }
+    }
+    return wanted;
+  }
+
+  function openAgentsDialog() {
+    closeHelp(false);
+    closePlanDialog(false);
+    closeAddDialog(false);
+    closeDrawer(false);
+    closeLimitsDialog(false);
+
+    const dialog = element(doc, "dialog", "hive-dialog hive-agents-dialog");
+    setAttr(dialog, "role", "dialog");
+    setAttr(dialog, "aria-modal", "true");
+    setAttr(dialog, "aria-label", translate("pane.agents"));
+    bindDialogDismiss(dialog, () => {
+      closeModalDialog(dialog);
+      if (!destroyed) focusNode(agentsCount);
+    });
+
+    const head = element(doc, "div", "hive-dialog-head");
+    const titleBox = element(doc, "div", "hive-dialog-head-title");
+    titleBox.appendChild(element(doc, "h2", "hive-dialog-title", translate("pane.agents")));
+    head.appendChild(titleBox);
+    const closeButton = dialogCloseButton(() => {
+      closeModalDialog(dialog);
+      if (!destroyed) focusNode(agentsCount);
+    });
+    head.appendChild(closeButton);
+    dialog.appendChild(head);
+
+    const body = element(doc, "div", "hive-dialog-body hive-agents-body");
+    const agents = lastModel && Array.isArray(lastModel.agents) ? lastModel.agents : [];
+    if (agents.length === 0) {
+      body.appendChild(element(doc, "div", "hive-agents-empty-note", translate("agents.modalEmpty")));
+    }
+    for (const agent of agents) {
+      const row = element(doc, "div", "hive-agent-row");
+      const dot = element(doc, "span", "hive-dot is-" + safeClassToken(agent.state));
+      setAttr(dot, "title", agent.state || translate("agent.idle"));
+      row.appendChild(dot);
+      const content = element(doc, "div", "hive-agent-row-main");
+      content.appendChild(element(doc, "div", "hive-agent-row-name", agent.agent || translate("agent.unknown")));
+      const task = taskTitleForId(agent.task);
+      content.appendChild(
+        element(doc, "div", "hive-agent-row-task", task || translate("agent.idle")),
+      );
+      const meta = [translate("agents.fileCount").replace("{count}", String((agent.files || []).length))];
+      const activity = elapsedLabel(agent.updatedAt);
+      if (activity) meta.push(activity);
+      const metaNode = element(doc, "div", "hive-agent-row-meta", meta.join(" · "));
+      if (agent.updatedAt) setAttr(metaNode, "title", agent.updatedAt);
+      content.appendChild(metaNode);
+      row.appendChild(content);
+      body.appendChild(row);
+    }
+
+    const supervisor = currentSupervisorRow();
+    const workers = supervisor && Array.isArray(supervisor.workers) ? supervisor.workers : [];
+    if (workers.length > 0) {
+      body.appendChild(element(doc, "div", "hive-agents-workers-title", translate("agents.workersTitle")));
+      for (const worker of workers) {
+        const row = element(doc, "div", "hive-agent-worker-row");
+        row.appendChild(
+          element(doc, "div", "hive-agent-worker-task", taskTitleForId(worker.cardId) || worker.cardId),
+        );
+        const meta = [];
+        if (worker.role) meta.push(worker.role);
+        if (worker.startedAt) meta.push(translate("agents.workerStarted").replace("{time}", formatRunStamp(worker.startedAt)));
+        const elapsed = elapsedLabel(worker.startedAt);
+        if (elapsed) meta.push(translate("agents.workerElapsed").replace("{duration}", elapsed));
+        row.appendChild(element(doc, "div", "hive-agent-worker-meta", meta.join(" · ") || worker.agentName || worker.agent || ""));
+        body.appendChild(row);
+      }
+    }
+
+    const technical = element(doc, "details", "hive-agents-technical");
+    technical.appendChild(element(doc, "summary", "hive-agents-technical-summary", translate("agents.technical")));
+    technical.appendChild(
+      element(doc, "pre", "hive-json hive-agents-technical-json", JSON.stringify({ agents, workers }, null, 2)),
+    );
+    body.appendChild(technical);
+    dialog.appendChild(body);
+
+    showModalDialog(dialog);
+    focusNode(closeButton);
+  }
+
   function openAgentDrawer(agent) {
     const raw = findRawAgent(agent) || { ...agent };
     const title = agent.agent || translate("agent.unknown");
@@ -5751,6 +5923,7 @@ export function mount(root, options = {}) {
   function setSupervisorData(rows) {
     supervisorData = Array.isArray(rows) ? rows : [];
     renderSupervisor();
+    if (lastModel) renderAgents(lastModel);
   }
 
   async function refreshSupervisor(force = false) {
@@ -5912,16 +6085,22 @@ export function mount(root, options = {}) {
       agentsCount.disabled = true;
       return;
     }
-    const count = model.agents.length;
+    const identities = model.agents.length;
+    const row = currentSupervisorRow();
+    const workers = supervisorWorkerCount(row);
+    const running = workers !== null ? workers : identities;
     agentsCount.className = "hive-stat hive-agent-count";
-    agentsCount.textContent = translate("pane.agents") + " " + String(count);
-    const first = count > 0 ? model.agents[0] : null;
+    agentsCount.textContent = translate("pane.agents") + " " + String(running);
+    const first = identities > 0 ? model.agents[0] : null;
     agentsCount._agent = first;
-    agentsCount.disabled = !first;
-    const message = first
-      ? translate("agents.openAria") + " " + (first.agent || translate("agent.unknown"))
-      : translate("pane.agents");
-    const label = model.boardError || message;
+    agentsCount.disabled = false;
+    const message =
+      workers !== null
+        ? translate("agents.runningTooltip")
+            .replace("{running}", String(running))
+            .replace("{identities}", String(identities))
+        : translate("agents.fallbackTooltip").replace("{identities}", String(identities));
+    const label = model.boardError ? message + " · " + model.boardError : message;
     setAttr(agentsCount, "title", label);
     setAttr(agentsCount, "aria-label", label);
   }
