@@ -1,5 +1,19 @@
 # Changelog
 
+## [1.0.10] - 2026-12-05
+
+### Changed
+
+- The detail subtitle no longer repeats the repository path; the work-scope block is
+  described as "the directories/files this task changes" and is collapsible.
+- The first paint shows a loading skeleton and disables the card actions while data is
+  loading, and the last-run output is rendered as markdown instead of raw text.
+
+### Tests
+
+- 94 tests pass, including the skeleton state, the collapsed scope block and the
+  markdown last-run render.
+
 ## [1.0.9] - 2026-12-05
 
 ### Reverted
