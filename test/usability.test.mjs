@@ -2919,3 +2919,29 @@ test("dialog sections share one heading, hint, surface and fold interaction", as
   assert.equal(body.className.includes("is-hidden"), false);
   panel.destroy();
 });
+
+test("a one-way dependency has a distinct title and no duplicate row heading", async () => {
+  const harness = createHarness();
+  const snapshot = createSnapshot();
+  snapshot.tasks = [
+    { id: "t-0", title: "Root", state: "done", role: "coder", owner: "", scope: [], after: [], reason: "" },
+    { id: "t-1", title: "First task", state: "pending", role: "coder", owner: "", scope: [], after: ["t-0"], reason: "" },
+  ];
+  const panel = mount(harness.root, {
+    fetch: snapshotFetch(snapshot, async () => response({ ok: true, stdout: "", stderr: "" })),
+    intervalMs: 60000,
+  });
+  await settle();
+  const first = byClass(harness.root, "hive-card").find((card) => collectText(card).includes("First task"));
+  first.dispatch("click");
+  await settle();
+  const deps = byClass(harness.root, "hive-deps")[0];
+  assert.equal(byClass(deps, "hive-section-title")[0].textContent, "Dependency relationships");
+  assert.ok(collectText(deps).includes("What this task depends on, and what depends on it."));
+  const rows = byClass(deps, "hive-dep-row");
+  assert.equal(rows.length, 1);
+  assert.equal(byClass(rows[0], "hive-dep-label")[0].textContent, "Depends on");
+  assert.equal(collectText(deps).includes("Required by"), false);
+  assert.equal(collectText(deps).includes("Dependencies |"), false);
+  panel.destroy();
+});

@@ -2158,7 +2158,8 @@ export const messages = Object.freeze({
     "drawer.lastRun": "Last run",
     "drawer.noOutput": "(no output)",
     "drawer.scopeTitle": "Work scope",
-    "drawer.dependenciesTitle": "Dependencies",
+    "drawer.dependenciesTitle": "Dependency relationships",
+    "drawer.dependenciesHint": "What this task depends on, and what depends on it.",
     "drawer.experienceTitle": "Experience",
     "drawer.experienceHint": "Shared experience this task read and wrote.",
     "drawer.experienceRead": "Read {count}",
@@ -2441,7 +2442,8 @@ export const messages = Object.freeze({
     "drawer.lastRun": "最近一次执行",
     "drawer.noOutput": "（无输出）",
     "drawer.scopeTitle": "工作范围",
-    "drawer.dependenciesTitle": "依赖",
+    "drawer.dependenciesTitle": "依赖关系",
+    "drawer.dependenciesHint": "这个任务依赖谁、谁依赖它",
     "drawer.experienceTitle": "经验",
     "drawer.experienceHint": "这个任务读取与写入的共享经验",
     "drawer.experienceRead": "读取 {count} 条",
@@ -5934,6 +5936,7 @@ function renderMarkdownInto(doc, host, source) {
 
     const part = createSection({
       title: translate("drawer.dependenciesTitle"),
+      hint: translate("drawer.dependenciesHint"),
       className: "hive-deps",
     });
     const block = part.section;
