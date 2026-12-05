@@ -2625,24 +2625,4 @@ test("supervisor health prefers the top-level tick over a stale repo check", asy
   bothOld.panel.destroy();
 });
 
-test("task rows strip workflow prefixes and keep the full title in details", async () => {
-  const harness = createHarness();
-  const snapshot = createSnapshot();
-  snapshot.tasks[0].title = "channels/H10：企业微信官方 API 客户端";
-  snapshot.tasks[1].title = "Plain task";
-  const panel = mount(harness.root, {
-    fetch: snapshotFetch(snapshot, async () => response({ ok: true, stdout: "", stderr: "" })),
-    intervalMs: 60000,
-  });
-  await settle();
-  const cards = byClass(harness.root, "hive-card");
-  assert.ok(collectText(cards[0]).includes("企业微信官方 API 客户端"));
-  assert.equal(collectText(cards[0]).includes("channels/H10"), false, "the row only shows the task name");
-  assert.equal(cards[0].attributes.title, "channels/H10：企业微信官方 API 客户端");
-  assert.ok(collectText(cards[1]).includes("Plain task"), "ordinary titles are untouched");
 
-  cards[0].dispatch("click");
-  const dialog = byClass(harness.root, "hive-card-dialog")[0];
-  assert.equal(byClass(dialog, "hive-dialog-title")[0].textContent, "channels/H10：企业微信官方 API 客户端");
-  panel.destroy();
-});

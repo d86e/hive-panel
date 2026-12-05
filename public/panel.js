@@ -3244,15 +3244,6 @@ function supervisorWorkerCount(row) {
   return found ? total : null;
 }
 
-function taskDisplayTitle(title) {
-  const full = asString(title);
-  if (!full) return full;
-  const stripped = full
-    .replace(/^[\w.-]+\/[A-Za-z]?\d+\s*[:：]\s*/, "")
-    .replace(/^[A-Za-z]+-\d+\s*[:：]\s*/, "");
-  return stripped || full;
-}
-
 function element(doc, tag, className, text) {
   const node = doc.createElement(tag);
   if (className) node.className = className;
@@ -6363,8 +6354,7 @@ export function mount(root, options = {}) {
 
   function renderCard(card, lane, existing) {
     const node = existing || element(doc, "article", "hive-card");
-    const fullTitle = card.title || translate("card.untitled");
-    const title = taskDisplayTitle(fullTitle);
+    const title = card.title || translate("card.untitled");
     if (!existing) {
       setAttr(node, "tabindex", "0");
       setAttr(node, "role", "button");
@@ -6382,8 +6372,8 @@ export function mount(root, options = {}) {
     node._hiveCard = card;
     node._hiveLane = lane;
     node._hiveTitle.textContent = title;
-    setAttr(node, "aria-label", translate("card.openAria") + " " + fullTitle);
-    setAttr(node, "title", fullTitle);
+    setAttr(node, "aria-label", translate("card.openAria") + " " + title);
+    setAttr(node, "title", title);
     return node;
   }
   function renderStageChips(model) {
