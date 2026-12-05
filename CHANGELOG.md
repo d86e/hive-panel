@@ -1,5 +1,20 @@
 # Changelog
 
+## [1.0.15] - 2026-12-05
+
+### Changed
+
+- Lanes render once on the real viewport (no second frame after the first paint), and the
+  events strip drops its collapse: it paginates with infinite scroll, caps at 5000 events
+  and filters by event kind.
+- Wheel scrolling chains at lane edges (scrolling past the end of one lane moves the page
+  instead of sticking), and the task dialog is a single instance that animates once.
+
+### Tests
+
+- The full panel suite passes, covering first-frame lanes, the paged/filtered events
+  strip, wheel chaining and the single dialog instance.
+
 ## [1.0.14] - 2026-12-05
 
 ### Changed

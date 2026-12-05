@@ -3637,3 +3637,51 @@ test("the first data frame uses the real lane viewport and does not repaint", as
   void resolveSnapshot;
   panel.destroy();
 });
+
+test("settings reinitialises the repo after confirmation and reports the result", async () => {
+  const harness = createHarness();
+  const confirms = [];
+  const actions = [];
+  let initStatus = "ok";
+  const panel = mount(harness.root, {
+    fetch: async (url, init = {}) => {
+      const textUrl = String(url);
+      if (textUrl.endsWith("/snapshot")) return response(createSnapshot());
+      if (textUrl.includes("/actions/init")) {
+        actions.push({ url: textUrl, body: init.body ? JSON.parse(init.body) : null });
+        if (initStatus === "ok") return response({ ok: true, code: 0, stdout: "initialised", stderr: "" });
+        return response({ ok: false, code: 1, stdout: "", stderr: "roles overwrite failed" });
+      }
+      if (textUrl.includes("/api/hive-runner")) throw new Error("no supervisor");
+      throw new Error("unexpected url: " + textUrl);
+    },
+    intervalMs: 60000,
+    confirm: (message) => {
+      confirms.push(message);
+      return true;
+    },
+  });
+  await settle();
+  byClass(harness.root, "hive-settings-trigger")[0].dispatch("click");
+  const dialog = byClass(harness.root, "hive-dialog")[0];
+  assert.equal(byClass(dialog, "hive-settings-reinit").length, 1);
+  assert.equal(collectText(byClass(dialog, "hive-settings-section-title").find((node) => collectText(node) === "Reinitialise")), "Reinitialise");
+  const button = byClass(dialog, "hive-settings-reinit-button")[0];
+  assert.ok(button);
+  button.dispatch("click");
+  await settle();
+  assert.equal(confirms.length, 1);
+  assert.equal(actions.length, 1);
+  assert.deepEqual(actions[0].body, { force: true });
+  assert.ok(collectText(byClass(dialog, "hive-reinit-result")[0]).includes("Reinitialised"));
+
+  initStatus = "fail";
+  button.dispatch("click");
+  await settle();
+  assert.equal(confirms.length, 2);
+  assert.equal(actions.length, 2);
+  const failure = collectText(byClass(dialog, "hive-reinit-result")[0]);
+  assert.ok(failure.includes("Reinitialisation failed"));
+  assert.ok(failure.includes("roles overwrite failed"));
+  panel.destroy();
+});

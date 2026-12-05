@@ -1320,3 +1320,9 @@ dialog.hive-dialog .hive-dialog-body { flex: 1 1 auto; min-height: 0; overflow: 
 .hive-event-list { flex: 1 1 auto; min-height: 0; max-height: none; padding: 8px 10px; overflow-x: hidden; overflow-y: auto; overscroll-behavior: auto; }
 .hive-event-error { color: var(--hive-danger); font-size: 11px; line-height: 1.5; }
 
+.hive-settings-reinit { margin-top: 4px; }
+.hive-reinit-result { margin-top: 4px; }
+.hive-reinit-result.is-hidden { display: none; }
+.hive-reinit-result.is-success { color: var(--hive-ok); }
+.hive-reinit-result.is-error { color: var(--hive-danger); }
+
