@@ -3956,12 +3956,12 @@ test("event details whitelist human fields and unknown kinds render three lines"
   const snapshot = createSnapshot();
   snapshot.tasks[0].title = "实现背景音乐生成";
   snapshot.events = [
-    { ts: "2026-12-04T06:01:00.000Z", kind: "task_add", actor: "queen", task: "t-1" },
+    { ts: "2026-12-04T06:01:00.000Z", kind: "task_add", actor: "queen", task: "t-1", mystery_key: "另一个秘密字段" },
     { ts: "2026-12-04T06:02:00.000Z", kind: "commit_announce", actor: "dsh", paths: ["a.ts", "b.ts", "c.ts", "d.ts", "e.ts", "f.ts", "g.ts"] },
     { ts: "2026-12-04T06:03:00.000Z", kind: "arch_review", actor: "queen", card: "t-1", verdict: "reject", findings: ["x.ts 需要修改"] },
     { ts: "2026-12-04T06:04:00.000Z", kind: "task_fail", actor: "dsh", task: "t-1", reason: "测试失败" },
     { ts: "2026-12-04T06:05:00.000Z", kind: "service_started", actor: "supervisor", service: "web" },
-    { ts: "2026-12-04T06:06:00.000Z", kind: "mystery_kind", actor: "dsh", task: "t-1", reason: "内部原因" },
+    { ts: "2026-12-04T06:06:00.000Z", kind: "mystery_kind", actor: "dsh", task: "t-1", reason: "内部原因", mystery_key: "秘密字段" },
   ];
   snapshot.eventTotal = 6;
   snapshot.eventKinds = [];
@@ -3982,6 +3982,7 @@ test("event details whitelist human fields and unknown kinds render three lines"
 
   const taskText = open(rowFor("创建了任务"));
   assert.ok(taskText.includes("任务") && taskText.includes("实现背景音乐生成"));
+  assert.ok(!taskText.includes("另一个秘密字段"), "unknown payload keys are not rendered");
 
   const commitText = open(rowFor("提交了 7 个文件"));
   assert.ok(commitText.includes("涉及文件"));
@@ -4006,6 +4007,8 @@ test("event details whitelist human fields and unknown kinds render three lines"
   assert.deepEqual(fields.map((field) => collectText(byClass(field, "hive-event-label")[0])), ["时间", "谁", "做了什么"]);
   assert.ok(!unknownText.includes("内部原因"));
   assert.ok(!unknownText.includes("任务"));
+  assert.ok(!unknownText.includes("秘密字段"), "unknown payload keys are not rendered");
+  assert.ok(!unknownText.includes("mystery_key"), "unknown field names are not rendered");
   for (const text of [taskText, commitText, reviewText, failText, serviceText, unknownText]) {
     assert.ok(!text.includes("{") && !text.includes('"kind"'), "no raw JSON keys are shown");
   }
