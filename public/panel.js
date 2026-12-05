@@ -7386,6 +7386,9 @@ function renderMarkdownInto(doc, host, source) {
 
   async function readBatchResponse(response) {
     const status = Number(response && response.status) || 0;
+    if (status === 204 || status === 205) {
+      return { status, data: { ok: true, results: [] } };
+    }
     const contentType = response && response.headers && typeof response.headers.get === "function"
       ? String(response.headers.get("content-type") || "")
       : "";
