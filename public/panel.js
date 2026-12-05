@@ -1476,58 +1476,7 @@ const PANEL_STYLES = `.hive { position: relative; }
   overflow: auto;
 }
 
-.hive-card-run {
-  border: 1px solid var(--hive-line);
-  border-radius: var(--hive-radius-md);
-  background: var(--hive-surface);
-  overflow: hidden;
-}
 
-.hive-card-run-title {
-  padding: 8px 10px;
-  color: var(--hive-fg-soft);
-  font-size: 12px;
-  font-weight: 650;
-  letter-spacing: 0.08em;
-  line-height: 1.5;
-  text-transform: uppercase;
-}
-
-.hive-card-run-meta {
-  padding: 0 10px 8px;
-  overflow-wrap: anywhere;
-  color: var(--hive-fg-soft);
-  font-family: var(--hive-mono);
-  font-size: 12px;
-  line-height: 1.5;
-}
-
-.hive-card-run-empty {
-  margin: 0 10px 10px;
-}
-
-.hive-card-run-output {
-  max-height: 360px;
-  max-height: 20lh; /* longer output scrolls inside the pre */
-  margin: 0;
-  padding: 10px;
-  overflow: auto;
-  border-top: 1px solid var(--hive-line);
-  background: var(--hive-surface);
-  font-family: var(--hive-mono);
-  font-size: 12px;
-  line-height: 1.5;
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-}
-
-.hive-card-run-foot {
-  display: flex;
-  justify-content: flex-end;
-  gap: 8px;
-  padding: 8px 10px;
-  border-top: 1px solid var(--hive-line);
-}
 
 .hive-card-actions {
   justify-content: flex-end;
@@ -2099,6 +2048,21 @@ dialog.hive-dialog .hive-dialog-body { flex: 1 1 auto; min-height: 0; overflow: 
 .hive-section-content { padding: 10px; border: 1px solid var(--hive-line); border-radius: var(--hive-radius-md); background: var(--hive-bg-layer-1); }
 .hive-section-content > :first-child { margin-top: 0; }
 .hive-section-content > :last-child { margin-bottom: 0; }
+/* Shared-experience block in the task dialog. */
+.hive-exp-count { color: var(--hive-fg-soft); font-size: 12px; line-height: 1.6; }
+.hive-exp-list { display: flex; flex-direction: column; gap: 4px; margin-top: 6px; min-width: 0; }
+.hive-exp-item { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px; min-width: 0; font-size: 11px; line-height: 1.5; }
+.hive-exp-scope { max-width: 100%; padding: 1px 5px; border: 1px solid var(--hive-line-2); border-radius: var(--hive-radius-sm); background: var(--hive-bg-layer-1); color: var(--hive-fg); font-family: var(--hive-mono); font-size: 10.5px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.hive-exp-text { color: var(--hive-fg-soft); overflow-wrap: anywhere; }
+.hive-exp-more { align-self: flex-start; padding: 2px 6px; font-size: 10.5px; }
+/* The run section uses the same outer structure as every other section; the
+   content surface comes from .hive-section-content, so the legacy run box is
+   intentionally transparent. */
+.hive-card-run { display: block; margin: 0 0 12px; padding: 0; border: 0; border-radius: 0; background: transparent; overflow: visible; }
+.hive-section-meta { margin: 0 0 6px; padding: 0; overflow-wrap: anywhere; color: var(--hive-fg-soft); font-family: var(--hive-mono); font-size: 11px; line-height: 1.5; }
+.hive-card-run-empty { margin: 0; }
+.hive-card-run-output { max-height: 20lh; margin: 0; padding: 0; overflow: auto; border: 0; background: transparent; font-family: var(--hive-mono); font-size: 12px; line-height: 1.5; }
+.hive-card-run-foot { display: flex; justify-content: flex-end; gap: 8px; padding: 0; border: 0; }
 `;
 
 const LANE_LABEL_KEYS = Object.freeze({
@@ -2195,6 +2159,11 @@ export const messages = Object.freeze({
     "drawer.noOutput": "(no output)",
     "drawer.scopeTitle": "Work scope",
     "drawer.dependenciesTitle": "Dependencies",
+    "drawer.experienceTitle": "Experience",
+    "drawer.experienceHint": "Shared experience this task read and wrote.",
+    "drawer.experienceRead": "Read {count}",
+    "drawer.experienceWritten": "Wrote {count}",
+    "drawer.experienceMore": "+{count} more",
     "drawer.dependsOn": "Depends on",
     "drawer.requiredBy": "Required by",
     "drawer.scopeHint": "Directories/files this task changes.",
@@ -2473,6 +2442,11 @@ export const messages = Object.freeze({
     "drawer.noOutput": "（无输出）",
     "drawer.scopeTitle": "工作范围",
     "drawer.dependenciesTitle": "依赖",
+    "drawer.experienceTitle": "经验",
+    "drawer.experienceHint": "这个任务读取与写入的共享经验",
+    "drawer.experienceRead": "读取 {count} 条",
+    "drawer.experienceWritten": "写入 {count} 条",
+    "drawer.experienceMore": "+{count} 条",
     "drawer.dependsOn": "依赖",
     "drawer.requiredBy": "被依赖",
     "drawer.scopeHint": "这个任务改动的目录/文件",
@@ -2778,6 +2752,71 @@ function normalizeLastRun(value) {
   };
 }
 
+function normalizeExperienceItem(value) {
+  if (typeof value === "string") {
+    const scope = value.trim();
+    return scope ? { scope, text: "" } : null;
+  }
+  if (!isRecord(value)) return null;
+  const scope = asString(value.scope || value.path || value.key || value.file);
+  const text = asString(value.text || value.summary || value.lesson || value.title);
+  if (!scope && !text) return null;
+  return { scope, text };
+}
+
+function normalizeExperienceSide(value, fallbackCount, fallbackItems) {
+  let count = asCount(fallbackCount, 0);
+  let items = Array.isArray(fallbackItems) ? fallbackItems : [];
+  if (typeof value === "number" && Number.isFinite(value)) count = value;
+  else if (Array.isArray(value)) {
+    items = value;
+    count = value.length;
+  } else if (isRecord(value)) {
+    count = asCount(value.count, count);
+    const rawItems = value.items || value.list || value.lessons || value.entries;
+    if (Array.isArray(rawItems)) items = rawItems;
+  }
+  const normalized = items
+    .map(normalizeExperienceItem)
+    .filter(Boolean);
+  if (count === 0 && normalized.length > 0) count = normalized.length;
+  return { count, items: normalized };
+}
+
+function normalizeExperience(task) {
+  const source = isRecord(task && task.experience) ? task.experience : {};
+  const lessons = isRecord(task && task.lessons) ? task.lessons : {};
+  const runLessons =
+    isRecord(task) && isRecord(task.lastRun) && isRecord(task.lastRun.lessons)
+      ? task.lastRun.lessons
+      : {};
+  const readSource = source.read !== undefined ? source.read : lessons.read !== undefined ? lessons.read : undefined;
+  const writeSource =
+    source.written !== undefined
+      ? source.written
+      : source.write !== undefined
+        ? source.write
+        : lessons.written !== undefined
+          ? lessons.written
+          : lessons.write !== undefined
+            ? lessons.write
+            : undefined;
+  const read = normalizeExperienceSide(
+    readSource,
+    asCount(source.readCount, asCount(lessons.readCount, asCount(lessons.count, asCount(runLessons.count, 0)))),
+    Array.isArray(lessons.items) ? lessons.items : [],
+  );
+  const written = normalizeExperienceSide(
+    writeSource,
+    asCount(
+      source.writtenCount,
+      asCount(source.writeCount, asCount(lessons.writtenCount, asCount(lessons.writeCount, 0))),
+    ),
+    Array.isArray(lessons.writtenItems) ? lessons.writtenItems : [],
+  );
+  return { read, written };
+}
+
 function normalizeCard(task) {
   return {
     id: asString(task.id),
@@ -2791,6 +2830,7 @@ function normalizeCard(task) {
     stateChangedAt: asString(task.stateChangedAt),
     createdAt: asString(task.createdAt),
     updatedAt: asString(task.updatedAt),
+    experience: normalizeExperience(task),
     lastRun: normalizeLastRun(task.lastRun),
   };
 }
@@ -5797,7 +5837,6 @@ function renderMarkdownInto(doc, host, source) {
     const part = createSection({
       title: translate("drawer.lastRun"),
       className: "hive-card-run",
-      titleClass: "hive-card-run-title",
     });
     const section = part.section;
     const content = part.content;
@@ -5816,7 +5855,7 @@ function renderMarkdownInto(doc, host, source) {
     if (started || ended) metaParts.push(started + (ended ? " → " + ended : ""));
     if (run.commit) metaParts.push(shortCommit(run.commit));
     const metaPartsText = metaParts.filter(Boolean).join(" · ");
-    const meta = element(doc, "div", "hive-card-run-meta", metaPartsText);
+    const meta = element(doc, "div", "hive-section-meta", metaPartsText);
     setAttr(meta, "title", metaPartsText);
     content.appendChild(meta);
     // Consensus announcements: the other agents that announced the same paths. Invalid
@@ -5832,17 +5871,9 @@ function renderMarkdownInto(doc, host, source) {
       // The zh dictionary copy uses the full-width colon elsewhere in the panel.
       const separator = /[\u4e00-\u9fff]/.test(overlapsLabel) ? "：" : ": ";
       content.appendChild(
-        element(doc, "div", "hive-card-run-meta", overlapsLabel + separator + writers.join(", ")),
+        element(doc, "div", "hive-section-meta", overlapsLabel + separator + writers.join(", ")),
       );
     }
-    // Memory recall: the worker always reports whether it read lessons, so the
-    // block keeps one line even when the record predates that field.
-    const lessonCount = run.lessons ? asCount(run.lessons.count, 0) : 0;
-    const lessonsText =
-      lessonCount > 0
-        ? translate("drawer.runLessons").replace("{count}", String(lessonCount))
-        : translate("drawer.runNoLessons");
-    content.appendChild(element(doc, "div", "hive-card-run-meta", lessonsText));
     const output = element(doc, "div", "hive-card-run-output hive-markdown");
     const outputText = asString(run.output);
     if (outputText.trim() === "") {
@@ -5942,6 +5973,73 @@ function renderMarkdownInto(doc, host, source) {
     if (content.children.length > 0) body.appendChild(block);
   }
 
+  function renderExperience(card, body) {
+    const experience = card.experience;
+    if (!experience) return;
+    const readCount = experience.read.count;
+    const writtenCount = experience.written.count;
+    if (readCount === 0 && writtenCount === 0) return;
+    const part = createSection({
+      title: translate("drawer.experienceTitle"),
+      hint: translate("drawer.experienceHint"),
+      className: "hive-experience",
+    });
+    if (readCount > 0) {
+      part.content.appendChild(
+        element(
+          doc,
+          "div",
+          "hive-exp-count",
+          translate("drawer.experienceRead").replace("{count}", String(readCount)),
+        ),
+      );
+    }
+    if (writtenCount > 0) {
+      part.content.appendChild(
+        element(
+          doc,
+          "div",
+          "hive-exp-count",
+          translate("drawer.experienceWritten").replace("{count}", String(writtenCount)),
+        ),
+      );
+    }
+    const items = [
+      ...experience.read.items.map((item) => ({ ...item, side: "read" })),
+      ...experience.written.items.map((item) => ({ ...item, side: "written" })),
+    ];
+    if (items.length > 0) {
+      const list = element(doc, "div", "hive-exp-list");
+      const appendItem = (item) => {
+        const row = element(doc, "div", "hive-exp-item");
+        if (item.scope) row.appendChild(element(doc, "code", "hive-exp-scope", item.scope));
+        if (item.text) row.appendChild(element(doc, "span", "hive-exp-text", item.text));
+        list.appendChild(row);
+      };
+      for (const item of items.slice(0, 3)) appendItem(item);
+      const hidden = items.slice(3);
+      if (hidden.length > 0) {
+        const more = element(
+          doc,
+          "button",
+          "hive-btn hive-btn-ghost hive-exp-more",
+          translate("drawer.experienceMore").replace("{count}", String(hidden.length)),
+        );
+        setAttr(more, "type", "button");
+        const moreLabel = translate("drawer.experienceMore").replace("{count}", String(hidden.length));
+        setAttr(more, "title", moreLabel);
+        setAttr(more, "aria-label", moreLabel);
+        more.addEventListener("click", () => {
+          for (const item of hidden) appendItem(item);
+          more.parentNode.removeChild(more);
+        });
+        list.appendChild(more);
+      }
+      part.content.appendChild(list);
+    }
+    body.appendChild(part.section);
+  }
+
   function openDrawer(card, lane, trigger) {
     closeHelp(false);
     closePlanDialog(false);
@@ -6019,6 +6117,7 @@ function renderMarkdownInto(doc, host, source) {
     }
 
     renderDependencies(card, body);
+    renderExperience(card, body);
     const runActions = [];
     body.appendChild(buildRunSection(card.lastRun, runActions));
     dialog.appendChild(body);

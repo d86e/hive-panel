@@ -293,6 +293,10 @@ test("the last-run overlaps and lessons rows follow the locale", async () => {
         title: "First card",
         state: "pending",
         role: "coder",
+        experience: {
+          read: { count: 2, items: [{ scope: "docs/a.md", text: "Use A" }] },
+          written: { count: 1, items: [{ scope: "docs/a.md", text: "Write A" }] },
+        },
         lastRun: {
           agent: "agent-a",
           status: "done",
@@ -320,16 +324,18 @@ test("the last-run overlaps and lessons rows follow the locale", async () => {
 
   const english = collectText(root);
   assert.ok(english.includes("Also writing: agent-b, agent-c"), "the en row lists each unique writer");
-  assert.ok(english.includes("Read 2 lessons"), "the en lesson count is rendered");
+  assert.ok(english.includes("Read 2"), "the en read count is rendered");
+  assert.ok(english.includes("Wrote 1"), "the en write count is rendered");
 
   locale.set("zh");
   const chinese = collectText(root);
   assert.ok(chinese.includes("同时写入：agent-b, agent-c"), "the zh row lists each unique writer");
-  assert.ok(chinese.includes("读取了 2 条经验"), "the zh lesson count is rendered");
+  assert.ok(chinese.includes("读取 2 条"), "the zh read count is rendered");
+  assert.ok(chinese.includes("写入 1 条"), "the zh write count is rendered");
   panel.destroy();
 });
 
-test("a last run without lessons renders the zh no-lessons copy", async () => {
+test("a task without shared experience omits the experience section", async () => {
   const locale = createLocale();
   locale.set("zh");
   const doc = createDocument();
@@ -356,7 +362,7 @@ test("a last run without lessons renders the zh no-lessons copy", async () => {
   const card = findClass(root, "hive-card");
   assert.ok(card, "a card should render");
   card.listeners.get("click")[0]();
-  assert.ok(collectText(root).includes("没有可读取的经验"), "a record without lessons shows the zh empty copy");
+  assert.equal(findClass(root, "hive-experience"), null, "zero experience hides the whole section");
   panel.destroy();
 });
 

@@ -1220,3 +1220,20 @@ dialog.hive-dialog .hive-dialog-body { flex: 1 1 auto; min-height: 0; overflow: 
 .hive-section-content > :first-child { margin-top: 0; }
 .hive-section-content > :last-child { margin-bottom: 0; }
 
+/* Shared-experience block in the task dialog. */
+.hive-exp-count { color: var(--hive-fg-soft); font-size: 12px; line-height: 1.6; }
+.hive-exp-list { display: flex; flex-direction: column; gap: 4px; margin-top: 6px; min-width: 0; }
+.hive-exp-item { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px; min-width: 0; font-size: 11px; line-height: 1.5; }
+.hive-exp-scope { max-width: 100%; padding: 1px 5px; border: 1px solid var(--hive-line-2); border-radius: var(--hive-radius-sm); background: var(--hive-bg-layer-1); color: var(--hive-fg); font-family: var(--hive-mono); font-size: 10.5px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.hive-exp-text { color: var(--hive-fg-soft); overflow-wrap: anywhere; }
+.hive-exp-more { align-self: flex-start; padding: 2px 6px; font-size: 10.5px; }
+
+/* The run section uses the same outer structure as every other section; the
+   content surface comes from .hive-section-content, so the legacy run box is
+   intentionally transparent. */
+.hive-card-run { display: block; margin: 0 0 12px; padding: 0; border: 0; border-radius: 0; background: transparent; overflow: visible; }
+.hive-section-meta { margin: 0 0 6px; padding: 0; overflow-wrap: anywhere; color: var(--hive-fg-soft); font-family: var(--hive-mono); font-size: 11px; line-height: 1.5; }
+.hive-card-run-empty { margin: 0; }
+.hive-card-run-output { max-height: 20lh; margin: 0; padding: 0; overflow: auto; border: 0; background: transparent; font-family: var(--hive-mono); font-size: 12px; line-height: 1.5; }
+.hive-card-run-foot { display: flex; justify-content: flex-end; gap: 8px; padding: 0; border: 0; }
+

@@ -1987,11 +1987,11 @@ test("a last run with overlapping writers shows one Also writing row", async () 
   second.destroy();
 });
 
-test("a last run reports how many lessons it read, or that none were available", async () => {
-  async function openRunSection(run) {
+test("shared experience sits beside the run and folds after three summaries", async () => {
+  async function openExperience(experience) {
     const harness = createHarness();
     const snapshot = createSnapshot();
-    snapshot.tasks[0].lastRun = { cardId: "t-1", agent: "dsh", status: "done", output: "", ...run };
+    snapshot.tasks[0].experience = experience;
     const panel = mount(harness.root, {
       fetch: snapshotFetch(snapshot, async () => response({ ok: true, stdout: "", stderr: "" })),
       intervalMs: 60000,
@@ -1999,20 +1999,41 @@ test("a last run reports how many lessons it read, or that none were available",
     await settle();
     byClass(harness.root, "hive-card")[0].dispatch("click");
     await settle();
-    return { panel, section: byClass(harness.root, "hive-card-run")[0] };
+    return { panel, root: harness.root };
   }
 
-  const counted = await openRunSection({ lessons: { count: 2, scopes: ["docs/a.md"] } });
-  assert.ok(collectText(counted.section).includes("Read 2 lessons"), "a positive count is rendered");
-  counted.panel.destroy();
+  const items = [
+    { scope: "docs/a.md", text: "First lesson" },
+    { scope: "docs/b.md", text: "Second lesson" },
+    { scope: "docs/c.md", text: "Third lesson" },
+    { scope: "docs/d.md", text: "Fourth lesson" },
+    { scope: "docs/e.md", text: "Fifth lesson" },
+    { scope: "docs/f.md", text: "Sixth lesson" },
+  ];
+  const open = await openExperience({
+    read: { count: 4, items: items.slice(0, 4) },
+    written: { count: 2, items: items.slice(4) },
+  });
+  const section = byClass(open.root, "hive-experience")[0];
+  assert.ok(section, "the experience section is rendered");
+  assert.ok(collectText(section).includes("Experience"));
+  assert.ok(collectText(section).includes("Shared experience this task read and wrote."));
+  assert.ok(collectText(section).includes("Read 4"));
+  assert.ok(collectText(section).includes("Wrote 2"));
+  assert.equal(byClass(section, "hive-exp-item").length, 3);
+  const more = byClass(section, "hive-exp-more")[0];
+  assert.ok(more);
+  assert.equal(collectText(more), "+3 more");
+  more.dispatch("click");
+  assert.equal(byClass(section, "hive-exp-item").length, 6);
+  const runText = collectText(byClass(open.root, "hive-card-run")[0]);
+  assert.equal(runText.includes("Read 4"), false, "experience is not part of the last run");
+  assert.equal(runText.includes("lessons"), false);
+  open.panel.destroy();
 
-  for (const run of [{ lessons: { count: 0 } }, { lessons: { error: "recall offline" } }, {}]) {
-    const empty = await openRunSection(run);
-    const text = collectText(empty.section);
-    assert.ok(text.includes("No lessons to read"), "no lessons uses the empty copy: " + JSON.stringify(run));
-    assert.equal(text.includes("Read 0 lessons"), false, "the count copy is never rendered for zero");
-    empty.panel.destroy();
-  }
+  const empty = await openExperience({ read: { count: 0 }, written: { count: 0 } });
+  assert.equal(byClass(empty.root, "hive-experience").length, 0);
+  empty.panel.destroy();
 });
 
 test("a failed board read shows its diagnostic instead of the empty agents state", async () => {
@@ -2876,12 +2897,16 @@ test("dialog sections share one heading, hint, surface and fold interaction", as
   const sections = byClass(dialog, "hive-section");
   assert.ok(sections.length >= 3);
   for (const section of sections) {
+    assert.equal(section.children.length, 2, "every section is exactly head + body");
     assert.equal(byClass(section, "hive-section-title").length, 1);
     assert.equal(byClass(section, "hive-section-content").length, 1);
-    assert.ok(byClass(section, "hive-section-head").length === 1);
+    assert.equal(byClass(section, "hive-section-head").length, 1);
   }
-  assert.equal(collectText(byClass(dialog, "hive-scope-block")[0]).includes("Directories/files this task changes."), true);
   const style = harness.doc.querySelector("style[data-hive-panel-overlays]");
+  const runSection = byClass(dialog, "hive-card-run")[0];
+  assert.equal(byClass(runSection, "hive-section-content").length, 1, "the run content uses the shared inner surface");
+  assert.ok(style.textContent.includes(".hive-card-run { display: block"), "the old run box keeps no outer styling");
+  assert.equal(collectText(byClass(dialog, "hive-scope-block")[0]).includes("Directories/files this task changes."), true);
   for (const rule of ["font-size: 14px", "font-size: 12px", "border-radius: var(--hive-radius-md)", "margin: 0 0 12px"]) {
     assert.ok(style.textContent.includes(rule), "missing section rule " + rule);
   }
