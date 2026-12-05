@@ -1,5 +1,16 @@
 # Changelog
 
+## [1.0.27] - 2026-12-06
+
+### Fixed
+
+- The concurrency settings dialog initialises each role limit from the limits the
+  board actually reports (not from defaults), submits only the rows the user changed
+  and merges the save into the existing limits so untouched roles keep their caps.
+
+### Tests
+
+- 138 tests pass, including the changed-row-only submit and the merged save.
 ## [1.0.26] - 2026-12-06
 
 ### Added
