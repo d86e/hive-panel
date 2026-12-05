@@ -11,6 +11,10 @@
 ### Tests
 
 - All panel tests pass, including the human event-detail fields.
+### Published
+
+- npm: `@d86e/hive-panel@1.0.21` on 2026-12-05.
+
 ## [1.0.20] - 2026-12-05
 
 ### Fixed
