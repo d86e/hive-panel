@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
-import { eventLineKey } from "./event-store.js";
+import { eventLineKey, parseEventLineKey } from "./event-store.js";
 
 function run(file, args, cwd) {
   const result = spawnSync(file, args, { cwd, encoding: "utf8", maxBuffer: 16 * 1024 * 1024 });
@@ -258,13 +258,22 @@ export function readNewEvents(repo, { after = 0, limit = 50, kind = "" } = {}) {
   } catch {
     lines = [];
   }
-  const cursor = Math.max(0, Math.floor(Number(after) || 0));
+  const parsedKey = parseEventLineKey(after);
+  const start = parsedKey !== null
+    ? parsedKey.index + 1
+    : Math.max(0, Math.floor(Number(after) || 0));
   const wanted = String(kind || "");
   const size = Math.max(1, Math.min(200, Math.floor(Number(limit) || 50)));
   const fresh = [];
-  for (let index = Math.max(cursor, 0); index < lines.length; index += 1) {
+  let latestKey = "";
+  for (let index = 0; index < lines.length; index += 1) {
+    const line = lines[index];
+    const key = eventLineKey(index, line);
+    latestKey = key;
+    if (index < start) continue;
     try {
-      const event = JSON.parse(lines[index]);
+      const event = JSON.parse(line);
+      event.key = key;
       if (wanted && String(event.kind || "") !== wanted) continue;
       fresh.push(event);
     } catch {
@@ -274,9 +283,10 @@ export function readNewEvents(repo, { after = 0, limit = 50, kind = "" } = {}) {
   return {
     items: fresh.slice(-size).reverse(),
     total: lines.length,
-    cursor: lines.length,
+    cursor: latestKey || String(after || ""),
     hasMore: fresh.length > size,
     kind: wanted,
+    dropped: false,
   };
 }
 
