@@ -1,5 +1,16 @@
 # Changelog
 
+## [1.0.8] - 2026-12-05
+
+### Fixed
+
+- Task rows strip the workflow prefix from the displayed title and show only the task
+  name; the task details keep the full original title.
+
+### Tests
+
+- 90 tests pass, including the prefix stripping and the full-title detail.
+
 ## [1.0.7] - 2026-12-05
 
 ### Fixed
