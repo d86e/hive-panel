@@ -529,6 +529,9 @@ test("toolbar Pause drives the paused banner and Resume", async () => {
   await settle();
 
   assert.equal(byClass(harness.root, "hive-badge").length, 0, "free mode must not render a badge");
+  const toggleButtons = () => buttons(harness.root).filter((button) => button.textContent === "暂停" || button.textContent === "恢复");
+  assert.equal(toggleButtons().length, 1, "running has exactly one Pause/Resume toggle");
+  assert.equal(toggleButtons()[0].textContent, "暂停");
   const pause = buttonByText(harness.root, "暂停");
   assert.ok(pause, "Pause should be on the toolbar");
   assert.equal(pause.attributes.title, messages.zh["help.action.freeze"]);
@@ -543,6 +546,8 @@ test("toolbar Pause drives the paused banner and Resume", async () => {
   frozen.mode = "freeze";
   panel.setSnapshot(frozen);
   assert.equal(byClass(harness.root, "hive-badge").length, 0, "freeze mode uses a banner, not a badge");
+  assert.equal(toggleButtons().length, 1, "paused has exactly one Pause/Resume toggle");
+  assert.equal(toggleButtons()[0].textContent, "恢复");
   const banner = byClass(harness.root, "hive-freeze-banner")[0];
   assert.ok(banner, "freeze mode should show a warning banner");
   assert.ok(collectText(banner).includes(messages.zh["mode.freeze.banner"]));
@@ -825,7 +830,7 @@ test("init failures stay in the card and show stderr plus stdout", async () => {
   panel.destroy();
 });
 
-test("the header inlines the current repository supervisor state and resumes it", async () => {
+test("the supervisor inline has one pause/resume toggle", async () => {
   const harness = createHarness();
   const snapshot = createSnapshot();
   snapshot.repo = "/repo/b";
@@ -838,15 +843,14 @@ test("the header inlines the current repository supervisor state and resumes it"
       { repo: "/repo/d", state: "idle", lastCheckAt: fresh },
     ],
   };
-  let resumeBody = null;
+  const requests = [];
   const fetch = async (url, init = {}) => {
     const textUrl = String(url);
     if (textUrl.includes("/api/hive-runner")) {
-      if (textUrl.includes("op=resume")) {
-        resumeBody = JSON.parse(init.body || "{}");
-        status = {
-          repos: status.repos.map((row) => (row.repo === "/repo/b" ? { ...row, state: "idle" } : row)),
-        };
+      if (textUrl.includes("op=resume") || textUrl.includes("op=pause")) {
+        requests.push({ url: textUrl, body: JSON.parse(init.body || "{}") });
+        const paused = textUrl.includes("op=pause");
+        status.repos = status.repos.map((row) => row.repo === "/repo/b" ? { ...row, state: paused ? "paused" : "idle" } : row);
         return response({ ok: true });
       }
       return response(status);
@@ -858,27 +862,29 @@ test("the header inlines the current repository supervisor state and resumes it"
   const panel = mount(harness.root, { fetch, supervisorUrl: "/api/hive-runner", intervalMs: 60000 });
   await settle();
 
-  const inline = byClass(harness.root, "hive-supervisor-inline")[0];
+  let inline = byClass(harness.root, "hive-supervisor-inline")[0];
   assert.ok(inline);
-  assert.ok(!inline.className.includes("is-hidden"));
-  assert.ok(collectText(inline).includes("supervisor"));
   assert.ok(collectText(inline).includes("Paused"));
-  assert.equal(byClass(inline, "is-paused").length, 1);
+  assert.equal(buttons(inline).length, 1, "paused renders exactly one supervisor toggle");
+  assert.equal(buttons(inline)[0].textContent, "resume");
+  assert.equal(buttons(inline)[0].attributes["data-next-action"], "resume");
+
+  buttons(inline)[0].dispatch("click");
+  await settle();
+  assert.equal(requests[0].url.includes("op=resume"), true);
+  inline = byClass(harness.root, "hive-supervisor-inline")[0];
+  assert.equal(buttons(inline).length, 1, "running keeps exactly one supervisor toggle");
+  assert.equal(buttons(inline)[0].textContent, "pause");
+  assert.equal(buttons(inline)[0].attributes["data-next-action"], "pause");
+
+  buttons(inline)[0].dispatch("click");
+  await settle();
+  assert.equal(requests[1].url.includes("op=pause"), true);
+  inline = byClass(harness.root, "hive-supervisor-inline")[0];
+  assert.equal(buttons(inline).length, 1);
+  assert.equal(buttons(inline)[0].textContent, "resume");
   assert.equal(byClass(harness.root, "hive-supervisor").length, 0);
   assert.equal(byClass(harness.root, "hive-time").length, 0);
-  const resume = buttonByText(inline, "resume");
-  assert.ok(resume, "paused current repositories need a resume button");
-  assert.ok(resume.attributes.title.includes("/repo/b"));
-  assert.ok(resume.attributes["aria-label"].includes("/repo/b"));
-  resume.dispatch("click");
-  await settle();
-
-  assert.deepEqual(resumeBody, { repo: "/repo/b" });
-  const updated = byClass(harness.root, "hive-supervisor-inline")[0];
-  assert.ok(collectText(updated).includes("Normal"));
-  assert.equal(byClass(updated, "is-normal").length, 1);
-  assert.ok(buttonByText(updated, "resume").className.includes("is-hidden"));
-
   panel.destroy();
 });
 
