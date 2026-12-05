@@ -2,7 +2,7 @@ import fs from "node:fs";
 import http from "node:http";
 import path from "node:path";
 import { execFile } from "node:child_process";
-import { snapshot } from "./data.js";
+import { findTaskById, snapshot, snapshotTasksPage } from "./data.js";
 import { listActions, runAction } from "./actions.js";
 
 const MIME = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8", ".svg": "image/svg+xml" };
@@ -42,6 +42,24 @@ export function createServer({ repo, publicDir, env = process.env, writable = fa
       const data = { ...snapshot(repo, env), writable };
       response.writeHead(200, { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" });
       return response.end(JSON.stringify(data));
+    }
+
+    if (request.method === "GET" && url.pathname === "/api/tasks") {
+      const page = snapshotTasksPage(repo, {
+        state: url.searchParams.get("state") || "",
+        cursor: url.searchParams.get("cursor") || "0",
+        limit: url.searchParams.get("limit") || "200",
+        search: url.searchParams.get("search") || url.searchParams.get("q") || "",
+      }, env);
+      response.writeHead(200, { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" });
+      return response.end(JSON.stringify(page));
+    }
+
+    if (request.method === "GET" && url.pathname.startsWith("/api/tasks/")) {
+      const id = decodeURIComponent(url.pathname.slice("/api/tasks/".length));
+      const task = findTaskById(repo, id, env);
+      response.writeHead(task ? 200 : 404, { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" });
+      return response.end(JSON.stringify(task ? { ok: true, task } : { ok: false, error: "task not found" }));
     }
 
     if (url.pathname === "/api/actions") {

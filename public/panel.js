@@ -10,6 +10,8 @@ const MAX_EVENTS = 80;
 const DEFAULT_SNAPSHOT_URL = "/api/snapshot";
 const DEFAULT_ACTIONS_URL = "/api/actions";
 const DEFAULT_SUPERVISOR_URL = "/api/hive-runner";
+const DEFAULT_TASKS_URL = "/api/tasks";
+const DEFAULT_TASK_URL = "/api/tasks/{id}";
 const QUEEN_DISMISS_KEY = "hive.queenNoticeDismissed";
 const DEFAULT_INTERVAL_MS = 3000;
 
@@ -2067,6 +2069,53 @@ dialog.hive-dialog .hive-dialog-body { flex: 1 1 auto; min-height: 0; overflow: 
 .hive-run-field-label { flex: 0 0 auto; color: var(--hive-fg-faint); font-size: 11px; font-weight: 600; line-height: 1.5; }
 .hive-run-failure { margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--hive-line-2); }
 .hive-run-failure-text { margin-top: 2px; color: var(--hive-fg-soft); font-size: 12px; line-height: 1.5; overflow-wrap: anywhere; white-space: pre-wrap; }
+/* The panel fills the host; each lane owns its height and scrollbar. */
+.hive-viewport { height: 100%; min-height: 0; overflow: hidden; }
+.hive { height: 100%; min-height: 0; overflow: hidden; }
+.hive-main { min-height: 0; }
+.hive-board { flex: 1 1 auto; min-height: 0; }
+.hive-stage { flex: 1 1 auto; min-height: 0; }
+.hive-lanes { flex: 1 1 auto; align-items: stretch; min-height: 0; }
+.hive-lane { display: flex; flex-direction: column; min-height: 0; overflow: hidden; }
+.hive-lane-head { flex: 0 0 auto; }
+.hive-lane-cards { flex: 1 1 auto; min-height: 0; max-height: none; overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; }
+.hive-skeleton { flex: 1 1 auto; min-height: 0; }
+@media (max-width: 920px) {
+  .hive-viewport { height: auto; min-height: 100dvh; overflow: auto; }
+  .hive { height: auto; min-height: 100dvh; overflow: visible; }
+  .hive-main { display: flex; flex-direction: column; min-height: 0; }
+  .hive-board { flex: 0 0 auto; min-height: 600px; }
+  .hive-stage { min-height: 560px; }
+  .hive-lanes { flex-direction: column; min-height: 0; overflow-x: visible; overflow-y: visible; }
+  .hive-lane { flex: 0 0 520px; width: 100%; min-height: 520px; }
+  .hive-lane-cards { min-height: 480px; max-height: none; }
+  .hive-skeleton { grid-template-columns: 1fr; min-height: 0; }
+}
+/* Task search and per-lane pagination controls. */
+.hive-search { flex: 0 0 auto; padding: 8px 10px 0; }
+.hive-search-input { box-sizing: border-box; width: 100%; padding: 5px 8px; border: 1px solid var(--hive-line); border-radius: var(--hive-radius-sm); background: var(--hive-bg-layer-1); color: var(--hive-fg); font: inherit; font-size: 12px; }
+.hive-search-input:focus { outline: 1px solid var(--hive-selected); outline-offset: 0; }
+.hive-search-results { margin-top: 6px; padding: 6px; border: 1px solid var(--hive-line-2); border-radius: var(--hive-radius-md); background: var(--hive-bg-layer-1); }
+.hive-search-results.is-hidden { display: none; }
+.hive-search-summary, .hive-search-empty { color: var(--hive-fg-faint); font-size: 11px; line-height: 1.5; }
+.hive-search-result { display: flex; align-items: center; gap: 6px; width: 100%; padding: 4px 6px; border: 0; background: transparent; color: var(--hive-fg); font: inherit; font-size: 12px; text-align: left; cursor: pointer; }
+.hive-search-result:hover { background: var(--hive-hover); }
+.hive-search-status { flex: 0 0 auto; font-size: 10px; }
+.hive-search-status.is-done { color: var(--hive-ok); }
+.hive-search-status.is-failed { color: var(--hive-danger); }
+.hive-search-status.is-claimed { color: var(--hive-accent); }
+.hive-search-status.is-pending { color: var(--hive-fg-faint); }
+.hive-search-title { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hive-search-id { flex: 0 0 auto; color: var(--hive-fg-faint); font-family: var(--hive-mono); font-size: 10.5px; }
+.hive-lane-paging { flex: 0 0 auto; padding: 0 7px 7px; }
+.hive-lane-more { width: 100%; padding: 3px 6px; font-size: 11px; }
+.hive-lane-page-error { margin-top: 4px; color: var(--hive-danger); font-size: 10.5px; line-height: 1.4; overflow-wrap: anywhere; }
+.hive-lane-page-error.is-hidden, .hive-lane-more.is-hidden { display: none; }
+.hive-lane-loading { padding: 6px 8px; color: var(--hive-fg-faint); font-size: 11px; line-height: 1.5; text-align: center; }
+.hive-lane-loading.is-hidden { display: none; }
+.hive-lane-head-actions { display: inline-flex; align-items: center; gap: 3px; margin-left: auto; }
+.hive-lane-more-top, .hive-lane-latest { padding: 1px 5px; font-size: 10px; font-weight: 600; letter-spacing: 0; line-height: 1.4; text-transform: none; }
+.hive-lane-more-top.is-hidden, .hive-lane-latest.is-hidden { display: none; }
 `;
 
 const LANE_LABEL_KEYS = Object.freeze({
@@ -2098,6 +2147,16 @@ export const messages = Object.freeze({
     "pane.board": "Task board",
     "pane.events": "events",
     "board.filtersAria": "Filter by state",
+    "board.loadMore": "Load more",
+    "board.latest": "Back to latest",
+    "board.latestAria": "Scroll back to the newest tasks",
+    "board.loading": "Loading…",
+    "board.loadFailed": "Could not load more",
+    "board.retry": "Retry",
+    "board.searchPlaceholder": "Search task id or title",
+    "board.searchAria": "Search tasks by id or title",
+    "board.searchEmpty": "No matching tasks",
+    "board.searchResults": "{count} matching tasks",
     "board.all": "all",
     "board.showAll": "Show all tasks",
     "board.filterChip": "Show {lane} tasks ({count})",
@@ -2395,6 +2454,16 @@ export const messages = Object.freeze({
     "pane.board": "任务看板",
     "pane.events": "事件",
     "board.filtersAria": "按状态筛选",
+    "board.loadMore": "加载更多",
+    "board.latest": "回到最新",
+    "board.latestAria": "滚动回最新任务",
+    "board.loading": "加载中…",
+    "board.loadFailed": "加载失败",
+    "board.retry": "重试",
+    "board.searchPlaceholder": "搜索任务 ID 或标题",
+    "board.searchAria": "按 ID 或标题搜索任务",
+    "board.searchEmpty": "没有匹配任务",
+    "board.searchResults": "{count} 个匹配任务",
     "board.all": "全部",
     "board.showAll": "显示全部任务",
     "board.filterChip": "只看{lane}任务（{count}）",
@@ -3077,6 +3146,21 @@ export function renderModel(snapshot) {
     error: rawRoles ? asString(rawRoles.error) || null : null,
   };
 
+  const rawLanePages = isRecord(source.lanePages) ? source.lanePages : null;
+  const lanePages = {};
+  for (const state of LANE_ORDER) {
+    const rows = lanes[state];
+    const raw = rawLanePages && isRecord(rawLanePages[state]) ? rawLanePages[state] : null;
+    const total = raw ? asCount(raw.total, rows.length) : rows.length;
+    const cursor = raw ? asCount(raw.cursor, rows.length) : rows.length;
+    lanePages[state] = {
+      loaded: rows.length,
+      total,
+      cursor,
+      hasMore: raw ? raw.hasMore === true || rows.length < total : false,
+    };
+  }
+
   return {
     at: asString(source.at),
     repo: asString(source.repo),
@@ -3087,6 +3171,7 @@ export function renderModel(snapshot) {
     writable,
     lanes,
     laneOrder: [...LANE_ORDER],
+    lanePages,
     taskList: tasks.map(normalizeCard),
     stats: normalizeStats(source.stats, tasks),
     agents: normalizeAgents(source.board),
@@ -3781,6 +3866,8 @@ export function mount(root, options = {}) {
   const snapshotUrl = asString(opts.snapshotUrl) || DEFAULT_SNAPSHOT_URL;
   const supervisorUrl = asString(opts.supervisorUrl) || DEFAULT_SUPERVISOR_URL;
   const actionsUrl = (asString(opts.actionsUrl) || DEFAULT_ACTIONS_URL).replace(/\/+$/, "");
+  const tasksUrl = asString(opts.tasksUrl) || DEFAULT_TASKS_URL;
+  const taskUrl = asString(opts.taskUrl) || DEFAULT_TASK_URL;
 
   const requestedInterval = Number(opts.intervalMs);
   const intervalMs =
@@ -4072,6 +4159,22 @@ export function mount(root, options = {}) {
   const stage = element(doc, "div", "hive-stage");
   const stageChips = element(doc, "div", "hive-stage-chips");
   setAttr(stageChips, "aria-label", translate("board.filtersAria"));
+  const searchBox = element(doc, "div", "hive-search");
+  const searchInput = element(doc, "input", "hive-search-input");
+  setAttr(searchInput, "type", "search");
+  setAttr(searchInput, "placeholder", translate("board.searchPlaceholder"));
+  setAttr(searchInput, "aria-label", translate("board.searchAria"));
+  const searchResults = element(doc, "div", "hive-search-results is-hidden");
+  searchBox.appendChild(searchInput);
+  searchBox.appendChild(searchResults);
+  stage.appendChild(searchBox);
+  searchInput.addEventListener("input", () => {
+    void runSearch(searchInput.value);
+  });
+  searchInput.addEventListener("keydown", (event) => {
+    if (event && event.key === "Enter") void runSearch(searchInput.value);
+  });
+
   const lanesNode = element(doc, "div", "hive-lanes");
   const filterEmpty = element(doc, "div", "hive-filter-empty", "");
   stage.appendChild(stageChips);
@@ -6134,6 +6237,39 @@ function renderMarkdownInto(doc, host, source) {
     body.appendChild(part.section);
   }
 
+  async function openCardDetail(card, lane, trigger) {
+    // Open immediately from the list row so the click never waits on I/O, then
+    // refresh the dialog from the id-only detail endpoint when it arrives.
+    openDrawer(card, lane, trigger);
+    let detail = null;
+    let detailLane = lane;
+    if (fetchImpl && card && card.id) {
+      let url = taskUrl;
+      if (url.includes("{id}")) url = url.replace("{id}", encodeURIComponent(String(card.id)));
+      else url = url.replace(/\/+$/, "") + "/" + encodeURIComponent(String(card.id));
+      try {
+        const response = await fetchImpl(url, {
+          cache: "no-store",
+          headers: { accept: "application/json" },
+        });
+        if (response && response.ok !== false) {
+          const payload = await response.json();
+          const task = payload && isRecord(payload.task) ? payload.task : isRecord(payload) ? payload : null;
+          if (task && task.id) {
+            detail = task;
+            detailLane = asString(task.state) || lane;
+          }
+        }
+      } catch (error) {
+        reportError(error);
+      }
+    }
+    if (destroyed || !detail) return;
+    if (drawerState && drawerState.card && drawerState.card.id === card.id) {
+      openDrawer(normalizeCard(detail), detailLane, trigger);
+    }
+  }
+
   function openDrawer(card, lane, trigger) {
     closeHelp(false);
     closePlanDialog(false);
@@ -6970,12 +7106,12 @@ function renderMarkdownInto(doc, host, source) {
       setAttr(node, "tabindex", "0");
       setAttr(node, "role", "button");
       node.addEventListener("click", () => {
-        if (node._hiveCard) openDrawer(node._hiveCard, node._hiveLane, node);
+        if (node._hiveCard) void openCardDetail(node._hiveCard, node._hiveLane, node);
       });
       node.addEventListener("keydown", (event) => {
         if (!event || (event.key !== "Enter" && event.key !== " ")) return;
         if (typeof event.preventDefault === "function") event.preventDefault();
-        if (node._hiveCard) openDrawer(node._hiveCard, node._hiveLane, node);
+        if (node._hiveCard) void openCardDetail(node._hiveCard, node._hiveLane, node);
       });
       node._hiveTitle = element(doc, "div", "hive-card-title", "");
       node.appendChild(node._hiveTitle);
@@ -7018,6 +7154,12 @@ function renderMarkdownInto(doc, host, source) {
     }
   }
 
+  function resetLaneScroll() {
+    for (const state of laneRenderState.values()) {
+      state.list.scrollTop = 0;
+    }
+  }
+
   function selectStageFilter(filter) {
     stageFilter = filter;
     for (const entry of stageChipEntries) {
@@ -7025,6 +7167,7 @@ function renderMarkdownInto(doc, host, source) {
       setAttr(entry.chip, "aria-pressed", entry.filter === filter ? "true" : "false");
     }
     if (lastModel) renderLanes(lastModel);
+    resetLaneScroll();
   }
 
   function cardSortTime(card) {
@@ -7061,6 +7204,16 @@ function renderMarkdownInto(doc, host, source) {
     head.appendChild(element(doc, "span", "hive-lane-name", laneLabel(lane)));
     const count = element(doc, "span", "hive-count", "0");
     head.appendChild(count);
+    const headActions = element(doc, "span", "hive-lane-head-actions");
+    const topMore = element(doc, "button", "hive-btn hive-btn-ghost hive-lane-more-top is-hidden", translate("board.loadMore"));
+    setAttr(topMore, "type", "button");
+    const latest = element(doc, "button", "hive-btn hive-btn-ghost hive-lane-latest", translate("board.latest"));
+    setAttr(latest, "type", "button");
+    setAttr(latest, "title", translate("board.latestAria"));
+    setAttr(latest, "aria-label", translate("board.latestAria"));
+    headActions.appendChild(topMore);
+    headActions.appendChild(latest);
+    head.appendChild(headActions);
     column.appendChild(head);
 
     const list = element(doc, "div", "hive-lane-cards");
@@ -7070,7 +7223,35 @@ function renderMarkdownInto(doc, host, source) {
     lanesNode.appendChild(column);
 
     const state = { lane, column, list, inner, count, cards: [], visible: new Map() };
-    list.addEventListener("scroll", () => renderLaneVirtual(state));
+    const loadingRow = element(doc, "div", "hive-lane-loading is-hidden", translate("board.loading"));
+    list.appendChild(loadingRow);
+    list.addEventListener("scroll", () => {
+      renderLaneVirtual(state);
+      maybeLoadNextPage(state);
+    });
+    const paging = element(doc, "div", "hive-lane-paging");
+    const more = element(doc, "button", "hive-btn hive-btn-ghost hive-lane-more is-hidden", translate("board.loadMore"));
+    setAttr(more, "type", "button");
+    const pageError = element(doc, "div", "hive-lane-page-error is-hidden", "");
+    paging.appendChild(more);
+    paging.appendChild(pageError);
+    column.appendChild(paging);
+    state.more = more;
+    state.pageError = pageError;
+    state.loadingRow = loadingRow;
+    state.loadingPage = false;
+    state.pageFailure = "";
+    more.addEventListener("click", () => {
+      void loadLanePage(state.lane, state);
+    });
+    topMore.addEventListener("click", () => {
+      void loadLanePage(state.lane, state);
+    });
+    latest.addEventListener("click", () => {
+      state.list.scrollTop = 0;
+    });
+    state.topMore = topMore;
+    state.latest = latest;
     return state;
   }
 
@@ -7105,6 +7286,163 @@ function renderMarkdownInto(doc, host, source) {
     state.count.textContent = String(total);
   }
 
+  let searchSeq = 0;
+
+  function taskSearchUrl(query) {
+    const params = ["search=" + encodeURIComponent(query), "limit=200"];
+    return tasksUrl + (tasksUrl.includes("?") ? "&" : "?") + params.join("&");
+  }
+
+  function renderSearchResults(items, total) {
+    clearNode(searchResults);
+    searchResults.className = "hive-search-results";
+    if (!Array.isArray(items) || items.length === 0) {
+      searchResults.appendChild(element(doc, "div", "hive-search-empty", translate("board.searchEmpty")));
+      return;
+    }
+    searchResults.appendChild(
+      element(
+        doc,
+        "div",
+        "hive-search-summary",
+        translate("board.searchResults").replace("{count}", String(asCount(total, items.length))),
+      ),
+    );
+    for (const taskData of items) {
+      const task = normalizeCard(taskData);
+      const button = element(doc, "button", "hive-search-result");
+      setAttr(button, "type", "button");
+      button.appendChild(element(doc, "span", "hive-search-status is-" + safeClassToken(task.state), "●"));
+      button.appendChild(element(doc, "span", "hive-search-title", task.title || task.id));
+      button.appendChild(element(doc, "span", "hive-search-id", task.id));
+      button.addEventListener("click", () => {
+        void openCardDetail(task, task.state, null);
+      });
+      searchResults.appendChild(button);
+    }
+  }
+
+  async function runSearch(rawQuery) {
+    const query = asString(rawQuery).trim();
+    resetLaneScroll();
+    searchSeq += 1;
+    const seq = searchSeq;
+    if (!query) {
+      clearNode(searchResults);
+      searchResults.className = "hive-search-results is-hidden";
+      return;
+    }
+    if (!fetchImpl) return;
+    try {
+      const response = await fetchImpl(taskSearchUrl(query), {
+        cache: "no-store",
+        headers: { accept: "application/json" },
+      });
+      if (!response || response.ok === false) throw new Error("task search failed");
+      const payload = await response.json();
+      if (destroyed || seq !== searchSeq) return;
+      const items = Array.isArray(payload && payload.items) ? payload.items : [];
+      renderSearchResults(items, payload && payload.total);
+    } catch (error) {
+      if (!destroyed && seq === searchSeq) {
+        clearNode(searchResults);
+        searchResults.className = "hive-search-results";
+        searchResults.appendChild(element(doc, "div", "hive-search-empty", translate("board.searchEmpty")));
+      }
+      reportError(error);
+    }
+  }
+
+  function taskPageUrl(state, cursor) {
+    let url = tasksUrl;
+    const params = [];
+    if (url.includes("{state}")) url = url.replace("{state}", encodeURIComponent(state));
+    else params.push("state=" + encodeURIComponent(state));
+    if (url.includes("{cursor}")) url = url.replace("{cursor}", encodeURIComponent(String(cursor)));
+    else params.push("cursor=" + encodeURIComponent(String(cursor)));
+    params.push("limit=200");
+    return url + (url.includes("?") ? "&" : "?") + params.join("&");
+  }
+
+  function pageErrorMessage(error) {
+    return asString(error && error.message) || translate("board.loadFailed");
+  }
+
+  function maybeLoadNextPage(state) {
+    if (destroyed || state.loadingPage || !lastModel) return;
+    const page = lastModel.lanePages ? lastModel.lanePages[state.lane] : null;
+    if (!page || !page.hasMore) return;
+    const list = state.list;
+    const scrollTop = Number(list.scrollTop) || 0;
+    const clientHeight = Number(list.clientHeight) || 0;
+    const scrollHeight = Number(list.scrollHeight) || 0;
+    if (scrollHeight <= 0 || clientHeight <= 0) return;
+    if (scrollTop + clientHeight >= scrollHeight - 24) {
+      void loadLanePage(state.lane, state);
+    }
+  }
+
+  async function loadLanePage(lane, state) {
+    if (destroyed || state.loadingPage) return;
+    const model = lastModel;
+    const page = model && model.lanePages ? model.lanePages[lane] : null;
+    if (!page || !page.hasMore || !fetchImpl) return;
+    state.loadingPage = true;
+    state.pageFailure = "";
+    state.more.disabled = true;
+    state.more.textContent = translate("board.loading");
+    state.topMore.disabled = true;
+    state.topMore.textContent = translate("board.loading");
+    state.loadingRow.className = "hive-lane-loading";
+    state.pageError.className = "hive-lane-page-error is-hidden";
+    const list = state.list;
+    const beforeTop = Number(list.scrollTop) || 0;
+    let added = 0;
+    try {
+      const response = await fetchImpl(taskPageUrl(lane, page.cursor), {
+        cache: "no-store",
+        headers: { accept: "application/json" },
+      });
+      if (!response || response.ok === false) {
+        throw new Error("tasks page failed with status " + (response ? response.status : "none"));
+      }
+      const payload = await response.json();
+      const items = Array.isArray(payload && payload.items)
+        ? payload.items
+        : Array.isArray(payload && payload.tasks)
+          ? payload.tasks
+          : null;
+      if (!items) throw new Error("tasks page returned no items");
+      const total = asCount(payload && payload.total, page.total);
+      const cursor = asCount(payload && payload.cursor, page.cursor + items.length);
+      const hasMore = payload && payload.hasMore === true ? true : cursor < total;
+      if (!lastSnapshot) throw new Error("the board is not ready");
+      const existing = Array.isArray(lastSnapshot.tasks) ? lastSnapshot.tasks : [];
+      const seen = new Set(existing.map((task) => String(task && task.id)));
+      const merged = [...existing];
+      for (const task of items) {
+        const id = String(task && task.id);
+        if (!id || seen.has(id)) continue;
+        seen.add(id);
+        merged.push(task);
+        added += 1;
+      }
+      const lanePages = { ...(isRecord(lastSnapshot.lanePages) ? lastSnapshot.lanePages : {}) };
+      lanePages[lane] = { total, cursor, hasMore };
+      setSnapshot({ ...lastSnapshot, tasks: merged, lanePages });
+    } catch (error) {
+      state.pageFailure = pageErrorMessage(error);
+      reportError(error);
+    } finally {
+      state.loadingPage = false;
+      state.loadingRow.className = "hive-lane-loading is-hidden";
+      if (!destroyed && lastModel) renderLanes(lastModel);
+      if (!destroyed && added > 0) {
+        list.scrollTop = beforeTop;
+      }
+    }
+  }
+
   function renderLanes(model) {
     if (model.initialised === false) {
       clearNode(lanesNode);
@@ -7127,6 +7465,27 @@ function renderMarkdownInto(doc, host, source) {
       if (stageFilter !== "all" && stageFilter !== lane) classes.push("is-filtered-out");
       state.column.className = classes.join(" ");
       renderLaneVirtual(state);
+      const pageInfo = model.lanePages && model.lanePages[lane] ? model.lanePages[lane] : null;
+      const loaded = cards.length;
+      const total = pageInfo ? pageInfo.total : loaded;
+      state.count.textContent = total > loaded ? loaded + " / " + total : String(loaded);
+      const hasMore = Boolean(pageInfo && pageInfo.hasMore);
+      state.more.className = "hive-btn hive-btn-ghost hive-lane-more" + (hasMore ? "" : " is-hidden");
+      state.loadingRow.className = "hive-lane-loading" + (state.loadingPage ? "" : " is-hidden");
+      state.topMore.className = "hive-btn hive-btn-ghost hive-lane-more-top" + (hasMore ? "" : " is-hidden");
+      state.topMore.disabled = state.loadingPage === true;
+      state.topMore.textContent = state.loadingPage ? translate("board.loading") : translate("board.loadMore");
+      state.latest.className = "hive-btn hive-btn-ghost hive-lane-latest" + (loaded > 0 ? "" : " is-hidden");
+      state.more.disabled = state.loadingPage === true;
+      state.more.textContent = state.loadingPage
+        ? translate("board.loading")
+        : state.pageFailure
+          ? translate("board.retry")
+          : translate("board.loadMore");
+      state.pageError.className = "hive-lane-page-error" + (state.pageFailure ? "" : " is-hidden");
+      state.pageError.textContent = state.pageFailure
+        ? translate("board.loadFailed") + ": " + state.pageFailure
+        : "";
       seen.add(lane);
     }
     for (const [lane, state] of laneRenderState) {
@@ -7227,6 +7586,7 @@ function renderMarkdownInto(doc, host, source) {
   // --- data flow -----------------------------------------------------------
 
   function resetRepoState() {
+    resetLaneScroll();
     initRequestSeq += 1;
     initBusy = false;
     initOutput = null;

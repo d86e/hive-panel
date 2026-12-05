@@ -3052,3 +3052,279 @@ test("the execution section follows pending, claimed, done and failed state", as
   assert.ok(collectText(section).includes("tests failed"));
   failed.panel.destroy();
 });
+
+test("lanes fill the panel and only their lists scroll", async () => {
+  const harness = createHarness();
+  const panel = mount(harness.root, {
+    fetch: snapshotFetch(createSnapshot(), async () => response({ ok: true, stdout: "", stderr: "" })),
+    intervalMs: 60000,
+  });
+  await settle();
+  const lane = byClass(harness.root, "hive-lane")[0];
+  const head = byClass(lane, "hive-lane-head")[0];
+  const list = byClass(lane, "hive-lane-cards")[0];
+  assert.equal(head.parentNode, lane);
+  assert.equal(list.parentNode, lane);
+  assert.equal(byClass(lane, "hive-card").length > 0, true);
+
+  const style = harness.doc.querySelector("style[data-hive-panel-overlays]");
+  for (const rule of [
+    ".hive-viewport { height: 100%; min-height: 0; overflow: hidden;",
+    ".hive { height: 100%; min-height: 0; overflow: hidden;",
+    ".hive-main { min-height: 0;",
+    ".hive-stage { flex: 1 1 auto; min-height: 0;",
+    ".hive-lanes { flex: 1 1 auto; align-items: stretch; min-height: 0;",
+    ".hive-lane { display: flex; flex-direction: column; min-height: 0; overflow: hidden;",
+    ".hive-lane-head { flex: 0 0 auto;",
+    ".hive-lane-cards { flex: 1 1 auto; min-height: 0; max-height: none; overflow-x: hidden; overflow-y: auto;",
+    ".hive-skeleton { flex: 1 1 auto; min-height: 0;",
+  ]) {
+    assert.ok(style.textContent.includes(rule), "missing lane layout rule " + rule);
+  }
+  assert.equal(style.textContent.includes("min-height: 640px"), false, "the panel does not force page scrolling");
+  assert.ok(style.textContent.includes("flex-direction: column"), "narrow screens stack the lanes");
+  assert.ok(style.textContent.includes("min-height: 100dvh"), "stacked narrow layouts may scroll the page");
+  panel.destroy();
+});
+
+test("a paginated lane caps the first page, appends pages and searches by id", async () => {
+  const harness = createHarness();
+  const snapshot = createSnapshot();
+  const firstPage = Array.from({ length: 200 }, (_, index) => ({
+    id: "t-" + String(index + 1),
+    title: "Paged " + String(index + 1),
+    state: "pending",
+    role: "coder",
+    owner: "",
+    scope: [],
+    after: [],
+    reason: "",
+  }));
+  snapshot.tasks = firstPage;
+  snapshot.stats = { total: 50000, byState: { pending: 50000 }, byRole: {}, oldestPending: null };
+  snapshot.lanePages = {
+    pending: { total: 50000, cursor: 200, hasMore: true },
+    claimed: { total: 0, cursor: 0, hasMore: false },
+    done: { total: 0, cursor: 0, hasMore: false },
+    failed: { total: 0, cursor: 0, hasMore: false },
+  };
+  let pageCalls = 0;
+  let detailCalls = 0;
+  let searchCalls = 0;
+  const nextPage = Array.from({ length: 200 }, (_, index) => ({
+    id: "t-" + String(index + 201),
+    title: "Paged " + String(index + 201),
+    state: "pending",
+    role: "coder",
+    owner: "",
+    scope: [],
+    after: [],
+    reason: "",
+  }));
+  const panel = mount(harness.root, {
+    fetch: async (url) => {
+      const textUrl = String(url);
+      if (textUrl.endsWith("/snapshot")) return response(snapshot);
+      if (textUrl.includes("/api/tasks?search=needle")) {
+        searchCalls += 1;
+        return response({ ok: true, items: [{ id: "t-999", title: "Cross-page needle", state: "done" }], total: 1 });
+      }
+      if (textUrl.includes("/api/tasks?state=pending&cursor=200")) {
+        pageCalls += 1;
+        return response({ ok: true, items: nextPage, total: 50000, cursor: 400, hasMore: true });
+      }
+      if (textUrl.startsWith("/api/tasks/")) {
+        detailCalls += 1;
+        return response({ ok: true, task: { id: "t-1", title: "Detail title", state: "pending" } });
+      }
+      throw new Error("unexpected url: " + textUrl);
+    },
+    intervalMs: 60000,
+  });
+  await settle();
+  let pendingLane = byClass(harness.root, "hive-lane-pending")[0];
+  assert.ok(collectText(byClass(pendingLane, "hive-count")[0]).includes("200 / 50000"));
+  assert.ok(byClass(harness.root, "hive-card").length < 200, "virtual DOM stays bounded");
+  assert.ok(collectText(pendingLane).includes("Load more"));
+  byClass(pendingLane, "hive-lane-more")[0].dispatch("click");
+  await settle();
+  pendingLane = byClass(harness.root, "hive-lane-pending")[0];
+  assert.ok(collectText(byClass(pendingLane, "hive-count")[0]).includes("400 / 50000"));
+  assert.equal(pageCalls, 1);
+
+  const firstCard = byClass(harness.root, "hive-card")[0];
+  firstCard.dispatch("click");
+  await settle();
+  assert.equal(detailCalls, 1, "the detail is fetched by id");
+  assert.equal(byClass(harness.root, "hive-dialog-title")[0].textContent, "Detail title");
+
+  const input = byClass(harness.root, "hive-search-input")[0];
+  input.value = "needle";
+  input.dispatch("input");
+  await settle();
+  assert.equal(searchCalls, 1);
+  const result = byClass(harness.root, "hive-search-result")[0];
+  assert.ok(collectText(result).includes("Cross-page needle"));
+  result.dispatch("click");
+  await settle();
+  assert.ok(detailCalls > 1);
+  panel.destroy();
+});
+
+test("lane pagination keeps scroll position and stays inside the list", async () => {
+  async function mountPaged({ atBottom = false, auto = false } = {}) {
+    const harness = createHarness();
+    const snapshot = createSnapshot();
+    const firstPage = Array.from({ length: 200 }, (_, index) => ({
+      id: "t-" + String(index + 1), title: "Paged " + String(index + 1), state: "pending", role: "coder",
+    }));
+    snapshot.tasks = firstPage;
+    snapshot.stats = { total: 400, byState: { pending: 400 }, byRole: {}, oldestPending: null };
+    snapshot.lanePages = {
+      pending: { total: 400, cursor: 200, hasMore: true },
+      claimed: { total: 0, cursor: 0, hasMore: false },
+      done: { total: 0, cursor: 0, hasMore: false },
+      failed: { total: 0, cursor: 0, hasMore: false },
+    };
+    let pageCalls = 0;
+    let pageHeight = 5600;
+    const nextPage = Array.from({ length: 200 }, (_, index) => ({
+      id: "t-" + String(index + 201), title: "Paged " + String(index + 201), state: "pending", role: "coder",
+    }));
+    const panel = mount(harness.root, {
+      fetch: async (url) => {
+        const textUrl = String(url);
+        if (textUrl.endsWith("/snapshot")) return response(snapshot);
+        if (textUrl.includes("/api/tasks?state=pending&cursor=200")) {
+          pageCalls += 1;
+          pageHeight = 6000;
+          return response({ ok: true, items: nextPage, total: 400, cursor: 400, hasMore: false });
+        }
+        if (textUrl.startsWith("/api/tasks/")) return response({ ok: true, task: { ...firstPage[0], title: "Detail" } });
+        throw new Error("unexpected url: " + textUrl);
+      },
+      intervalMs: 60000,
+    });
+    await settle();
+    const lane = byClass(harness.root, "hive-lane-pending")[0];
+    const list = byClass(lane, "hive-lane-cards")[0];
+    list.clientHeight = 200;
+    list.scrollTop = atBottom ? 5400 : 50;
+    Object.defineProperty(list, "scrollHeight", { configurable: true, get: () => pageHeight });
+    if (auto) {
+      list.scrollTop = 5450;
+      list.dispatch("scroll");
+      await settle();
+    }
+    return { harness, panel, lane, list, pageCalls: () => pageCalls };
+  }
+
+  const buttonCase = await mountPaged();
+  const topMore = byClass(buttonCase.lane, "hive-lane-more-top")[0];
+  assert.ok(topMore, "the lane header has a load-more entry");
+  topMore.dispatch("click");
+  await settle();
+  assert.equal(buttonCase.pageCalls(), 1);
+  assert.equal(buttonCase.list.scrollTop, 50, "appending leaves scrollTop completely unchanged");
+  assert.notEqual(buttonCase.list.scrollTop, 0, "appending never jumps to the absolute top");
+  const latest = byClass(buttonCase.lane, "hive-lane-latest")[0];
+  assert.ok(latest, "the lane header offers back-to-latest");
+  latest.dispatch("click");
+  assert.equal(buttonCase.list.scrollTop, 0);
+  assert.ok(collectText(byClass(buttonCase.lane, "hive-count")[0]).includes("400"));
+  assert.ok(collectText(byClass(buttonCase.harness.root, "hive-lane-claimed")[0]).includes("0"), "other lanes are untouched");
+  buttonCase.panel.destroy();
+
+  const bottomCase = await mountPaged({ atBottom: true });
+  byClass(bottomCase.lane, "hive-lane-more-top")[0].dispatch("click");
+  await settle();
+  assert.equal(bottomCase.list.scrollTop, 5400, "even a bottom-sticky list does not move after append");
+  bottomCase.panel.destroy();
+
+  const autoCase = await mountPaged({ auto: true });
+  assert.equal(autoCase.pageCalls(), 1, "only the lane list scroll triggers the next page");
+  const doc = autoCase.harness.doc;
+  dispatchDocument(doc, "scroll");
+  byClass(autoCase.harness.root, "hive-event-list")[0].dispatch("scroll");
+  await settle();
+  assert.equal(autoCase.pageCalls(), 1, "window and events scrolling do not paginate tasks");
+  autoCase.panel.destroy();
+});
+
+test("the lane loading row sits at the list bottom without hiding loaded rows", async () => {
+  const harness = createHarness();
+  const snapshot = createSnapshot();
+  const firstPage = Array.from({ length: 200 }, (_, index) => ({
+    id: "t-" + String(index + 1), title: "Paged " + String(index + 1), state: "pending", role: "coder",
+  }));
+  snapshot.tasks = firstPage;
+  snapshot.stats = { total: 400, byState: { pending: 400 }, byRole: {}, oldestPending: null };
+  snapshot.lanePages = {
+    pending: { total: 400, cursor: 200, hasMore: true },
+    claimed: { total: 0, cursor: 0, hasMore: false },
+    done: { total: 0, cursor: 0, hasMore: false },
+    failed: { total: 0, cursor: 0, hasMore: false },
+  };
+  let resolvePage;
+  const gate = new Promise((resolve) => { resolvePage = resolve; });
+  let pageCalls = 0;
+  const panel = mount(harness.root, {
+    fetch: async (url) => {
+      const textUrl = String(url);
+      if (textUrl.endsWith("/snapshot")) return response(snapshot);
+      if (textUrl.includes("/api/tasks?state=pending")) { pageCalls += 1; return gate; }
+      if (textUrl.startsWith("/api/tasks/")) return response({ ok: true, task: firstPage[0] });
+      throw new Error("unexpected url: " + textUrl);
+    },
+    intervalMs: 60000,
+  });
+  await settle();
+  const lane = byClass(harness.root, "hive-lane-pending")[0];
+  const list = byClass(lane, "hive-lane-cards")[0];
+  const loadedBefore = byClass(harness.root, "hive-card").length;
+  byClass(lane, "hive-lane-more")[0].dispatch("click");
+  const loading = byClass(lane, "hive-lane-loading")[0];
+  assert.equal(loading.className.includes("is-hidden"), false);
+  assert.equal(byClass(harness.root, "hive-card").length, loadedBefore);
+  assert.equal(pageCalls, 1);
+  resolvePage(response({ ok: true, items: [], total: 400, cursor: 200, hasMore: true }));
+  await settle();
+  assert.equal(loading.className.includes("is-hidden"), true);
+  panel.destroy();
+});
+
+test("changing repository, filter or search resets lanes to the top", async () => {
+  const harness = createHarness();
+  const snapshot = createSnapshot();
+  const panel = mount(harness.root, {
+    fetch: async (url) => {
+      const textUrl = String(url);
+      if (textUrl.endsWith("/snapshot")) return response(snapshot);
+      if (textUrl.includes("/api/tasks?search=needle")) return response({ ok: true, items: [], total: 0 });
+      if (textUrl.startsWith("/api/tasks/")) return response({ ok: true, task: createSnapshot().tasks[0] });
+      throw new Error("unexpected url: " + textUrl);
+    },
+    intervalMs: 60000,
+  });
+  await settle();
+  let list = byClass(byClass(harness.root, "hive-lane-pending")[0], "hive-lane-cards")[0];
+  list.scrollTop = 120;
+  const pendingChip = byClass(harness.root, "hive-stage-chip").find((chip) => collectText(chip).startsWith("pending"));
+  pendingChip.dispatch("click");
+  list = byClass(byClass(harness.root, "hive-lane-pending")[0], "hive-lane-cards")[0];
+  assert.equal(list.scrollTop, 0, "filter changes reset lane scroll");
+
+  list.scrollTop = 120;
+  panel.setSnapshot({ ...snapshot, repo: "/repo/other" });
+  list = byClass(byClass(harness.root, "hive-lane-pending")[0], "hive-lane-cards")[0];
+  assert.equal(list.scrollTop, 0, "repository changes reset lane scroll");
+
+  list.scrollTop = 120;
+  const input = byClass(harness.root, "hive-search-input")[0];
+  input.value = "needle";
+  input.dispatch("input");
+  await settle();
+  list = byClass(byClass(harness.root, "hive-lane-pending")[0], "hive-lane-cards")[0];
+  assert.equal(list.scrollTop, 0, "search changes reset lane scroll");
+  panel.destroy();
+});

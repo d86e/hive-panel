@@ -53,6 +53,88 @@ export function isInitialised(repo) {
   return INIT_MARKERS.some((marker) => fs.existsSync(path.join(repo, marker)));
 }
 
+export const TASK_PAGE_LIMIT = 200;
+
+function taskSortTime(task) {
+  const value = task && (task.stateChangedAt || task.updatedAt || task.createdAt);
+  const time = Date.parse(value || "");
+  if (Number.isFinite(time)) return time;
+  const id = String((task && task.id) || "");
+  const numeric = id.match(/(\d+)$/);
+  return numeric ? Number(numeric[1]) : Number.NaN;
+}
+
+export function compareTasksNewestFirst(left, right) {
+  const leftTime = taskSortTime(left);
+  const rightTime = taskSortTime(right);
+  if (Number.isFinite(leftTime) && Number.isFinite(rightTime) && leftTime !== rightTime) {
+    return rightTime - leftTime;
+  }
+  if (Number.isFinite(leftTime) !== Number.isFinite(rightTime)) return Number.isFinite(leftTime) ? -1 : 1;
+  return String((right && right.id) || "").localeCompare(String((left && left.id) || ""));
+}
+
+export function readTasks(repo, env = process.env) {
+  const tasks = env.HIVE_TASKS_BIN || "hive-tasks";
+  const rows = json(tasks, ["list", "--json"], repo, []);
+  return Array.isArray(rows) ? rows.filter((row) => row && typeof row === "object") : [];
+}
+
+export function readStats(repo, env = process.env) {
+  const tasks = env.HIVE_TASKS_BIN || "hive-tasks";
+  return json(tasks, ["stats", "--json"], repo, null);
+}
+
+function laneTotal(stats, state, rows) {
+  const byState = stats && stats.byState && typeof stats.byState === "object" ? stats.byState : null;
+  const value = byState ? Number(byState[state]) : Number.NaN;
+  return Number.isFinite(value) && value >= 0 ? value : rows.length;
+}
+
+export function paginateTasks(tasks, stats, limit = TASK_PAGE_LIMIT) {
+  const size = Number.isFinite(limit) && limit > 0 ? Math.min(200, Math.floor(limit)) : TASK_PAGE_LIMIT;
+  const lanePages = {};
+  for (const state of ["pending", "claimed", "done", "failed"]) {
+    const rows = (Array.isArray(tasks) ? tasks : [])
+      .filter((task) => task && (task.state || "pending") === state)
+      .sort(compareTasksNewestFirst);
+    const items = rows.slice(0, size);
+    const total = laneTotal(stats, state, rows);
+    lanePages[state] = {
+      items,
+      total,
+      cursor: items.length,
+      hasMore: items.length < total,
+    };
+  }
+  return lanePages;
+}
+
+export function snapshotTasksPage(repo, { state = "", cursor = 0, limit = TASK_PAGE_LIMIT, search = "" } = {}, env = process.env) {
+  let rows = readTasks(repo, env);
+  const query = String(search || "").trim().toLowerCase();
+  if (state) rows = rows.filter((task) => (task.state || "pending") === state);
+  if (query) {
+    rows = rows.filter((task) =>
+      String(task.id || "").toLowerCase().includes(query) ||
+      String(task.title || "").toLowerCase().includes(query),
+    );
+  }
+  rows.sort(compareTasksNewestFirst);
+  const total = rows.length;
+  const offset = Math.max(0, Math.floor(Number(cursor) || 0));
+  const size = Math.max(1, Math.min(200, Math.floor(Number(limit) || TASK_PAGE_LIMIT)));
+  const items = rows.slice(offset, offset + size);
+  const next = offset + items.length;
+  return { items, total, cursor: next, hasMore: next < total, state: String(state || ""), search: String(search || "") };
+}
+
+export function findTaskById(repo, id, env = process.env) {
+  const wanted = String(id || "");
+  if (!wanted) return null;
+  return readTasks(repo, env).find((task) => String(task.id || "") === wanted) || null;
+}
+
 export function snapshot(repo, env = process.env) {
   const initialised = isInitialised(repo);
   const data = {
@@ -65,13 +147,19 @@ export function snapshot(repo, env = process.env) {
     stats: null,
     events: readEvents(repo),
   };
-  if (!initialised) return data;
+  if (!initialised) {
+    data.lanePages = paginateTasks([], null);
+    return data;
+  }
   const hive = env.HIVE_BIN || "hive";
-  const tasks = env.HIVE_TASKS_BIN || "hive-tasks";
+  const tasks = readTasks(repo, env);
+  const stats = readStats(repo, env);
+  const lanePages = paginateTasks(tasks, stats);
   return {
     ...data,
     board: json(hive, ["board", "--json"], repo, []),
-    tasks: json(tasks, ["list", "--json"], repo, []),
-    stats: json(tasks, ["stats", "--json"], repo, null),
+    tasks: Object.values(lanePages).flatMap((page) => page.items),
+    lanePages,
+    stats,
   };
 }

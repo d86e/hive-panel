@@ -4,7 +4,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
-import { snapshot } from "../src/data.js";
+import { findTaskById, snapshot, snapshotTasksPage } from "../src/data.js";
 import { initialisedRepo } from "./helpers.mjs";
 
 function fixture() {
@@ -197,4 +197,46 @@ test("the plan action forwards maxCards and defaults to 50", async () => {
   } finally {
     server.close();
   }
+});
+
+test("snapshot pages each lane and serves later pages and one task by id", async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "hp-page-"));
+  initialisedRepo(dir);
+  const rows = Array.from({ length: 500 }, (_, index) => ({
+    id: "t-" + String(index + 1),
+    title: "Task " + String(index + 1),
+    state: "pending",
+    role: "coder",
+    stateChangedAt: new Date(Date.UTC(2026, 0, 1, 0, 0, index)).toISOString(),
+  }));
+  const jsonFile = path.join(dir, "tasks.json");
+  fs.writeFileSync(jsonFile, JSON.stringify(rows));
+  const shim = path.join(dir, "tasks.sh");
+  fs.writeFileSync(shim, [
+    "#!/bin/sh",
+    'if [ "$1" = "list" ]; then cat "' + jsonFile + '"; exit 0; fi',
+    'if [ "$1" = "stats" ]; then echo \'{"total":500,"byState":{"pending":500}}\'; exit 0; fi',
+    "echo '[]'",
+  ].join("\n"));
+  fs.chmodSync(shim, 0o755);
+  const hive = path.join(dir, "hive.sh");
+  fs.writeFileSync(hive, "#!/bin/sh\necho '[]'\n");
+  fs.chmodSync(hive, 0o755);
+  const env = { ...process.env, HIVE_TASKS_BIN: shim, HIVE_BIN: hive };
+
+  const data = snapshot(dir, env);
+  assert.equal(data.tasks.length, 200, "the snapshot returns at most one page per lane");
+  assert.equal(data.lanePages.pending.total, 500);
+  assert.equal(data.lanePages.pending.items.length, 200);
+  assert.equal(data.lanePages.pending.hasMore, true);
+  assert.equal(data.tasks[0].id, "t-500", "the page is newest first");
+
+  const next = snapshotTasksPage(dir, { state: "pending", cursor: 200, limit: 200 }, env);
+  assert.equal(next.items.length, 200);
+  assert.equal(next.items[0].id, "t-300");
+  assert.equal(next.total, 500);
+  assert.equal(next.hasMore, true);
+
+  const deep = findTaskById(dir, "t-1", env);
+  assert.equal(deep.title, "Task 1");
 });
