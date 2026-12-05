@@ -3735,8 +3735,10 @@ test("events are rendered as human sentences with collapsed raw details", async 
   for (const row of rows) {
     const details = byClass(row, "hive-event-raw")[0];
     assert.ok(details);
-    assert.equal(details.attributes.open, undefined, "raw details are collapsed by default");
-    assert.ok(collectText(byClass(row, "hive-event-json")[0]).includes('"kind"'));
+    assert.equal(details.attributes.open, undefined, "details are collapsed by default");
+    const detailText = collectText(byClass(row, "hive-event-details")[0]);
+    assert.ok(detailText.length > 0);
+    assert.ok(!detailText.includes("{") && !detailText.includes('"kind"'), "details contain human fields, not raw JSON");
   }
   panel.destroy();
 });
@@ -3919,7 +3921,7 @@ test("expanding an event row stays in flow and pushes the following rows", async
   assert.ok(first.className.includes("is-expanded"));
   assert.equal(firstDetails.open, true);
   assert.ok(collectText(byClass(first, "hive-event-summary")[0]).toLowerCase().includes("details"));
-  assert.ok(byClass(first, "hive-event-json")[0], "the raw details are rendered");
+  assert.ok(byClass(first, "hive-event-details")[0], "the detail fields are rendered");
   assert.equal(second.getBoundingClientRect().top, 200 - 28, "the following row moves down by the expanded content");
   assert.equal(list.scrollTop, 28, "expanding a row does not jump the scroll");
 
@@ -3927,9 +3929,9 @@ test("expanding an event row stays in flow and pushes the following rows", async
   const expanded = cssRule(style.textContent, ".hive-event.is-expanded");
   assert.equal(expanded.height, "auto");
   assert.equal(expanded.overflow, "visible");
-  const raw = cssRule(style.textContent, ".hive-event-json");
-  assert.equal(raw.position, undefined, "raw details are not absolutely positioned");
-  assert.equal(raw["max-height"], "none");
+  const detailFields = cssRule(style.textContent, ".hive-event-details");
+  assert.equal(detailFields.position, undefined, "detail fields are not absolutely positioned");
+  assert.equal(detailFields.display, "flex");
 
   const secondDetails = byClass(second, "hive-event-raw")[0];
   secondDetails.open = true;
@@ -3946,5 +3948,66 @@ test("expanding an event row stays in flow and pushes the following rows", async
   assert.equal(first.className, "hive-event", "closing removes the expanded class");
   assert.equal(byClass(first, "hive-event-summary")[0].parentNode, firstDetails, "the Details control remains visible");
   assert.equal(list.scrollTop, 28);
+  panel.destroy();
+});
+
+test("event details whitelist human fields and unknown kinds render three lines", async () => {
+  const harness = createHarness();
+  const snapshot = createSnapshot();
+  snapshot.tasks[0].title = "实现背景音乐生成";
+  snapshot.events = [
+    { ts: "2026-12-04T06:01:00.000Z", kind: "task_add", actor: "queen", task: "t-1" },
+    { ts: "2026-12-04T06:02:00.000Z", kind: "commit_announce", actor: "dsh", paths: ["a.ts", "b.ts", "c.ts", "d.ts", "e.ts", "f.ts", "g.ts"] },
+    { ts: "2026-12-04T06:03:00.000Z", kind: "arch_review", actor: "queen", card: "t-1", verdict: "reject", findings: ["x.ts 需要修改"] },
+    { ts: "2026-12-04T06:04:00.000Z", kind: "task_fail", actor: "dsh", task: "t-1", reason: "测试失败" },
+    { ts: "2026-12-04T06:05:00.000Z", kind: "service_started", actor: "supervisor", service: "web" },
+    { ts: "2026-12-04T06:06:00.000Z", kind: "mystery_kind", actor: "dsh", task: "t-1", reason: "内部原因" },
+  ];
+  snapshot.eventTotal = 6;
+  snapshot.eventKinds = [];
+  const panel = mount(harness.root, {
+    fetch: snapshotFetch(snapshot, async () => response({ ok: true, stdout: "", stderr: "" })),
+    intervalMs: 60000,
+    t: (key) => messages.zh[key] ?? key,
+  });
+  await settle();
+  const rows = byClass(harness.root, "hive-event");
+  const rowFor = (text) => rows.find((row) => collectText(byClass(row, "hive-event-sentence")[0]).includes(text));
+  const open = (row) => {
+    const details = byClass(row, "hive-event-raw")[0];
+    details.open = true;
+    details.dispatch("toggle");
+    return collectText(byClass(row, "hive-event-details")[0]);
+  };
+
+  const taskText = open(rowFor("创建了任务"));
+  assert.ok(taskText.includes("任务") && taskText.includes("实现背景音乐生成"));
+
+  const commitText = open(rowFor("提交了 7 个文件"));
+  assert.ok(commitText.includes("涉及文件"));
+  assert.ok(commitText.includes("a.ts、b.ts、c.ts、d.ts、e.ts +2"));
+  assert.ok(!commitText.includes("f.ts") && !commitText.includes("g.ts"));
+
+  const reviewText = open(rowFor("驳回了任务"));
+  assert.ok(reviewText.includes("结果或原因"));
+  assert.ok(reviewText.includes("驳回"));
+  assert.ok(reviewText.includes("x.ts 需要修改"));
+
+  const failText = open(rowFor("任务失败"));
+  assert.ok(failText.includes("结果或原因") && failText.includes("测试失败"));
+
+  const serviceText = open(rowFor("服务启动"));
+  assert.ok(serviceText.includes("服务启动：web"));
+
+  const unknownRow = rowFor("其它事件：mystery_kind");
+  const unknownText = open(unknownRow);
+  const fields = byClass(unknownRow, "hive-event-detail");
+  assert.equal(fields.length, 3, "unknown kinds render only time, who and what");
+  assert.deepEqual(fields.map((field) => collectText(byClass(field, "hive-event-label")[0])), ["时间", "谁", "做了什么"]);
+  assert.ok(!unknownText.includes("内部原因"));
+  assert.ok(!unknownText.includes("任务"));
+  for (const text of [taskText, commitText, reviewText, failText, serviceText, unknownText]) {
+    assert.ok(!text.includes("{") && !text.includes('"kind"'), "no raw JSON keys are shown");
+  }
   panel.destroy();
 });

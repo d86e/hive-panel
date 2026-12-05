@@ -2146,7 +2146,10 @@ dialog.hive-dialog .hive-dialog-body { flex: 1 1 auto; min-height: 0; overflow: 
 .hive-event-sentence { flex: 1 1 auto; min-width: 0; overflow: hidden; color: var(--hive-fg-soft); text-overflow: ellipsis; white-space: nowrap; }
 .hive-event-raw { position: static; flex: 0 0 auto; }
 .hive-event-summary { width: fit-content; color: var(--hive-fg-faint); font-size: 10px; line-height: 1.5; cursor: pointer; white-space: nowrap; }
-.hive-event-json { max-height: none; margin: 4px 0 0; padding: 6px; overflow: visible; font-size: 10px; }
+.hive-event-details { display: flex; flex-direction: column; gap: 2px; width: 100%; margin-top: 4px; font-size: 10px; }
+.hive-event-detail { display: flex; align-items: flex-start; gap: 6px; }
+.hive-event-label { flex: 0 0 auto; color: var(--hive-fg-faint); }
+.hive-event-value { min-width: 0; color: var(--hive-fg-soft); overflow-wrap: anywhere; }
 .hive-event.is-expanded { flex-wrap: wrap; align-items: flex-start; height: auto; min-height: 28px; padding: 5px 7px; overflow: visible; }
 .hive-event.is-expanded .hive-event-sentence { flex-basis: 100%; white-space: normal; }
 .hive-event.is-expanded .hive-event-raw { flex-basis: 100%; }
@@ -2295,6 +2298,14 @@ export const messages = Object.freeze({
     "events.recycled": "Recycled {count} older events",
     "events.loadFailed": "Could not load events",
     "events.details": "Details",
+    "events.field.time": "Time",
+    "events.field.actor": "Who",
+    "events.field.action": "What",
+    "events.field.task": "Task",
+    "events.field.files": "Files",
+    "events.field.resultReason": "Result or reason",
+    "events.result.pass": "passed",
+    "events.result.reject": "rejected",
     "events.actor.queen": "Queen",
     "events.actor.supervisor": "Supervisor",
     "events.unknown": "Other event: {kind}",
@@ -2637,6 +2648,14 @@ export const messages = Object.freeze({
     "events.recycled": "已回收更早的 {count} 条",
     "events.loadFailed": "事件加载失败",
     "events.details": "详情",
+    "events.field.time": "时间",
+    "events.field.actor": "谁",
+    "events.field.action": "做了什么",
+    "events.field.task": "任务",
+    "events.field.files": "涉及文件",
+    "events.field.resultReason": "结果或原因",
+    "events.result.pass": "通过",
+    "events.result.reject": "驳回",
     "events.actor.queen": "女王",
     "events.actor.supervisor": "监督器",
     "events.unknown": "其它事件：{kind}",
@@ -7897,7 +7916,7 @@ function renderMarkdownInto(doc, host, source) {
     return pad(date.getHours()) + ":" + pad(date.getMinutes());
   }
 
-  function eventSentence(event) {
+  function eventActionText(event) {
     const raw = event.raw || {};
     const kind = event.kind || asString(raw.kind);
     const title = eventTaskTitle(event);
@@ -8001,7 +8020,89 @@ function renderMarkdownInto(doc, host, source) {
         action = say("events.unknown", { kind: kind || "?" });
         break;
     }
-    return eventClock(event.ts) + " · " + eventActor(event) + " · " + action;
+    return action;
+  }
+
+  function eventSentence(event) {
+    return eventClock(event.ts) + " · " + eventActor(event) + " · " + eventActionText(event);
+  }
+
+  function eventFiles(event) {
+    const raw = event.raw || {};
+    const paths = [];
+    for (const value of [raw.paths, raw.files, raw.keys]) {
+      if (!Array.isArray(value)) continue;
+      for (const item of value) {
+        const path = asString(item && typeof item === "object" ? item.key || item.file || item.path : item);
+        if (path && !paths.includes(path)) paths.push(path);
+      }
+    }
+    if (Array.isArray(raw.overlaps)) {
+      for (const overlap of raw.overlaps) {
+        const path = asString(overlap && (overlap.key || overlap.file || overlap.path));
+        if (path && !paths.includes(path)) paths.push(path);
+      }
+    }
+    return paths;
+  }
+
+  function eventResultText(event) {
+    const raw = event.raw || {};
+    const kind = event.kind || asString(raw.kind);
+    if (kind === "arch_review") {
+      const verdict = asString(raw.verdict);
+      const label = verdict === "reject" ? translate("events.result.reject") : translate("events.result.pass");
+      const findings = Array.isArray(raw.findings) ? raw.findings.map((finding) => asString(finding)).filter(Boolean) : [];
+      const summary = asString(raw.summary);
+      return [label, findings.join("；"), summary].filter(Boolean).join(" · ");
+    }
+    if (kind === "commit_announce" || kind === "guard") {
+      const overlaps = Array.isArray(raw.overlaps) ? raw.overlaps : [];
+      if (overlaps.length > 0) {
+        return overlaps
+          .slice(0, 5)
+          .map((overlap) => {
+            const path = asString(overlap && (overlap.key || overlap.file || overlap.path));
+            const agent = asString(overlap && overlap.agent);
+            return agent ? path + "（" + agent + "）" : path;
+          })
+          .filter(Boolean)
+          .join("、");
+      }
+    }
+    const value = raw.reason || raw.detail || raw.error || raw.message || raw.summary;
+    if (Array.isArray(value)) return value.map((item) => asString(item)).filter(Boolean).join("；");
+    if (typeof value === "string") return value;
+    return "";
+  }
+
+  function eventDetailEntries(event) {
+    const raw = event.raw || {};
+    const kind = event.kind || asString(raw.kind);
+    const entries = [
+      { label: translate("events.field.time"), value: eventClock(event.ts) },
+      { label: translate("events.field.actor"), value: eventActor(event) },
+      { label: translate("events.field.action"), value: eventActionText(event) },
+    ];
+    const known = new Set([
+      "task_add", "add", "task_claim", "claim", "task_done", "done", "task_fail", "fail",
+      "task_edit", "edit", "task_split", "split", "task_supersede", "supersede", "reopen",
+      "task_reopen", "task_delete", "rm", "task_plan", "commit_announce", "guard", "lesson",
+      "arch_review", "queen_intervention", "queen_boundary_violation", "service_down",
+      "service_started", "mode", "checkpoint", "renew", "claim_overlap",
+    ]);
+    if (!known.has(kind)) return entries;
+    const title = eventTaskTitle(event);
+    if (title) entries.push({ label: translate("events.field.task"), value: title });
+    const files = eventFiles(event);
+    if (files.length > 0) {
+      const visible = files.slice(0, 5);
+      const suffix = files.length > visible.length ? " +" + String(files.length - visible.length) : "";
+      entries.push({ label: translate("events.field.files"), value: visible.join("、") + suffix });
+    }
+    const result = eventResultText(event);
+    if (result) entries.push({ label: translate("events.field.resultReason"), value: result });
+    return entries;
   }
 
   function eventRowHeight(row) {
@@ -8013,41 +8114,32 @@ function renderMarkdownInto(doc, host, source) {
     return 28;
   }
 
-  function eventRowViewportOffset(row) {
-    if (typeof row.getBoundingClientRect === "function") {
-      const rowRect = row.getBoundingClientRect();
-      const listRect = typeof eventsList.getBoundingClientRect === "function"
-        ? eventsList.getBoundingClientRect()
-        : null;
-      if (rowRect && listRect && Number.isFinite(Number(rowRect.top)) && Number.isFinite(Number(listRect.top))) {
-        return Number(rowRect.top) - Number(listRect.top);
-      }
-    }
-    if (Number.isFinite(Number(row.offsetTop))) return Number(row.offsetTop) - (Number(eventsList.scrollTop) || 0);
-    let offset = -(Number(eventsList.scrollTop) || 0);
-    for (const child of eventsList.children || []) {
-      if (child === row) break;
-      offset += eventRowHeight(child);
-    }
-    return offset;
-  }
-
   function captureEventAnchor() {
-    if ((Number(eventsList.scrollTop) || 0) <= 0) return { atTop: true, scrollTop: 0 };
-    const rows = [...eventState.rowNodes.values()].filter((entry) => entry.row.parentNode === eventsList);
-    rows.sort((left, right) => eventRowViewportOffset(left.row) - eventRowViewportOffset(right.row));
-    for (const entry of rows) {
-      const offset = eventRowViewportOffset(entry.row);
-      if (offset + eventRowHeight(entry.row) > 0) {
-        return {
-          atTop: false,
-          key: entry.key,
-          offset,
-          scrollTop: Number(eventsList.scrollTop) || 0,
-        };
+    const scrollTop = Number(eventsList.scrollTop) || 0;
+    if (scrollTop <= 0) return { atTop: true, scrollTop: 0 };
+    const rowKeys = new Map();
+    for (const entry of eventState.rowNodes.values()) rowKeys.set(entry.row, entry.key);
+    const listRect = typeof eventsList.getBoundingClientRect === "function"
+      ? eventsList.getBoundingClientRect()
+      : null;
+    let fallbackOffset = -scrollTop;
+    for (const child of eventsList.children || []) {
+      const key = rowKeys.get(child);
+      if (key === undefined) continue;
+      let offset = fallbackOffset;
+      if (typeof child.getBoundingClientRect === "function" && listRect) {
+        const rowRect = child.getBoundingClientRect();
+        if (rowRect && Number.isFinite(Number(rowRect.top)) && Number.isFinite(Number(listRect.top))) {
+          offset = Number(rowRect.top) - Number(listRect.top);
+        }
       }
+      const height = eventRowHeight(child);
+      if (offset + height > 0) {
+        return { atTop: false, key, offset, scrollTop };
+      }
+      fallbackOffset += height;
     }
-    return { atTop: false, key: null, offset: 0, scrollTop: Number(eventsList.scrollTop) || 0 };
+    return { atTop: false, key: null, offset: 0, scrollTop };
   }
 
   function restoreEventAnchor(anchor) {
@@ -8121,9 +8213,14 @@ function renderMarkdownInto(doc, host, source) {
     row.appendChild(element(doc, "span", "hive-event-sentence", eventSentence(event)));
     const details = element(doc, "details", "hive-event-raw");
     details.appendChild(element(doc, "summary", "hive-event-summary", translate("events.details")));
-    details.appendChild(
-      element(doc, "pre", "hive-json hive-event-json", JSON.stringify(event.raw || event, null, 2)),
-    );
+    const detailBox = element(doc, "div", "hive-event-details");
+    for (const entry of eventDetailEntries(event)) {
+      const line = element(doc, "div", "hive-event-detail");
+      line.appendChild(element(doc, "span", "hive-event-label", entry.label));
+      line.appendChild(element(doc, "span", "hive-event-value", entry.value));
+      detailBox.appendChild(line);
+    }
+    details.appendChild(detailBox);
     if (eventState.expanded.has(key)) {
       details.open = true;
       setAttr(details, "open", "");
@@ -8192,9 +8289,7 @@ function renderMarkdownInto(doc, host, source) {
         entry = createEventRow(event);
         eventState.rowNodes.set(key, entry);
       }
-      if (entry.row.parentNode !== eventsList || eventRowNext(entry.row) !== cursor) {
-        insertEventRow(entry.row, cursor);
-      }
+      if (entry.row.parentNode !== eventsList) insertEventRow(entry.row, cursor);
       cursor = entry.row;
     }
     restoreEventAnchor(anchor);
