@@ -4269,7 +4269,8 @@ test("event menu deletes selected events and prunes before a confirmed time", as
   const input = byClass(prune, "hive-event-prune-input")[0];
   input.value = localCutoff;
   input.dispatch("input");
-  assert.ok(collectText(prune).includes("1"), "the prune panel shows how many events will be deleted");
+  await settle();
+  assert.ok(collectText(prune).includes("7"), "the prune panel shows the server count, not only loaded rows");
   byClass(prune, "hive-event-prune-confirm")[0].dispatch("click");
   await settle();
   assert.equal(batchBodies[1].op, "events-prune");

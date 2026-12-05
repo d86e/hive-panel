@@ -4476,17 +4476,37 @@ export function mount(root, options = {}) {
     const time = Date.parse(value);
     return Number.isFinite(time) ? time : null;
   };
+  let pruneCountSeq = 0;
+  const pruneCountText = (count, time) => translate("events.pruneCount")
+    .replace("{count}", String(count))
+    .replace("{time}", time === null ? "—" : new Date(time).toLocaleString());
   pruneInput.addEventListener("input", () => {
     const time = pruneBefore();
+    pruneCountSeq += 1;
+    const seq = pruneCountSeq;
     if (time === null) {
-      pruneCount.textContent = translate("events.pruneCount").replace("{count}", "0").replace("{time}", "—");
+      pruneCount.textContent = pruneCountText(0, null);
       return;
     }
-    const count = eventState.items.filter((event) => {
+    const localCount = eventState.items.filter((event) => {
       const ts = Date.parse(event.ts);
       return Number.isFinite(ts) && ts < time;
     }).length;
-    pruneCount.textContent = translate("events.pruneCount").replace("{count}", String(count)).replace("{time}", new Date(time).toLocaleString());
+    pruneCount.textContent = pruneCountText(localCount, time);
+    if (!fetchImpl) return;
+    const before = new Date(time).toISOString();
+    void (async () => {
+      try {
+        const url = eventsUrl + (eventsUrl.includes("?") ? "&" : "?") + "before=" + encodeURIComponent(before);
+        const response = await fetchImpl(url, { cache: "no-store", headers: { accept: "application/json" } });
+        if (!response || response.ok === false) return;
+        const payload = await response.json();
+        const count = asCount(payload && payload.count, -1);
+        if (seq === pruneCountSeq && count >= 0 && !destroyed) pruneCount.textContent = pruneCountText(count, time);
+      } catch {
+        // The local count stays visible when the count route is unavailable.
+      }
+    })();
   });
   pruneConfirm.addEventListener("click", async () => {
     const time = pruneBefore();
