@@ -12,6 +12,10 @@
 
 - All panel tests pass, including expanded-row flow, variable heights and the
   preserved scroll anchor.
+### Published
+
+- npm: `@d86e/hive-panel@1.0.20` on 2026-12-05.
+
 ## [1.0.19] - 2026-12-05
 
 ### Fixed
