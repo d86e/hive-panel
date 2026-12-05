@@ -2184,6 +2184,9 @@ dialog.hive-dialog .hive-dialog-body { flex: 1 1 auto; min-height: 0; overflow: 
 .hive-event-prune-confirm { padding: 2px 7px; font-size: 10px; }
 .hive-card-check, .hive-event-check { position: relative; z-index: 2; pointer-events: auto; cursor: pointer; }
 .hive-menu-selection { padding: 4px 9px 5px; border-bottom: 1px solid var(--hive-line-2); color: var(--hive-fg-faint); font-size: 10px; letter-spacing: 0; }
+.hive-events-page-error { display: flex; align-items: center; gap: 6px; padding: 6px 2px; color: var(--hive-danger); font-size: 10px; }
+.hive-events-page-error-reason { color: var(--hive-fg-faint); }
+.hive-events-page-retry { padding: 1px 6px; font-size: 10px; }
 `;
 
 const LANE_LABEL_KEYS = Object.freeze({
@@ -2348,6 +2351,8 @@ export const messages = Object.freeze({
     "events.actor.legacy": "Agent",
     "events.recycled": "Recycled {count} older events",
     "events.loadFailed": "Could not load events",
+    "events.pageFailed": "Older events failed to load",
+    "events.retry": "Retry",
     "events.details": "Details",
     "events.field.time": "Time",
     "events.field.actor": "Who",
@@ -2722,6 +2727,8 @@ export const messages = Object.freeze({
     "events.actor.legacy": "智能体",
     "events.recycled": "已回收更早的 {count} 条",
     "events.loadFailed": "事件加载失败",
+    "events.pageFailed": "更早的事件加载失败",
+    "events.retry": "重试",
     "events.details": "详情",
     "events.field.time": "时间",
     "events.field.actor": "谁",
@@ -4219,6 +4226,9 @@ export function mount(root, options = {}) {
     expanded: new Set(),
     rowNodes: new Map(),
     kindCounts: new Map(),
+    pageError: "",
+    noMore: false,
+    pageFailureCount: 0,
   };
   let initBusy = false;
   let initOutput = null;
@@ -4580,6 +4590,9 @@ export function mount(root, options = {}) {
     eventState.signature = "";
     eventState.expanded.clear();
     eventState.rowNodes.clear();
+    eventState.pageError = "";
+    eventState.noMore = false;
+    eventState.pageFailureCount = 0;
     eventsList.scrollTop = 0;
     void loadEventPage(true);
   });
@@ -8284,10 +8297,51 @@ function renderMarkdownInto(doc, host, source) {
     }
   }
 
+  function eventPageCursor(cursor) {
+    const number = Number(cursor);
+    return Number.isFinite(number) && number >= 0 ? Math.floor(number) : 0;
+  }
+
   function eventPageUrl(cursor) {
-    const params = ["cursor=" + encodeURIComponent(String(cursor)), "limit=80"];
+    const params = ["cursor=" + encodeURIComponent(String(eventPageCursor(cursor))), "limit=80"];
     if (eventState.filter) params.push("kind=" + encodeURIComponent(eventState.filter));
     return eventsUrl + (eventsUrl.includes("?") ? "&" : "?") + params.join("&");
+  }
+
+  async function readEventPagePayload(response) {
+    const status = Number(response && response.status) || 0;
+    if (!response || response.ok === false) {
+      let detail = "";
+      if (response && typeof response.text === "function") {
+        try { detail = String(await response.text()).trim(); } catch { detail = ""; }
+      }
+      const reason = translate("events.pageFailed") + (status ? " (" + String(status) + ")" : "");
+      const error = new Error(reason + (detail ? ": " + detail.slice(0, 160) : ""));
+      error.pageReason = reason;
+      throw error;
+    }
+    const contentType = response.headers && typeof response.headers.get === "function"
+      ? String(response.headers.get("content-type") || "")
+      : "";
+    if (contentType !== "" && !contentType.includes("json")) {
+      const error = new Error(translate("events.pageFailed") + ": " + contentType);
+      error.pageReason = translate("events.pageFailed") + " (invalid content-type)";
+      throw error;
+    }
+    let payload;
+    try {
+      payload = await response.json();
+    } catch {
+      const error = new Error(translate("events.pageFailed") + ": invalid JSON");
+      error.pageReason = translate("events.pageFailed") + " (invalid JSON)";
+      throw error;
+    }
+    if (!payload || typeof payload !== "object" || !Array.isArray(payload.items)) {
+      const error = new Error(translate("events.pageFailed") + ": invalid payload");
+      error.pageReason = translate("events.pageFailed") + " (invalid payload)";
+      throw error;
+    }
+    return payload;
   }
 
   function initializeEventState(model) {
@@ -8299,6 +8353,9 @@ function renderMarkdownInto(doc, host, source) {
       eventState.recycled = 0;
       eventState.loading = false;
       eventState.error = "";
+      eventState.pageError = "";
+      eventState.noMore = false;
+      eventState.pageFailureCount = 0;
       eventState.repo = model.repo;
       eventState.initialized = true;
       eventState.paged = false;
@@ -8743,7 +8800,8 @@ function renderMarkdownInto(doc, host, source) {
 
   function renderEventRows() {
     for (const child of [...(eventsList.children || [])]) {
-      if (String(child.className).split(/\s+/).includes("hive-events-initial")) {
+      const classes = String(child.className).split(/\s+/);
+      if (classes.includes("hive-events-initial") || classes.includes("hive-events-page-error")) {
         eventsList.removeChild(child);
       }
     }
@@ -8752,6 +8810,8 @@ function renderMarkdownInto(doc, host, source) {
       "|" + String(eventState.items.length) +
       "|" + String(eventState.recycled) +
       "|" + String(eventState.error ? 1 : 0) +
+      "|" + eventState.pageError +
+      "|" + String(eventState.noMore ? 1 : 0) +
       "|" + (eventState.items[0] ? eventState.items[0].ts : "") +
       "|" + (eventState.items[eventState.items.length - 1] ? eventState.items[eventState.items.length - 1].ts : "");
     if (signature === eventState.signature) return;
@@ -8800,10 +8860,29 @@ function renderMarkdownInto(doc, host, source) {
       cursor = entry.row;
     }
     restoreEventAnchor(anchor);
+    if (eventState.pageError) {
+      const errorRow = element(doc, "div", "hive-events-page-error");
+      setAttr(errorRow, "role", "status");
+      setAttr(errorRow, "title", eventState.pageError);
+      errorRow.appendChild(element(doc, "span", "hive-events-page-error-text", translate("events.pageFailed")));
+      const reason = eventState.pageError.startsWith(translate("events.pageFailed"))
+        ? eventState.pageError.slice(translate("events.pageFailed").length).trim()
+        : eventState.pageError;
+      if (reason) errorRow.appendChild(element(doc, "span", "hive-events-page-error-reason", reason));
+      const retry = element(doc, "button", "hive-btn hive-btn-ghost hive-events-page-retry", translate("events.retry"));
+      setAttr(retry, "type", "button");
+      retry.addEventListener("click", () => {
+        eventState.pageError = "";
+        eventState.signature = "";
+        void loadEventPage(false);
+      });
+      errorRow.appendChild(retry);
+      eventsList.appendChild(errorRow);
+    }
   }
 
   function maybeLoadEventPage() {
-    if (eventState.loading || !fetchImpl || !lastModel) return;
+    if (eventState.loading || eventState.pageError || eventState.noMore || !fetchImpl || !lastModel) return;
     if (eventState.items.length >= eventState.total) return;
     const list = eventsList;
     if (list.scrollHeight <= list.clientHeight) return;
@@ -8812,25 +8891,25 @@ function renderMarkdownInto(doc, host, source) {
 
   async function loadEventPage(reset) {
     if (eventState.loading || !fetchImpl || !lastModel) return;
+    if (!reset && eventState.pageError) return;
     eventState.loading = true;
-    eventState.error = "";
     eventState.paged = true;
-    const cursor = reset ? 0 : eventState.cursor;
+    const cursor = reset ? 0 : eventPageCursor(eventState.cursor);
     try {
       const response = await fetchImpl(eventPageUrl(cursor), {
         cache: "no-store",
         headers: { accept: "application/json" },
       });
-      if (!response || response.ok === false) throw new Error("events page failed");
-      const payload = await response.json();
-      const items = normalizeEvents(Array.isArray(payload && payload.items) ? payload.items : []);
-      const total = asCount(payload && payload.total, eventState.total);
-      const next = asCount(payload && payload.cursor, cursor + items.length);
+      const payload = await readEventPagePayload(response);
+      const items = normalizeEvents(payload.items);
+      const total = asCount(payload.total, eventState.total);
+      const next = asCount(payload.cursor, cursor + items.length);
+      const noMore = payload.hasMore === false || (payload.hasMore !== true && next >= total) || items.length === 0;
       if (reset) {
         eventState.items = items;
         eventState.recycled = 0;
         eventsList.scrollTop = 0;
-      } else {
+      } else if (items.length > 0) {
         eventState.items = eventState.items.concat(items);
         if (eventState.items.length > 5000) {
           const dropped = eventState.items.length - 5000;
@@ -8838,15 +8917,24 @@ function renderMarkdownInto(doc, host, source) {
           eventState.recycled += dropped;
         }
       }
-      eventState.cursor = next;
+      eventState.cursor = eventPageCursor(next);
       eventState.total = total;
+      eventState.noMore = noMore;
+      eventState.pageError = "";
+      eventState.pageFailureCount = 0;
       eventState.signature = "";
-      if (!destroyed && lastModel) renderEvents(lastModel);
+      if (!destroyed && lastModel) {
+        renderEventHeader(lastModel);
+        renderEventRows();
+      }
     } catch (error) {
-      eventState.error = translate("events.loadFailed");
-      reportError(error);
-      eventState.signature = "";
-      if (!destroyed && lastModel) renderEvents(lastModel);
+      if (!destroyed) {
+        eventState.pageError = asString(error && (error.pageReason || error.message)) || translate("events.pageFailed");
+        eventState.pageFailureCount += 1;
+        eventState.signature = "";
+        if (!destroyed && lastModel) renderEventRows();
+        reportError(error);
+      }
     } finally {
       eventState.loading = false;
     }
@@ -8945,6 +9033,9 @@ function renderMarkdownInto(doc, host, source) {
     eventState.expanded.clear();
     eventState.rowNodes.clear();
     eventState.kindCounts.clear();
+    eventState.pageError = "";
+    eventState.noMore = false;
+    eventState.pageFailureCount = 0;
     eventsList.scrollTop = 0;
     planTriggerButton = null;
     closeHelp(false);
@@ -9087,6 +9178,8 @@ function renderMarkdownInto(doc, host, source) {
       eventState.filter = "";
       eventState.recycled = 0;
       eventState.paged = false;
+      eventState.pageError = "";
+      eventState.noMore = payload.hasMore === false || eventState.cursor >= eventState.total;
       eventState.signature = "";
       hideEventSkeleton();
       if (!destroyed && lastModel) {

@@ -4572,3 +4572,63 @@ test("a non-JSON action response reports an unavailable API instead of crashing"
   assert.ok(!text.includes("Unexpected token"), "parse errors never reach the user");
   panel.destroy();
 });
+
+test("event pagination failures keep loaded rows and retry at the bottom", async () => {
+  const harness = createHarness();
+  const snapshot = createSnapshot();
+  const makeEvents = (start, count) => Array.from({ length: count }, (_, index) => ({
+    ts: new Date(Date.UTC(2026, 11, 4, 2, 0, start + index)).toISOString(),
+    kind: "task_add", actor: "dsh", task: "t-1",
+  }));
+  snapshot.events = makeEvents(0, 80);
+  snapshot.eventTotal = 160;
+  snapshot.eventKinds = [];
+  let pageCalls = 0;
+  let lastUrl = "";
+  let failMode = "http";
+  const fetch = async (url) => {
+    const textUrl = String(url);
+    if (textUrl.endsWith("/snapshot")) return response(snapshot);
+    if (textUrl.includes("/api/events?")) {
+      pageCalls += 1;
+      lastUrl = textUrl;
+      if (failMode === "http") {
+        return { ok: false, status: 500, headers: { get: () => "text/plain" }, text: async () => "server oops", json: async () => JSON.parse("server oops") };
+      }
+      return response({ ok: true, items: makeEvents(80, 80), total: 160, cursor: 160, hasMore: false });
+    }
+    if (textUrl.includes("/api/hive-runner")) throw new Error("no supervisor");
+    throw new Error("unexpected url: " + textUrl);
+  };
+  const panel = mount(harness.root, { fetch, intervalMs: 60000, t: (key) => messages.zh[key] ?? key });
+  await settle();
+  const list = byClass(harness.root, "hive-event-list")[0];
+  list.clientHeight = 200;
+  list.scrollHeight = 800;
+  list.scrollTop = 600;
+  list.dispatch("scroll");
+  await settle();
+  assert.equal(pageCalls, 1);
+  assert.ok(lastUrl.includes("cursor=80"), "the next page cursor is sent encoded");
+  assert.equal(byClass(harness.root, "hive-event").length, 80, "a page failure never clears loaded events");
+  assert.equal(byClass(harness.root, "hive-event-error").length, 0);
+  const errorRow = byClass(harness.root, "hive-events-page-error")[0];
+  assert.ok(errorRow, "the failed page shows a bottom error row");
+  assert.ok(collectText(errorRow).includes("更早的事件加载失败"));
+  assert.ok(collectText(errorRow).includes("重试"));
+  assert.ok(collectText(errorRow).includes("500"), "the HTTP status is explained");
+  list.dispatch("scroll");
+  await settle();
+  assert.equal(pageCalls, 1, "a persistent failure does not auto-retry on scroll");
+
+  failMode = "success";
+  byClass(harness.root, "hive-events-page-retry")[0].dispatch("click");
+  await settle();
+  assert.equal(pageCalls, 2);
+  assert.equal(byClass(harness.root, "hive-event").length, 160, "retry appends the missing page");
+  assert.equal(byClass(harness.root, "hive-events-page-error").length, 0);
+  list.dispatch("scroll");
+  await settle();
+  assert.equal(pageCalls, 2, "no-more data does not trigger another request");
+  panel.destroy();
+});

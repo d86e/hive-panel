@@ -1370,3 +1370,7 @@ dialog.hive-dialog .hive-dialog-body { flex: 1 1 auto; min-height: 0; overflow: 
 
 .hive-menu-selection { padding: 4px 9px 5px; border-bottom: 1px solid var(--hive-line-2); color: var(--hive-fg-faint); font-size: 10px; letter-spacing: 0; }
 
+.hive-events-page-error { display: flex; align-items: center; gap: 6px; padding: 6px 2px; color: var(--hive-danger); font-size: 10px; }
+.hive-events-page-error-reason { color: var(--hive-fg-faint); }
+.hive-events-page-retry { padding: 1px 6px; font-size: 10px; }
+
