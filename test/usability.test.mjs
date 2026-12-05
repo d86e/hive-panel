@@ -1170,6 +1170,51 @@ test("settings stay reachable while read-only but disable writes", async () => {
   panel.destroy();
 });
 
+test("opening and closing limits never writes; only a changed save posts once", async () => {
+  const harness = createHarness();
+  const snapshot = createSnapshot();
+  snapshot.repo = "/repo/a";
+  const status = {
+    repos: [{ repo: "/repo/a", state: "running", roles: [{ role: "coder", limit: 3 }, { role: "reviewer", limit: 2 }] }],
+  };
+  const calls = [];
+  const panel = mount(harness.root, {
+    fetch: async (url, init = {}) => {
+      const textUrl = String(url);
+      if (textUrl.includes("/api/hive-runner")) {
+        if (textUrl.includes("op=limits")) {
+          calls.push(JSON.parse(init.body || "{}"));
+          return response({ ok: true });
+        }
+        return response(status);
+      }
+      if (textUrl.endsWith("/snapshot")) return response(snapshot);
+      throw new Error("unexpected url: " + textUrl);
+    },
+    supervisorUrl: "/api/hive-runner",
+    intervalMs: 60000,
+  });
+  await settle();
+  byClass(harness.root, "hive-settings-trigger")[0].dispatch("click");
+  await settle();
+  assert.equal(calls.length, 0, "opening settings does not save");
+  byClass(harness.root, "hive-dialog-close")[0].dispatch("click");
+  await settle();
+  assert.equal(calls.length, 0, "closing settings does not save");
+
+  byClass(harness.root, "hive-settings-trigger")[0].dispatch("click");
+  const dialog = byClass(harness.root, "hive-dialog")[0];
+  buttonByText(dialog, "Save limits").dispatch("click");
+  await settle();
+  assert.equal(calls.length, 0, "save without changes does not write");
+  const inputs = byClass(harness.root, "hive-limits-input");
+  inputs[0].value = "20";
+  buttonByText(dialog, "Save limits").dispatch("click");
+  await settle();
+  assert.equal(calls.length, 1);
+  assert.deepEqual(calls[0], { repo: "/repo/a", roleLimits: { coder: 20 } });
+  panel.destroy();
+});
 test("agent concurrency settings reject limits outside 0-999 without posting", async () => {
   const harness = createHarness();
   const snapshot = createSnapshot();
