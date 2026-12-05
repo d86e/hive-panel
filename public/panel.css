@@ -1148,3 +1148,8 @@ dialog.hive-dialog .hive-dialog-body { flex: 1 1 auto; min-height: 0; overflow: 
 .hive-agents-technical-summary { color: var(--hive-fg-soft); font-size: 12px; line-height: 1.5; cursor: pointer; }
 .hive-agents-technical-json { max-height: 220px; margin-top: 8px; }
 
+.hive-supervisor-inline-sep { color: var(--hive-fg-faint); }
+.hive-supervisor-inline-state.is-normal::before { background: var(--hive-ok); }
+.hive-supervisor-inline-state.is-paused::before { background: var(--hive-warn); }
+.hive-supervisor-inline-state.is-unresponsive::before { background: var(--hive-fg-faint); }
+

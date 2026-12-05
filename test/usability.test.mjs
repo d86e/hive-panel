@@ -810,12 +810,13 @@ test("the header inlines the current repository supervisor state and resumes it"
   const harness = createHarness();
   const snapshot = createSnapshot();
   snapshot.repo = "/repo/b";
+  const fresh = new Date().toISOString();
   let status = {
     repos: [
-      { repo: "/repo/a", state: "running", running: 2 },
-      { repo: "/repo/b", state: "paused" },
-      { repo: "/repo/c", state: "backoff" },
-      { repo: "/repo/d", state: "idle" },
+      { repo: "/repo/a", state: "running", running: 2, lastCheckAt: fresh },
+      { repo: "/repo/b", state: "paused", lastCheckAt: fresh },
+      { repo: "/repo/c", state: "backoff", lastCheckAt: fresh },
+      { repo: "/repo/d", state: "idle", lastCheckAt: fresh },
     ],
   };
   let resumeBody = null;
@@ -842,7 +843,8 @@ test("the header inlines the current repository supervisor state and resumes it"
   assert.ok(inline);
   assert.ok(!inline.className.includes("is-hidden"));
   assert.ok(collectText(inline).includes("supervisor"));
-  assert.ok(collectText(inline).includes("paused"));
+  assert.ok(collectText(inline).includes("Paused"));
+  assert.equal(byClass(inline, "is-paused").length, 1);
   assert.equal(byClass(harness.root, "hive-supervisor").length, 0);
   assert.equal(byClass(harness.root, "hive-time").length, 0);
   const resume = buttonByText(inline, "resume");
@@ -854,7 +856,8 @@ test("the header inlines the current repository supervisor state and resumes it"
 
   assert.deepEqual(resumeBody, { repo: "/repo/b" });
   const updated = byClass(harness.root, "hive-supervisor-inline")[0];
-  assert.ok(collectText(updated).includes("idle"));
+  assert.ok(collectText(updated).includes("Normal"));
+  assert.equal(byClass(updated, "is-normal").length, 1);
   assert.ok(buttonByText(updated, "resume").className.includes("is-hidden"));
 
   panel.destroy();
@@ -876,7 +879,10 @@ test("a missing supervisor status hides the strip silently", async () => {
   });
   await settle();
 
-  assert.equal(byClass(harness.root, "hive-supervisor-inline")[0].className.includes("is-hidden"), true);
+  const inline = byClass(harness.root, "hive-supervisor-inline")[0];
+  assert.equal(inline.className.includes("is-hidden"), false);
+  assert.ok(collectText(inline).includes("Unresponsive"));
+  assert.equal(byClass(inline, "is-unresponsive").length, 1);
   assert.equal(byClass(harness.root, "hive-supervisor").length, 0);
   const gear = byClass(harness.root, "hive-settings-trigger")[0];
   assert.ok(gear);
@@ -1027,7 +1033,10 @@ test("a non-200 supervisor response hides the strip silently", async () => {
   });
   await settle();
 
-  assert.equal(byClass(harness.root, "hive-supervisor-inline")[0].className.includes("is-hidden"), true);
+  const inline = byClass(harness.root, "hive-supervisor-inline")[0];
+  assert.equal(inline.className.includes("is-hidden"), false);
+  assert.ok(collectText(inline).includes("Unresponsive"));
+  assert.equal(byClass(inline, "is-unresponsive").length, 1);
   assert.equal(byClass(harness.root, "hive-supervisor").length, 0);
   const gear = byClass(harness.root, "hive-settings-trigger")[0];
   assert.ok(gear);
@@ -1437,7 +1446,7 @@ test("the header inlines supervisor state and keeps the gear after the menu", as
   const harness = createHarness();
   const snapshot = createSnapshot();
   snapshot.repo = "/repo/a";
-  const status = { repos: [{ repo: "/repo/a", state: "running", running: 2 }] };
+  const status = { repos: [{ repo: "/repo/a", state: "running", running: 2, lastCheckAt: new Date().toISOString() }] };
   const panel = mount(harness.root, {
     fetch: async (url) => {
       const textUrl = String(url);
@@ -1454,7 +1463,8 @@ test("the header inlines supervisor state and keeps the gear after the menu", as
   assert.equal(byClass(harness.root, "hive-supervisor").length, 0);
   const inline = byClass(harness.root, "hive-supervisor-inline")[0];
   assert.ok(!inline.className.includes("is-hidden"));
-  assert.ok(collectText(inline).includes("running 2"));
+  assert.ok(collectText(inline).includes("Normal"));
+  assert.equal(byClass(inline, "is-normal").length, 1);
   const group = byClass(harness.root, "hive-action-group")[0];
   assert.ok(group.children[group.children.length - 1].className.includes("hive-settings-trigger"));
   assert.equal(byClass(harness.root, "hive-menu-trigger").length, 0);
@@ -2519,4 +2529,51 @@ test("a failed retry stays open and maps not-failed errors", async () => {
   assert.equal(retry.disabled, false);
   assert.equal(collectText(byClass(dialog, "hive-dialog-foot")[0]).includes("处理中"), false);
   panel.destroy();
+});
+
+test("supervisor heartbeat drives normal and unresponsive semantics", async () => {
+  async function mountSupervisor(lastCheckAt) {
+    const harness = createHarness();
+    const snapshot = createSnapshot();
+    snapshot.repo = "/repo/a";
+    const status = {
+      repos: [{
+        repo: "/repo/a",
+        state: "running",
+        running: 2,
+        lastCheckAt,
+        backlog: { queued: 4 },
+        lastError: "boom",
+      }],
+    };
+    const panel = mount(harness.root, {
+      fetch: async (url) => {
+        const textUrl = String(url);
+        if (textUrl.includes("/api/hive-runner")) return response(status);
+        if (textUrl.endsWith("/snapshot")) return response(snapshot);
+        throw new Error("unexpected url: " + textUrl);
+      },
+      intervalMs: 60000,
+    });
+    await settle();
+    return { harness, panel };
+  }
+
+  const fresh = await mountSupervisor(new Date().toISOString());
+  let inline = byClass(fresh.harness.root, "hive-supervisor-inline")[0];
+  assert.ok(collectText(inline).includes("Normal"));
+  assert.equal(byClass(inline, "is-normal").length, 1);
+  const label = collectText(inline);
+  assert.equal(/idle|backoff|running/i.test(label), false, "the visible label only uses semantic words");
+  assert.ok(inline.attributes.title.includes("Last check"));
+  assert.ok(inline.attributes.title.includes("Running 2"));
+  assert.ok(inline.attributes.title.includes("Queued 4"));
+  assert.ok(inline.attributes.title.includes("Last error: boom"));
+  fresh.panel.destroy();
+
+  const stale = await mountSupervisor(new Date(Date.now() - 120_000).toISOString());
+  inline = byClass(stale.harness.root, "hive-supervisor-inline")[0];
+  assert.ok(collectText(inline).includes("Unresponsive"));
+  assert.equal(byClass(inline, "is-unresponsive").length, 1);
+  stale.panel.destroy();
 });

@@ -2033,6 +2033,10 @@ dialog.hive-dialog .hive-dialog-body { flex: 1 1 auto; min-height: 0; overflow: 
 .hive-agents-technical { border-top: 1px solid var(--hive-line-2); padding-top: 8px; }
 .hive-agents-technical-summary { color: var(--hive-fg-soft); font-size: 12px; line-height: 1.5; cursor: pointer; }
 .hive-agents-technical-json { max-height: 220px; margin-top: 8px; }
+.hive-supervisor-inline-sep { color: var(--hive-fg-faint); }
+.hive-supervisor-inline-state.is-normal::before { background: var(--hive-ok); }
+.hive-supervisor-inline-state.is-paused::before { background: var(--hive-warn); }
+.hive-supervisor-inline-state.is-unresponsive::before { background: var(--hive-fg-faint); }
 `;
 
 const LANE_LABEL_KEYS = Object.freeze({
@@ -2134,7 +2138,14 @@ export const messages = Object.freeze({
     "supervisor.runningCount": "running {count}",
     "supervisor.idle": "idle",
     "supervisor.backoff": "backoff",
-    "supervisor.paused": "paused",
+    "supervisor.paused": "Paused",
+    "supervisor.normal": "Normal",
+    "supervisor.unresponsive": "Unresponsive",
+    "supervisor.noData": "No supervisor data",
+    "supervisor.lastCheck": "Last check {seconds}s ago",
+    "supervisor.tooltipRunning": "Running {count}",
+    "supervisor.tooltipQueued": "Queued {count}",
+    "supervisor.tooltipError": "Last error: {error}",
     "supervisor.resume": "resume",
     "supervisor.resumeAria": "Resume the supervisor for {repo}",
     "supervisor.resumeFailed": "Could not resume the supervisor",
@@ -2389,6 +2400,13 @@ export const messages = Object.freeze({
     "supervisor.idle": "空闲",
     "supervisor.backoff": "退避",
     "supervisor.paused": "已暂停",
+    "supervisor.normal": "正常",
+    "supervisor.unresponsive": "未响应",
+    "supervisor.noData": "无监督器数据",
+    "supervisor.lastCheck": "最近一次检查 {seconds} 秒前",
+    "supervisor.tooltipRunning": "运行中 {count} 个",
+    "supervisor.tooltipQueued": "待办 {count} 个",
+    "supervisor.tooltipError": "最近错误：{error}",
     "supervisor.resume": "恢复",
     "supervisor.resumeAria": "恢复 {repo} 的 supervisor",
     "supervisor.resumeFailed": "恢复 supervisor 失败",
@@ -3093,13 +3111,40 @@ function normalizeSupervisorStatus(payload) {
       supervisorCount(source.agents) ??
       supervisorCount(source.inflight) ??
       supervisorCount(source.count);
+    const roleRows = normalizeSupervisorRoles(source);
+    let queued = isRecord(source.backlog) ? supervisorCount(source.backlog.queued) : null;
+    if (queued === null) {
+      let total = 0;
+      let found = false;
+      for (const role of roleRows) {
+        if (supervisorNumber(role.queued) !== null) {
+          total += supervisorNumber(role.queued);
+          found = true;
+        }
+      }
+      queued = found ? total : null;
+    }
+    const lastError = asString(
+      source.lastError || source.environmentError || source.limitsError,
+    );
+    const lastCheckAt = asString(source.lastCheckAt || source.last_check_at);
     let state = "idle";
     if (paused) state = "paused";
     else if (source.backoff === true || /backoff|back-off|retry|delay|wait/.test(rawState)) state = "backoff";
     else if (/run|active|busy|working/.test(rawState)) state = "running";
     else if (/idle|ready|free/.test(rawState)) state = "idle";
     else if (running !== null && running > 0) state = "running";
-    rows.set(repo, { repo, state, running, roles: normalizeSupervisorRoles(source), workers: normalizeSupervisorWorkers(source) });
+    rows.set(repo, {
+      repo,
+      state,
+      paused,
+      running,
+      queued,
+      lastCheckAt,
+      lastError,
+      roles: roleRows,
+      workers: normalizeSupervisorWorkers(source),
+    });
   }
   return [...rows.values()].sort((left, right) => left.repo.localeCompare(right.repo));
 }
@@ -3635,6 +3680,7 @@ export function mount(root, options = {}) {
   const supervisorInline = element(doc, "span", "hive-supervisor-inline is-hidden");
   setAttr(supervisorInline, "aria-label", translate("supervisor.aria"));
   const supervisorInlineLabel = element(doc, "span", "hive-supervisor-inline-label", translate("supervisor.label"));
+  const supervisorInlineSep = element(doc, "span", "hive-supervisor-inline-sep", "·");
   const supervisorInlineState = element(doc, "span", "hive-supervisor-inline-state", "");
   const supervisorInlineResume = element(doc, "button", "hive-btn hive-supervisor-inline-resume is-hidden", translate("supervisor.resume"));
   setAttr(supervisorInlineResume, "type", "button");
@@ -3642,6 +3688,7 @@ export function mount(root, options = {}) {
     if (supervisorInlineRow) void resumeSupervisor(supervisorInlineRow, supervisorInlineResume);
   });
   supervisorInline.appendChild(supervisorInlineLabel);
+  supervisorInline.appendChild(supervisorInlineSep);
   supervisorInline.appendChild(supervisorInlineState);
   supervisorInline.appendChild(supervisorInlineResume);
   bar.appendChild(supervisorInline);
@@ -5963,36 +6010,58 @@ export function mount(root, options = {}) {
     supervisorInlineState.className = "hive-supervisor-inline-state";
     supervisorInlineState.textContent = "";
     supervisorInlineResume.className = "hive-btn hive-supervisor-inline-resume is-hidden";
-    setAttr(supervisorInline, "aria-label", translate("supervisor.aria"));
     supervisorInlineLabel.textContent = translate("supervisor.label");
-    if (!lastModel || !Array.isArray(supervisorData) || supervisorData.length === 0) return;
-    const row = supervisorData.find((entry) => entry.repo === lastModel.repo);
-    if (!row) return;
+    supervisorInlineSep.textContent = "·";
+    if (!lastModel) return;
 
-    supervisorInlineRow = row;
+    const row = Array.isArray(supervisorData)
+      ? supervisorData.find((entry) => entry.repo === lastModel.repo)
+      : null;
+    const now = Date.now();
+    const lastCheck = row ? parseDate(row.lastCheckAt) : null;
+    const fresh = lastCheck !== null && now - lastCheck.getTime() <= 90_000;
+    const paused = Boolean(row && (row.paused === true || row.state === "paused"));
+    const status = paused ? "paused" : fresh ? "normal" : "unresponsive";
+    const label =
+      status === "normal"
+        ? translate("supervisor.normal")
+        : status === "paused"
+          ? translate("supervisor.paused")
+          : translate("supervisor.unresponsive");
+
     supervisorInline.className = "hive-supervisor-inline";
-    let stateLabel = translate("supervisor.idle");
-    if (row.state === "running") {
-      stateLabel =
-        row.running === null || row.running === undefined
-          ? translate("supervisor.running")
-          : translate("supervisor.runningCount").replace("{count}", String(row.running));
-    } else if (row.state === "backoff") {
-      stateLabel = translate("supervisor.backoff");
-    } else if (row.state === "paused") {
-      stateLabel = translate("supervisor.paused");
-    }
-    supervisorInlineState.className = "hive-supervisor-inline-state is-" + row.state;
-    supervisorInlineState.textContent = stateLabel;
+    supervisorInlineRow = row || null;
+    supervisorInlineState.className = "hive-supervisor-inline-state is-" + status;
+    supervisorInlineState.textContent = label;
 
-    if (row.state === "paused") {
+    const details = [];
+    if (lastCheck) {
+      details.push(
+        translate("supervisor.lastCheck").replace(
+          "{seconds}",
+          String(Math.max(0, Math.floor((now - lastCheck.getTime()) / 1000))),
+        ),
+      );
+    } else {
+      details.push(translate("supervisor.noData"));
+    }
+    const running = row ? supervisorWorkerCount(row) : null;
+    details.push(translate("supervisor.tooltipRunning").replace("{count}", String(running === null ? 0 : running)));
+    details.push(translate("supervisor.tooltipQueued").replace("{count}", String(row && row.queued !== null && row.queued !== undefined ? row.queued : 0)));
+    if (row && row.lastError) {
+      details.push(translate("supervisor.tooltipError").replace("{error}", asString(row.lastError)));
+    }
+    const tooltip = details.join(" · ");
+    setAttr(supervisorInline, "title", tooltip);
+    setAttr(supervisorInline, "aria-label", tooltip);
+
+    if (paused && row) {
       const aria = translate("supervisor.resumeAria").replace("{repo}", row.repo);
       supervisorInlineResume.className = "hive-btn hive-supervisor-inline-resume";
       setAttr(supervisorInlineResume, "title", aria);
       setAttr(supervisorInlineResume, "aria-label", aria);
     }
   }
-
   function setSupervisorData(rows) {
     supervisorData = Array.isArray(rows) ? rows : [];
     renderSupervisor();
