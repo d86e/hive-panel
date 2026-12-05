@@ -2855,3 +2855,42 @@ test("a task without dependencies omits the block", async () => {
   assert.equal(byClass(harness.root, "hive-deps").length, 0);
   panel.destroy();
 });
+
+test("dialog sections share one heading, hint, surface and fold interaction", async () => {
+  const harness = createHarness();
+  const snapshot = createSnapshot();
+  snapshot.tasks = [
+    { id: "t-0", title: "Root", state: "done", role: "coder", owner: "", scope: [], after: [], reason: "" },
+    { id: "t-1", title: "First task", state: "pending", role: "coder", owner: "", scope: ["src/a.js"], after: ["t-0"], reason: "" },
+    { id: "t-2", title: "Second task", state: "claimed", role: "tester", owner: "w1", scope: [], after: ["t-1"], reason: "" },
+  ];
+  const panel = mount(harness.root, {
+    fetch: snapshotFetch(snapshot, async () => ({ ok: true, json: async () => ({ ok: true, stdout: "", stderr: "" }) })),
+    intervalMs: 60000,
+  });
+  await settle();
+  const first = byClass(harness.root, "hive-card").find((card) => collectText(card).includes("First task"));
+  first.dispatch("click");
+  await settle();
+  const dialog = byClass(harness.root, "hive-card-dialog")[0];
+  const sections = byClass(dialog, "hive-section");
+  assert.ok(sections.length >= 3);
+  for (const section of sections) {
+    assert.equal(byClass(section, "hive-section-title").length, 1);
+    assert.equal(byClass(section, "hive-section-content").length, 1);
+    assert.ok(byClass(section, "hive-section-head").length === 1);
+  }
+  assert.equal(collectText(byClass(dialog, "hive-scope-block")[0]).includes("Directories/files this task changes."), true);
+  const style = harness.doc.querySelector("style[data-hive-panel-overlays]");
+  for (const rule of ["font-size: 14px", "font-size: 12px", "border-radius: var(--hive-radius-md)", "margin: 0 0 12px"]) {
+    assert.ok(style.textContent.includes(rule), "missing section rule " + rule);
+  }
+  const head = byClass(dialog, "hive-section-head")[0];
+  const body = byClass(dialog, "hive-section-body")[0];
+  head.dispatch("click");
+  assert.equal(body.className.includes("is-hidden"), true);
+  assert.equal(head.attributes["aria-expanded"], "false");
+  head.dispatch("click");
+  assert.equal(body.className.includes("is-hidden"), false);
+  panel.destroy();
+});

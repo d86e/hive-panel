@@ -2083,6 +2083,22 @@ dialog.hive-dialog .hive-dialog-body { flex: 1 1 auto; min-height: 0; overflow: 
 .hive-dep-status.is-pending { color: var(--hive-fg-faint); }
 .hive-dep-status.is-claimed { color: var(--hive-accent); }
 .hive-dep-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* Reusable dialog sections: one heading, optional hint, and one inset surface. */
+.hive-section { display: block; margin: 0 0 12px; }
+.hive-section:last-child { margin-bottom: 0; }
+.hive-card-run,
+.hive-scope-block,
+.hive-deps { display: block; margin: 0 0 12px; }
+.hive-section-head { display: flex; align-items: flex-start; gap: 8px; width: 100%; padding: 0; border: 0; background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.hive-section-heading { flex: 1 1 auto; min-width: 0; }
+.hive-section-title { margin: 0; color: var(--hive-fg); font-size: 14px; font-weight: 650; line-height: 1.5; }
+.hive-section-hint { margin-top: 2px; color: var(--hive-fg-faint); font-size: 12px; line-height: 1.5; }
+.hive-section-caret { flex: 0 0 auto; padding-top: 2px; color: var(--hive-fg-faint); font-size: 11px; line-height: 1.5; }
+.hive-section-body { margin-top: 7px; }
+.hive-section-body.is-hidden { display: none; }
+.hive-section-content { padding: 10px; border: 1px solid var(--hive-line); border-radius: var(--hive-radius-md); background: var(--hive-bg-layer-1); }
+.hive-section-content > :first-child { margin-top: 0; }
+.hive-section-content > :last-child { margin-bottom: 0; }
 `;
 
 const LANE_LABEL_KEYS = Object.freeze({
@@ -2178,6 +2194,7 @@ export const messages = Object.freeze({
     "drawer.lastRun": "Last run",
     "drawer.noOutput": "(no output)",
     "drawer.scopeTitle": "Work scope",
+    "drawer.dependenciesTitle": "Dependencies",
     "drawer.dependsOn": "Depends on",
     "drawer.requiredBy": "Required by",
     "drawer.scopeHint": "Directories/files this task changes.",
@@ -2455,6 +2472,7 @@ export const messages = Object.freeze({
     "drawer.lastRun": "最近一次执行",
     "drawer.noOutput": "（无输出）",
     "drawer.scopeTitle": "工作范围",
+    "drawer.dependenciesTitle": "依赖",
     "drawer.dependsOn": "依赖",
     "drawer.requiredBy": "被依赖",
     "drawer.scopeHint": "这个任务改动的目录/文件",
@@ -5739,16 +5757,57 @@ function renderMarkdownInto(doc, host, source) {
   flushParagraph();
 }
 
+  function createSection(options = {}) {
+    const section = element(doc, "section", "hive-section" + (options.className ? " " + options.className : ""));
+    const head = element(doc, "button", "hive-section-head");
+    setAttr(head, "type", "button");
+    setAttr(head, "aria-expanded", "true");
+    const heading = element(doc, "div", "hive-section-heading");
+    const title = element(
+      doc,
+      "h3",
+      "hive-section-title" + (options.titleClass ? " " + options.titleClass : ""),
+      options.title || "",
+    );
+    heading.appendChild(title);
+    if (options.hint) heading.appendChild(element(doc, "div", "hive-section-hint", options.hint));
+    const caret = element(doc, "span", "hive-section-caret", "▾");
+    setAttr(caret, "aria-hidden", "true");
+    head.appendChild(heading);
+    head.appendChild(caret);
+    const headLabel = options.hint ? options.title + " — " + options.hint : options.title;
+    setAttr(head, "title", headLabel);
+    setAttr(head, "aria-label", headLabel);
+    const body = element(doc, "div", "hive-section-body");
+    const content = element(doc, "div", "hive-section-content");
+    body.appendChild(content);
+    section.appendChild(head);
+    section.appendChild(body);
+    let collapsed = false;
+    head.addEventListener("click", () => {
+      collapsed = !collapsed;
+      body.className = "hive-section-body" + (collapsed ? " is-hidden" : "");
+      caret.textContent = collapsed ? "▸" : "▾";
+      setAttr(head, "aria-expanded", collapsed ? "false" : "true");
+    });
+    return { section, content, title, head };
+  }
+
   function buildRunSection(run, actionHost) {
-    const section = element(doc, "div", "hive-card-run");
+    const part = createSection({
+      title: translate("drawer.lastRun"),
+      className: "hive-card-run",
+      titleClass: "hive-card-run-title",
+    });
+    const section = part.section;
+    const content = part.content;
     const addAction = (node) => {
       if (Array.isArray(actionHost)) actionHost.push(node);
       else if (actionHost && typeof actionHost.appendChild === "function") actionHost.appendChild(node);
       else section.appendChild(node);
     };
-    section.appendChild(element(doc, "div", "hive-card-run-title", translate("drawer.lastRun")));
     if (!run) {
-      section.appendChild(element(doc, "div", "hive-note hive-card-run-empty", translate("drawer.noRuns")));
+      content.appendChild(element(doc, "div", "hive-note hive-card-run-empty", translate("drawer.noRuns")));
       return section;
     }
     const started = formatRunStamp(run.startedAt);
@@ -5759,7 +5818,7 @@ function renderMarkdownInto(doc, host, source) {
     const metaPartsText = metaParts.filter(Boolean).join(" · ");
     const meta = element(doc, "div", "hive-card-run-meta", metaPartsText);
     setAttr(meta, "title", metaPartsText);
-    section.appendChild(meta);
+    content.appendChild(meta);
     // Consensus announcements: the other agents that announced the same paths. Invalid
     // entries are dropped by normalizeLastRun, duplicates collapse to one name,
     // and no overlapping writer means no row at all.
@@ -5772,7 +5831,7 @@ function renderMarkdownInto(doc, host, source) {
       const overlapsLabel = translate("drawer.runOverlaps");
       // The zh dictionary copy uses the full-width colon elsewhere in the panel.
       const separator = /[\u4e00-\u9fff]/.test(overlapsLabel) ? "：" : ": ";
-      section.appendChild(
+      content.appendChild(
         element(doc, "div", "hive-card-run-meta", overlapsLabel + separator + writers.join(", ")),
       );
     }
@@ -5783,7 +5842,7 @@ function renderMarkdownInto(doc, host, source) {
       lessonCount > 0
         ? translate("drawer.runLessons").replace("{count}", String(lessonCount))
         : translate("drawer.runNoLessons");
-    section.appendChild(element(doc, "div", "hive-card-run-meta", lessonsText));
+    content.appendChild(element(doc, "div", "hive-card-run-meta", lessonsText));
     const output = element(doc, "div", "hive-card-run-output hive-markdown");
     const outputText = asString(run.output);
     if (outputText.trim() === "") {
@@ -5791,7 +5850,7 @@ function renderMarkdownInto(doc, host, source) {
     } else {
       renderMarkdownInto(doc, output, outputText);
     }
-    section.appendChild(output);
+    content.appendChild(output);
     const foot = element(doc, "div", "hive-card-run-foot");
     const copy = element(doc, "button", "hive-btn hive-btn-ghost hive-card-run-copy", translate("drawer.copyOutput"));
     setAttr(copy, "type", "button");
@@ -5842,7 +5901,12 @@ function renderMarkdownInto(doc, host, source) {
     );
     if (dependsOn.length === 0 && requiredBy.length === 0) return;
 
-    const block = element(doc, "div", "hive-deps");
+    const part = createSection({
+      title: translate("drawer.dependenciesTitle"),
+      className: "hive-deps",
+    });
+    const block = part.section;
+    const content = part.content;
     const addRow = (label, list) => {
       if (list.length === 0) return;
       const row = element(doc, "div", "hive-dep-row");
@@ -5871,11 +5935,11 @@ function renderMarkdownInto(doc, host, source) {
         items.appendChild(button);
       }
       row.appendChild(items);
-      block.appendChild(row);
+      content.appendChild(row);
     };
     addRow(translate("drawer.dependsOn"), dependsOn);
     addRow(translate("drawer.requiredBy"), requiredBy);
-    if (block.children.length > 0) body.appendChild(block);
+    if (content.children.length > 0) body.appendChild(block);
   }
 
   function openDrawer(card, lane, trigger) {
@@ -5914,9 +5978,13 @@ function renderMarkdownInto(doc, host, source) {
 
     const body = element(doc, "div", "hive-dialog-body hive-card-body");
     if (Array.isArray(card.scope) && card.scope.length > 0) {
-      const scopeBlock = element(doc, "div", "hive-scope-block");
-      scopeBlock.appendChild(element(doc, "div", "hive-scope-title", translate("drawer.scopeTitle")));
-      scopeBlock.appendChild(element(doc, "div", "hive-scope-hint", translate("drawer.scopeHint")));
+      const scopePart = createSection({
+        title: translate("drawer.scopeTitle"),
+        hint: translate("drawer.scopeHint"),
+        className: "hive-scope-block",
+        titleClass: "hive-scope-title",
+      });
+      const scopeBlock = scopePart.section;
       const scopeList = element(doc, "div", "hive-scope-list");
       const scopes = card.scope.filter((scope) => asString(scope) !== "");
       const visibleScopes = scopes.slice(0, 5);
@@ -5934,6 +6002,8 @@ function renderMarkdownInto(doc, host, source) {
           translate("drawer.scopeMore").replace("{count}", String(hiddenScopes.length)),
         );
         setAttr(more, "type", "button");
+        setAttr(more, "title", translate("drawer.scopeMore").replace("{count}", String(hiddenScopes.length)));
+        setAttr(more, "aria-label", translate("drawer.scopeMore").replace("{count}", String(hiddenScopes.length)));
         more.addEventListener("click", () => {
           for (const scope of hiddenScopes) {
             const path = element(doc, "code", "hive-scope-path", asString(scope));
@@ -5944,7 +6014,7 @@ function renderMarkdownInto(doc, host, source) {
         });
         scopeList.appendChild(more);
       }
-      scopeBlock.appendChild(scopeList);
+      scopePart.content.appendChild(scopeList);
       body.appendChild(scopeBlock);
     }
 

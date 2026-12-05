@@ -1203,3 +1203,20 @@ dialog.hive-dialog .hive-dialog-body { flex: 1 1 auto; min-height: 0; overflow: 
 .hive-dep-status.is-claimed { color: var(--hive-accent); }
 .hive-dep-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
+/* Reusable dialog sections: one heading, optional hint, and one inset surface. */
+.hive-section { display: block; margin: 0 0 12px; }
+.hive-section:last-child { margin-bottom: 0; }
+.hive-card-run,
+.hive-scope-block,
+.hive-deps { display: block; margin: 0 0 12px; }
+.hive-section-head { display: flex; align-items: flex-start; gap: 8px; width: 100%; padding: 0; border: 0; background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.hive-section-heading { flex: 1 1 auto; min-width: 0; }
+.hive-section-title { margin: 0; color: var(--hive-fg); font-size: 14px; font-weight: 650; line-height: 1.5; }
+.hive-section-hint { margin-top: 2px; color: var(--hive-fg-faint); font-size: 12px; line-height: 1.5; }
+.hive-section-caret { flex: 0 0 auto; padding-top: 2px; color: var(--hive-fg-faint); font-size: 11px; line-height: 1.5; }
+.hive-section-body { margin-top: 7px; }
+.hive-section-body.is-hidden { display: none; }
+.hive-section-content { padding: 10px; border: 1px solid var(--hive-line); border-radius: var(--hive-radius-md); background: var(--hive-bg-layer-1); }
+.hive-section-content > :first-child { margin-top: 0; }
+.hive-section-content > :last-child { margin-bottom: 0; }
+
