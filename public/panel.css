@@ -1298,3 +1298,14 @@ dialog.hive-dialog .hive-dialog-body { flex: 1 1 auto; min-height: 0; overflow: 
 .hive-lane-recycle-text { min-width: 0; overflow-wrap: anywhere; }
 .hive-lane-recycle-reload { flex: 0 0 auto; padding: 1px 5px; font-size: 10px; }
 
+/* Native card dialog: centered, animated once on open, never on content refresh. */
+.hive-card-dialog { animation: none; }
+.hive-card-dialog.is-entering { animation: hive-card-dialog-in 150ms ease-out; }
+@keyframes hive-card-dialog-in {
+  from { opacity: 0.4; transform: translateY(4px) scale(0.99); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .hive-card-dialog.is-entering { animation: none; }
+}
+

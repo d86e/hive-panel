@@ -2120,6 +2120,16 @@ dialog.hive-dialog .hive-dialog-body { flex: 1 1 auto; min-height: 0; overflow: 
 .hive-lane-recycle.is-hidden { display: none; }
 .hive-lane-recycle-text { min-width: 0; overflow-wrap: anywhere; }
 .hive-lane-recycle-reload { flex: 0 0 auto; padding: 1px 5px; font-size: 10px; }
+/* Native card dialog: centered, animated once on open, never on content refresh. */
+.hive-card-dialog { animation: none; }
+.hive-card-dialog.is-entering { animation: hive-card-dialog-in 150ms ease-out; }
+@keyframes hive-card-dialog-in {
+  from { opacity: 0.4; transform: translateY(4px) scale(0.99); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .hive-card-dialog.is-entering { animation: none; }
+}
 `;
 
 const LANE_LABEL_KEYS = Object.freeze({
@@ -6278,21 +6288,13 @@ function renderMarkdownInto(doc, host, source) {
     }
   }
 
-  function openDrawer(card, lane, trigger) {
-    closeHelp(false);
-    closePlanDialog(false);
-    closeAddDialog(false);
-    closeDrawer(false);
-    drawerTrigger = trigger || null;
-
+  function renderDrawerContent(dialog, card, lane) {
     const title = card.title || translate("card.untitled");
     const id = card.id || translate("card.noId");
     const role = asString(card.role) || "—";
     const status = laneLabel(lane);
     const ariaLabel = translate("drawer.cardAria") + " " + (card.title || card.id || translate("card.untitled"));
-
-    const dialog = element(doc, "dialog", "hive-dialog hive-card-dialog hive-drawer");
-    bindDialogDismiss(dialog, () => closeDrawer());
+    clearNode(dialog);
     setAttr(dialog, "role", "dialog");
     setAttr(dialog, "aria-modal", "true");
     setAttr(dialog, "aria-label", ariaLabel);
@@ -6388,8 +6390,6 @@ function renderMarkdownInto(doc, host, source) {
           translate(action.labelKey),
         );
         setAttr(button, "type", "button");
-        // The panel never sends --force, so a claimed card's delete control is
-        // rendered but disabled, with the release/reopen reason in its title.
         const hint = destructive && claimed ? translate("drawer.removeClaimed") : translate(action.helpKey);
         setAttr(button, "title", hint);
         setAttr(button, "aria-label", hint);
@@ -6410,7 +6410,31 @@ function renderMarkdownInto(doc, host, source) {
       }
       dialog.appendChild(foot);
     }
+    return closeButton;
+  }
 
+  function openDrawer(card, lane, trigger) {
+    if (
+      drawerNode &&
+      drawerState &&
+      drawerState.kind === "card" &&
+      drawerState.card &&
+      card.id &&
+      drawerState.card.id === card.id
+    ) {
+      renderDrawerContent(drawerNode, card, lane);
+      drawerState = { kind: "card", card, lane };
+      return;
+    }
+    closeHelp(false);
+    closePlanDialog(false);
+    closeAddDialog(false);
+    closeDrawer(false);
+    drawerTrigger = trigger || null;
+
+    const dialog = element(doc, "dialog", "hive-dialog hive-card-dialog hive-drawer is-entering");
+    bindDialogDismiss(dialog, () => closeDrawer());
+    const closeButton = renderDrawerContent(dialog, card, lane);
     showModalDialog(dialog);
     drawerNode = dialog;
     drawerState = { kind: "card", card, lane };
@@ -7654,9 +7678,12 @@ function renderMarkdownInto(doc, host, source) {
     }
     const state = drawerState;
     if (state) {
-      closeDrawer();
-      if (state.kind === "agent") openAgentDrawer(state.agent);
-      else openDrawer(state.card, state.lane);
+      if (state.kind === "card") {
+        openDrawer(state.card, state.lane);
+      } else {
+        closeDrawer();
+        openAgentDrawer(state.agent);
+      }
     }
     if (helpWasOpen) openHelp();
   }
@@ -7699,6 +7726,15 @@ function renderMarkdownInto(doc, host, source) {
     if (helpOpen && helpSignature !== helpSignatureOf(model)) {
       closeHelp(false);
       openHelp();
+    }
+    if (
+      drawerState &&
+      drawerState.kind === "card" &&
+      !drawerActionBusy &&
+      Array.isArray(model.taskList)
+    ) {
+      const updated = model.taskList.find((task) => task.id === drawerState.card.id);
+      if (updated) openDrawer(updated, updated.state || drawerState.lane);
     }
     finishLoading();
     return model;

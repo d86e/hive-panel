@@ -3396,3 +3396,41 @@ test("a 50k lane keeps bounded DOM data and recycles old pages", async () => {
   assert.equal(byClass(reloadedLane, "hive-lane-recycle")[0].className.includes("is-hidden"), true);
   panel.destroy();
 });
+
+test("a task detail dialog is a single reused instance", async () => {
+  const harness = createHarness();
+  const snapshot = createSnapshot();
+  const panel = mount(harness.root, {
+    fetch: async (url) => {
+      const textUrl = String(url);
+      if (textUrl.endsWith("/snapshot")) return response(snapshot);
+      if (textUrl.startsWith("/api/tasks/")) return response({ ok: true, task: snapshot.tasks[0] });
+      throw new Error("unexpected url: " + textUrl);
+    },
+    intervalMs: 60000,
+  });
+  await settle();
+  const card = byClass(harness.root, "hive-card").find((node) => collectText(node).includes("First task"));
+  card.dispatch("click");
+  card.dispatch("click");
+  await settle();
+  let dialogs = byClass(harness.root, "hive-card-dialog");
+  assert.equal(dialogs.length, 1, "rapid clicks keep one dialog instance");
+  const dialog = dialogs[0];
+  assert.equal(dialog.className.includes("is-entering"), true);
+  assert.equal(byClass(harness.root, "is-entering").length, 1);
+
+  const refreshed = createSnapshot();
+  refreshed.tasks[0].title = "Updated title";
+  panel.setSnapshot(refreshed);
+  await settle();
+  dialogs = byClass(harness.root, "hive-card-dialog");
+  assert.equal(dialogs.length, 1, "snapshot refresh does not create a second dialog");
+  assert.equal(dialogs[0], dialog, "snapshot refresh reuses the dialog node");
+  assert.equal(byClass(dialogs[0], "hive-dialog-title")[0].textContent, "Updated title");
+  assert.equal(byClass(harness.root, "is-entering").length, 1, "the enter animation class is not replayed");
+
+  byClass(dialog, "hive-dialog-close")[0].dispatch("click");
+  assert.equal(byClass(harness.root, "hive-card-dialog").length, 0, "closing removes the node");
+  panel.destroy();
+});
