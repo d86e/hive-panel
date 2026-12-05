@@ -15,6 +15,10 @@
 - The full panel suite passes, covering first-frame lanes, the paged/filtered events
   strip, wheel chaining and the single dialog instance.
 
+### Published
+
+- npm: `@d86e/hive-panel@1.0.15` on 2026-12-05.
+
 ## [1.0.14] - 2026-12-05
 
 ### Changed
