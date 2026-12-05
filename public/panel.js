@@ -2297,6 +2297,9 @@ export const messages = Object.freeze({
     "toast.dismiss": "Dismiss",
     "toast.planWritten": "Tasks written",
     "toast.taskRemoved": "Task deleted",
+    "action.busy": "Working…",
+    "action.retryNotFailed": "The task is no longer failed; it may have been requeued.",
+    "toast.retryQueued": "Task requeued",
     "toast.pickupHint": "The supervisor will pick them up automatically.",
   }),
   zh: Object.freeze({
@@ -2548,6 +2551,9 @@ export const messages = Object.freeze({
     "toast.dismiss": "关闭",
     "toast.planWritten": "任务已写入",
     "toast.taskRemoved": "任务已删除",
+    "action.busy": "处理中…",
+    "action.retryNotFailed": "任务已不在失败状态，可能已被重新派发",
+    "toast.retryQueued": "已重新入队",
     "toast.pickupHint": "supervisor 会自动接任务。",
   }),
 });
@@ -3565,6 +3571,8 @@ export function mount(root, options = {}) {
   let drawerNode = null;
   let drawerState = null;
   let drawerTrigger = null;
+  let drawerActionBusy = false;
+  let drawerActionButtons = [];
   let unsubscribeLocale = null;
   let statusKey = null;
   let statusKind = "info";
@@ -5193,6 +5201,8 @@ export function mount(root, options = {}) {
     }
     drawerNode = null;
     drawerState = null;
+    drawerActionBusy = false;
+    drawerActionButtons = [];
     if (typeof doc.removeEventListener === "function") {
       doc.removeEventListener("keydown", onDrawerKeydown);
     }
@@ -5495,6 +5505,8 @@ export function mount(root, options = {}) {
         ),
       );
     }
+    drawerActionBusy = false;
+    drawerActionButtons = [];
     if (runActions.length > 0 || actions.length > 0) {
       const foot = element(doc, "div", "hive-dialog-foot hive-card-actions");
       setAttr(foot, "aria-label", translate("drawer.cardActions"));
@@ -5518,8 +5530,14 @@ export function mount(root, options = {}) {
           button.disabled = true;
           setAttr(button, "aria-disabled", "true");
         }
+        drawerActionButtons.push({
+          button,
+          action: action.name,
+          labelKey: action.labelKey,
+          baseDisabled: button.disabled === true,
+        });
         button.addEventListener("click", () => {
-          void runCardAction(action.name, card, lane);
+          void runCardAction(action.name, card, lane, button);
         });
         foot.appendChild(button);
       }
@@ -5700,50 +5718,93 @@ export function mount(root, options = {}) {
     }
   }
 
-  async function runCardAction(name, card, lane) {
-    if (destroyed) return;
-    let ok = false;
-    switch (name) {
-      case "claim": {
-        const agent = ask(translate("prompt.claimAgent"), "panel");
-        if (agent === null) return;
-        ok = await postAction("claim", { id: card.id, agent: agent.trim() || "panel" });
-        break;
+  function setDrawerActionBusy(activeButton, busy) {
+    for (const entry of drawerActionButtons) {
+      if (busy) {
+        entry.button.disabled = true;
+        setAttr(entry.button, "aria-busy", "true");
+      } else {
+        entry.button.disabled = entry.baseDisabled;
+        if (typeof entry.button.removeAttribute === "function") entry.button.removeAttribute("aria-busy");
+        else delete entry.button.attributes["aria-busy"];
       }
-      case "done": {
-        const sha = ask(translate("prompt.commitSha"), "");
-        if (sha === null) return;
-        const body = { id: card.id };
-        if (sha.trim()) body.sha = sha.trim();
-        ok = await postAction("done", body);
-        break;
-      }
-      case "fail": {
-        const reason = ask(translate("prompt.failReason"), "");
-        if (reason === null || !reason.trim()) return;
-        ok = await postAction("fail", { id: card.id, reason: reason.trim() });
-        break;
-      }
-      case "retry":
-        ok = await postAction("retry", { id: card.id });
-        break;
-      case "remove": {
-        const name = card.title || card.id || translate("card.untitled");
-        const message = translate("confirm.remove").replace("{title}", name);
-        if (!askConfirm(message)) return;
-        ok = await postAction("remove", { id: card.id });
-        break;
-      }
-      default:
-        break;
     }
-    if (ok && !destroyed) {
-      if (name === "remove") showToast("success", translate("toast.taskRemoved"), "");
-      closeDrawer();
-      void refresh();
+    if (!activeButton) return;
+    if (busy) {
+      activeButton.textContent = translate("action.busy");
+    } else {
+      const entry = drawerActionButtons.find((item) => item.button === activeButton);
+      if (entry) activeButton.textContent = translate(entry.labelKey);
     }
   }
 
+  function cardActionErrorMessage(name, error) {
+    const detail = actionErrorDetail(error) || translate("status.actionFailed");
+    if (name === "retry" && /not failed/i.test(detail)) return translate("action.retryNotFailed");
+    return detail;
+  }
+
+  async function runCardAction(name, card, lane, button) {
+    if (destroyed || drawerActionBusy) return;
+    drawerActionBusy = true;
+    setDrawerActionBusy(button, true);
+    try {
+      let body = null;
+      switch (name) {
+        case "claim": {
+          const agent = ask(translate("prompt.claimAgent"), "panel");
+          if (agent === null) return;
+          body = { id: card.id, agent: agent.trim() || "panel" };
+          break;
+        }
+        case "done": {
+          const sha = ask(translate("prompt.commitSha"), "");
+          if (sha === null) return;
+          body = { id: card.id };
+          if (sha.trim()) body.sha = sha.trim();
+          break;
+        }
+        case "fail": {
+          const reason = ask(translate("prompt.failReason"), "");
+          if (reason === null || !reason.trim()) return;
+          body = { id: card.id, reason: reason.trim() };
+          break;
+        }
+        case "retry":
+        case "supersede":
+          body = { id: card.id };
+          break;
+        case "remove": {
+          const title = card.title || card.id || translate("card.untitled");
+          const message = translate("confirm.remove").replace("{title}", title);
+          if (!askConfirm(message)) return;
+          body = { id: card.id };
+          break;
+        }
+        default:
+          return;
+      }
+
+      const result = await requestAction(name, body);
+      if (!result.ok) {
+        if (!destroyed) {
+          setStatus("status.actionFailed", "error");
+          reportError(result.error);
+          showToast("error", translate("status.actionFailed"), cardActionErrorMessage(name, result.error));
+        }
+        return;
+      }
+      if (destroyed) return;
+      closeDrawer();
+      await forceRefresh();
+      if (destroyed) return;
+      if (name === "remove") showToast("success", translate("toast.taskRemoved"), "");
+      else if (name === "retry") showToast("success", translate("toast.retryQueued"), "");
+    } finally {
+      if (!destroyed && drawerNode) setDrawerActionBusy(button, false);
+      drawerActionBusy = false;
+    }
+  }
   // --- rendering -----------------------------------------------------------
 
   function renderInit(model) {

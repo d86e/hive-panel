@@ -2450,3 +2450,74 @@ test("agent chip waits to reclaim claimed tasks without live workers", async () 
   );
   panel.destroy();
 });
+
+test("retry disables the actions once and ignores a double click", async () => {
+  const harness = createHarness();
+  const snapshot = createSnapshot();
+  snapshot.tasks = [{ ...snapshot.tasks[0], state: "failed" }];
+  snapshot.stats = { total: 1, byState: { failed: 1 }, byRole: { coder: 1 }, oldestPending: null };
+  let actionCalls = 0;
+  let resolveAction;
+  const actionGate = new Promise((resolve) => {
+    resolveAction = resolve;
+  });
+  const panel = mount(harness.root, {
+    fetch: async (url) => {
+      const textUrl = String(url);
+      if (textUrl.endsWith("/snapshot")) return response(snapshot);
+      if (textUrl.includes("name=retry")) {
+        actionCalls += 1;
+        return actionGate;
+      }
+      throw new Error("unexpected url: " + textUrl);
+    },
+    actionsUrl: "/api/hive?op=action&name={name}&sessionId=s1",
+    intervalMs: 60000,
+  });
+  await settle();
+  byClass(harness.root, "hive-card")[0].dispatch("click");
+  const dialog = byClass(harness.root, "hive-card-dialog")[0];
+  const retry = buttonByText(dialog, "retry");
+  retry.dispatch("click");
+  retry.dispatch("click");
+  assert.equal(actionCalls, 1, "a double click sends one request");
+  assert.equal(retry.disabled, true);
+  assert.equal(retry.textContent, "Working…");
+  assert.equal(byClass(dialog, "hive-btn-danger")[0].disabled, true, "other actions are disabled in flight");
+  resolveAction(response({ ok: true, code: 0, stdout: "", stderr: "" }));
+  await settle();
+  assert.equal(byClass(harness.root, "hive-card-dialog").length, 0);
+  assert.ok(collectText(harness.root).includes("Task requeued"));
+  panel.destroy();
+});
+
+test("a failed retry stays open and maps not-failed errors", async () => {
+  const harness = createHarness();
+  const snapshot = createSnapshot();
+  snapshot.tasks = [{ ...snapshot.tasks[0], state: "failed" }];
+  snapshot.stats = { total: 1, byState: { failed: 1 }, byRole: { coder: 1 }, oldestPending: null };
+  const panel = mount(harness.root, {
+    fetch: async (url) => {
+      const textUrl = String(url);
+      if (textUrl.endsWith("/snapshot")) return response(snapshot);
+      if (textUrl.includes("name=retry")) {
+        return response({ ok: false, code: 1, stdout: "", stderr: "hive-tasks: task t-1 is done, not failed" });
+      }
+      throw new Error("unexpected url: " + textUrl);
+    },
+    actionsUrl: "/api/hive?op=action&name={name}&sessionId=s1",
+    intervalMs: 60000,
+    t: (key) => messages.zh[key] ?? key,
+  });
+  await settle();
+  byClass(harness.root, "hive-card")[0].dispatch("click");
+  const dialog = byClass(harness.root, "hive-card-dialog")[0];
+  const retry = buttonByText(dialog, "重试");
+  retry.dispatch("click");
+  await settle();
+  assert.equal(byClass(harness.root, "hive-card-dialog").length, 1, "failure keeps the dialog open");
+  assert.ok(collectText(harness.root).includes("任务已不在失败状态，可能已被重新派发"));
+  assert.equal(retry.disabled, false);
+  assert.equal(collectText(byClass(dialog, "hive-dialog-foot")[0]).includes("处理中"), false);
+  panel.destroy();
+});
