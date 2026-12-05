@@ -1,5 +1,18 @@
 # Changelog
 
+## [1.0.7] - 2026-12-05
+
+### Fixed
+
+- Supervisor health prefers the top-level `lastTickAt` (the last successful supervisor
+  tick) over a per-repository heartbeat, so a long-running drain no longer flips the
+  strip to grey/unresponsive. The per-repository age is still available in the tooltip,
+  and the repository scope meta is shown alongside the state.
+
+### Tests
+
+- 89 tests pass, including the long-task heartbeat and the scope meta.
+
 ## [1.0.6] - 2026-12-05
 
 ### Changed
