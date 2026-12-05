@@ -1,5 +1,21 @@
 # Changelog
 
+## [1.0.22] - 2026-12-05
+
+### Added
+
+- The concurrency settings merge in every role present on the board (not only the
+  configured defaults) and show where each limit comes from (file, config or default).
+
+### Fixed
+
+- Expanded event details are indented under their row, and unknown payload keys never
+  leak as a raw value.
+
+### Tests
+
+- All panel tests pass, including the merged role list, the source labels and the
+  unknown-payload-key guard.
 ## [1.0.21] - 2026-12-05
 
 ### Changed
