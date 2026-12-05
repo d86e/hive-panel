@@ -2147,6 +2147,8 @@ export const messages = Object.freeze({
     "supervisor.tooltipRunning": "Running {count}",
     "supervisor.tooltipQueued": "Queued {count}",
     "supervisor.tooltipError": "Last error: {error}",
+    "supervisor.scopeBlockedTitle": "Cross-repository call blocked",
+    "supervisor.scopeBlocked": "{tool} asked for repository {repo}, but this Session only controls {cwd}. The call was rejected.",
     "supervisor.resume": "resume",
     "supervisor.resumeAria": "Resume the supervisor for {repo}",
     "supervisor.resumeFailed": "Could not resume the supervisor",
@@ -2409,6 +2411,8 @@ export const messages = Object.freeze({
     "supervisor.tooltipRunning": "运行中 {count} 个",
     "supervisor.tooltipQueued": "待办 {count} 个",
     "supervisor.tooltipError": "最近错误：{error}",
+    "supervisor.scopeBlockedTitle": "跨仓库调用被拒绝",
+    "supervisor.scopeBlocked": "{tool} 发起跨仓库请求：仓库 {repo}，但本会话只允许操作 {cwd}；该调用已被拒绝。",
     "supervisor.resume": "恢复",
     "supervisor.resumeAria": "恢复 {repo} 的 supervisor",
     "supervisor.resumeFailed": "恢复 supervisor 失败",
@@ -3179,6 +3183,48 @@ function normalizeSupervisorStatus(payload) {
   return result;
 }
 
+/**
+ * Normalize the supervisor's queen cross-repository rejection observability:
+ * \`crossRepoBlocked\` count + \`lastCrossRepoBlocked { tool, repo, cwd, at }\`.
+ * Older/newer supervisors may nest it under queen-prefixed or repoScope names.
+ * @param {unknown} payload - /api/hive-runner?op=status payload.
+ * @returns {{ count: number, last: { tool: string, repo: string, cwd: string, at: string } | null }}
+ */
+export function normalizeSupervisorMeta(payload) {
+  const source = isRecord(payload) ? payload : {};
+  const nested = isRecord(source.repoScopeBlocked) ? source.repoScopeBlocked : {};
+  const rawCount = supervisorNumber(source.crossRepoBlocked)
+    ?? supervisorNumber(source.queenCrossRepoBlocked)
+    ?? supervisorNumber(nested.count)
+    ?? 0;
+  const rawLast = source.lastCrossRepoBlocked || source.lastQueenCrossRepoBlocked || nested.last || null;
+  const last = isRecord(rawLast)
+    ? {
+      tool: asString(rawLast.tool),
+      repo: asString(rawLast.repo),
+      cwd: asString(rawLast.cwd),
+      at: asString(rawLast.at),
+    }
+    : null;
+  return { count: rawCount > 0 ? rawCount : 0, last };
+}
+
+/**
+ * Render the human-readable reason for a blocked cross-repository call.
+ * @param {{ count: number, last: object|null }} meta - normalized supervisor meta.
+ * @param {(key: string) => string} translate - dictionary lookup.
+ * @returns {string} localized reason, or '' when there is no rejection.
+ */
+export function formatScopeBlocked(meta, translate) {
+  const last = meta && meta.last;
+  if (!last) return "";
+  const t = typeof translate === "function" ? translate : (key) => key;
+  return t("supervisor.scopeBlocked")
+    .replace("{tool}", last.tool || "?")
+    .replace("{repo}", last.repo || "?")
+    .replace("{cwd}", last.cwd || "?");
+}
+
 function supervisorWorkerCount(row) {
   if (!row) return null;
   if (Array.isArray(row.workers) && row.workers.length > 0) return row.workers.length;
@@ -3678,6 +3724,8 @@ export function mount(root, options = {}) {
   let queenBusy = false;
   const queenDismissedFallback = new Set();
   let supervisorData = [];
+  let supervisorMeta = { count: 0, last: null };
+  let supervisorScopeSignature = null;
   let supervisorRequest = null;
   let supervisorInlineRow = null;
   let limitsOverlay = null;
@@ -6082,6 +6130,9 @@ export function mount(root, options = {}) {
     if (row && row.lastError) {
       details.push(translate("supervisor.tooltipError").replace("{error}", asString(row.lastError)));
     }
+    if (supervisorMeta.last && supervisorMeta.last.cwd !== "") {
+      details.push(translate("supervisor.scopeBlockedTitle") + ": " + formatScopeBlocked(supervisorMeta, translate));
+    }
     const tooltip = details.join(" · ");
     setAttr(supervisorInline, "title", tooltip);
     setAttr(supervisorInline, "aria-label", tooltip);
@@ -6097,6 +6148,25 @@ export function mount(root, options = {}) {
     supervisorData = Array.isArray(rows) ? rows : [];
     renderSupervisor();
     if (lastModel) renderAgents(lastModel);
+  }
+
+
+  /**
+   * Surface the supervisor's queen cross-repository rejections in the panel UI:
+   * a toast with the concrete tool/repo/allowed-cwd reason for every new rejection,
+   * plus the same reason in the supervisor strip tooltip. The backend already
+   * refused the tool call; this makes the refusal visible to the human too.
+   */
+  function applySupervisorMeta(payload) {
+    const meta = normalizeSupervisorMeta(payload);
+    supervisorMeta = meta;
+    if (!meta.last) return;
+    const signature = [meta.count, meta.last.at, meta.last.tool, meta.last.repo, meta.last.cwd].join("|");
+    if (signature !== supervisorScopeSignature) {
+      supervisorScopeSignature = signature;
+      showToast("error", translate("supervisor.scopeBlockedTitle"), formatScopeBlocked(meta, translate));
+    }
+    renderSupervisor();
   }
 
   async function refreshSupervisor(force = false) {
@@ -6127,7 +6197,10 @@ export function mount(root, options = {}) {
         } catch {
           payload = null;
         }
-        if (!destroyed) setSupervisorData(normalizeSupervisorStatus(payload));
+        if (!destroyed) {
+          setSupervisorData(normalizeSupervisorStatus(payload));
+          applySupervisorMeta(payload);
+        }
       } catch {
         // The supervisor service is optional; hide the strip without reporting.
         if (!destroyed) setSupervisorData([]);
