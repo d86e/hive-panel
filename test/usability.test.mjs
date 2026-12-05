@@ -2796,7 +2796,7 @@ test("the card dialog labels scopes and folds more than five paths", async () =>
   await settle();
   const dialog = byClass(harness.root, "hive-card-dialog")[0];
   assert.ok(collectText(dialog).includes("Work scope"));
-  assert.ok(collectText(dialog).includes("Directories/files this task may change; leave everything else alone."));
+  assert.ok(collectText(dialog).includes("Directories/files this task changes."));
   assert.equal(byClass(dialog, "hive-scope-path").length, 5);
   const more = byClass(dialog, "hive-scope-more")[0];
   assert.ok(more);
