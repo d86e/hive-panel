@@ -13,6 +13,10 @@
 
 - 88 tests pass, including the three heartbeat states and their tooltips.
 
+### Published
+
+- npm: `@d86e/hive-panel@1.0.6` on 2026-12-05.
+
 ## [1.0.5] - 2026-12-05
 
 ### Fixed
