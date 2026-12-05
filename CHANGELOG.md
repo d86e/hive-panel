@@ -14,6 +14,10 @@
 - 94 tests pass, including the skeleton state, the collapsed scope block and the
   markdown last-run render.
 
+### Published
+
+- npm: `@d86e/hive-panel@1.0.10` on 2026-12-05.
+
 ## [1.0.9] - 2026-12-05
 
 ### Reverted
