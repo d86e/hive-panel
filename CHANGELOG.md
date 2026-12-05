@@ -14,6 +14,10 @@
 
 - The full panel suite passes, including actor humanising/localisation, the unknown
   role fallback, static details and the first-frame render.
+### Published
+
+- npm: `@d86e/hive-panel@1.0.17` on 2026-12-05.
+
 ## [1.0.16] - 2026-12-05
 
 ### Reverted
