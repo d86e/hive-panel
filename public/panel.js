@@ -2292,6 +2292,9 @@ export const messages = Object.freeze({
     "events.recycled": "Recycled {count} older events",
     "events.loadFailed": "Could not load events",
     "events.details": "Details",
+    "events.actor.queen": "Queen",
+    "events.actor.supervisor": "Supervisor",
+    "events.actor.worker": "{role} agent",
     "events.unknown": "Other event: {kind}",
     "events.say.task_add": "created task \"{title}\"",
     "events.say.task_claim": "claimed task \"{title}\"",
@@ -2632,6 +2635,9 @@ export const messages = Object.freeze({
     "events.recycled": "已回收更早的 {count} 条",
     "events.loadFailed": "事件加载失败",
     "events.details": "详情",
+    "events.actor.queen": "女王",
+    "events.actor.supervisor": "监督器",
+    "events.actor.worker": "{role} 智能体",
     "events.unknown": "其它事件：{kind}",
     "events.say.task_add": "创建了任务《{title}》",
     "events.say.task_claim": "认领了任务《{title}》",
@@ -7869,6 +7875,18 @@ function renderMarkdownInto(doc, host, source) {
     return task && task.title ? task.title : id;
   }
 
+  function eventActor(event) {
+    const actor = asString(event.actor || (event.raw && event.raw.actor));
+    if (!actor) return "—";
+    if (actor === "queen") return translate("events.actor.queen");
+    if (actor === "supervisor") return translate("events.actor.supervisor");
+    const worker = /^worker:(.+)$/.exec(actor);
+    if (worker) {
+      return translate("events.actor.worker").replace("{role}", worker[1]);
+    }
+    return actor;
+  }
+
   function eventClock(ts) {
     const date = parseDate(ts);
     if (!date) return asString(ts);
@@ -7980,7 +7998,7 @@ function renderMarkdownInto(doc, host, source) {
         action = say("events.unknown", { kind: kind || "?" });
         break;
     }
-    return eventClock(event.ts) + " · " + (event.actor || "—") + " · " + action;
+    return eventClock(event.ts) + " · " + eventActor(event) + " · " + action;
   }
 
   function renderEventRows() {

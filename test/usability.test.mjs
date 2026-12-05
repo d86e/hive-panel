@@ -3724,3 +3724,30 @@ test("events are rendered as human sentences with collapsed raw details", async 
   }
   panel.destroy();
 });
+
+test("event actors are translated while dsh stays literal", async () => {
+  const harness = createHarness();
+  const snapshot = createSnapshot();
+  snapshot.events = [
+    { ts: "2026-12-04T06:03:00.000Z", kind: "task_add", actor: "queen", task: "t-1" },
+    { ts: "2026-12-04T06:04:00.000Z", kind: "task_add", actor: "supervisor", task: "t-1" },
+    { ts: "2026-12-04T06:05:00.000Z", kind: "task_add", actor: "worker:coder", task: "t-1" },
+    { ts: "2026-12-04T06:06:00.000Z", kind: "task_add", actor: "dsh", task: "t-1" },
+  ];
+  snapshot.eventTotal = 4;
+  snapshot.eventKinds = [];
+  const panel = mount(harness.root, {
+    fetch: snapshotFetch(snapshot, async () => response({ ok: true, stdout: "", stderr: "" })),
+    intervalMs: 60000,
+    t: (key) => messages.zh[key] ?? key,
+  });
+  await settle();
+  const rows = byClass(harness.root, "hive-event");
+  assert.equal(rows.length, 4);
+  const sentences = rows.map((row) => collectText(byClass(row, "hive-event-sentence")[0]));
+  assert.ok(sentences.some((text) => text.includes("· 女王 ·")));
+  assert.ok(sentences.some((text) => text.includes("· 监督器 ·")));
+  assert.ok(sentences.some((text) => text.includes("· coder 智能体 ·")));
+  assert.ok(sentences.some((text) => text.includes("· dsh ·")));
+  panel.destroy();
+});
