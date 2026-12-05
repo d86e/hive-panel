@@ -2141,11 +2141,6 @@ dialog.hive-dialog .hive-dialog-body { flex: 1 1 auto; min-height: 0; overflow: 
 .hive-events-recycle.is-hidden { display: none; }
 .hive-event-list { flex: 1 1 auto; min-height: 0; max-height: none; padding: 8px 10px; overflow-x: hidden; overflow-y: auto; overscroll-behavior: auto; }
 .hive-event-error { color: var(--hive-danger); font-size: 11px; line-height: 1.5; }
-.hive-settings-reinit { margin-top: 4px; }
-.hive-reinit-result { margin-top: 4px; }
-.hive-reinit-result.is-hidden { display: none; }
-.hive-reinit-result.is-success { color: var(--hive-ok); }
-.hive-reinit-result.is-error { color: var(--hive-danger); }
 `;
 
 const LANE_LABEL_KEYS = Object.freeze({
@@ -2368,14 +2363,6 @@ export const messages = Object.freeze({
     "settings.saveLimits": "Save limits",
     "settings.close": "Close",
     "settings.closeAria": "Close settings",
-    "settings.reinitTitle": "Reinitialise",
-    "settings.reinitDescription": "Rewrite .hive/roles and the skill files so older repositories pick up the latest contract.",
-    "settings.reinitButton": "Reinitialise",
-    "settings.reinitConfirm": "Reinitialising overwrites .hive/roles and skill files. Continue?",
-    "settings.reinitBusy": "Reinitialising…",
-    "settings.reinitSuccess": "Reinitialised; the snapshot has been refreshed.",
-    "settings.reinitFailed": "Reinitialisation failed",
-    "settings.reinitReadOnly": "Read-only mode cannot reinitialise.",
     "event.unknown": "event",
     "add.dialogTitle": "New task",
     "add.title": "Title",
@@ -2690,14 +2677,6 @@ export const messages = Object.freeze({
     "settings.saveLimits": "保存限额",
     "settings.close": "关闭",
     "settings.closeAria": "关闭设置",
-    "settings.reinitTitle": "重新初始化",
-    "settings.reinitDescription": "重新写入 .hive/roles 与 skill，用于老仓库更新到最新契约。",
-    "settings.reinitButton": "重新初始化",
-    "settings.reinitConfirm": "重新初始化会覆盖 .hive/roles 与 skill，确定继续？",
-    "settings.reinitBusy": "初始化中…",
-    "settings.reinitSuccess": "重新初始化完成，快照已刷新。",
-    "settings.reinitFailed": "重新初始化失败",
-    "settings.reinitReadOnly": "只读模式不能重新初始化。",
     "event.unknown": "事件",
     "add.dialogTitle": "新建任务",
     "add.title": "标题",
@@ -5247,59 +5226,6 @@ export function mount(root, options = {}) {
     body.appendChild(panelWrap);
     selectSettingsTab(settingsActiveTab, false);
     body.appendChild(queenSection);
-
-    const reinitSection = element(doc, "section", "hive-settings-section hive-settings-reinit");
-    reinitSection.appendChild(element(doc, "div", "hive-settings-section-title", translate("settings.reinitTitle")));
-    reinitSection.appendChild(
-      element(doc, "div", "hive-help-desc", translate("settings.reinitDescription")),
-    );
-    if (!writable) {
-      reinitSection.appendChild(element(doc, "div", "hive-settings-note", translate("settings.reinitReadOnly")));
-    }
-    const reinitResult = element(doc, "div", "hive-settings-note hive-reinit-result is-hidden", "");
-    const reinitButton = element(
-      doc,
-      "button",
-      "hive-btn hive-settings-secondary hive-settings-reinit-button",
-      translate("settings.reinitButton"),
-    );
-    setAttr(reinitButton, "type", "button");
-    setAttr(reinitButton, "title", translate("settings.reinitButton"));
-    setAttr(reinitButton, "aria-label", translate("settings.reinitButton"));
-    reinitButton.disabled = !writable;
-    let reinitBusy = false;
-    reinitButton.addEventListener("click", () => {
-      if (reinitBusy || !writable) return;
-      if (!askConfirm(translate("settings.reinitConfirm"))) return;
-      reinitBusy = true;
-      reinitButton.disabled = true;
-      reinitButton.textContent = translate("settings.reinitBusy");
-      reinitResult.className = "hive-settings-note hive-reinit-result is-hidden";
-      reinitResult.textContent = "";
-      void (async () => {
-        const result = await requestAction("init", { force: true });
-        if (destroyed || limitsDialogNode !== dialog) return;
-        reinitBusy = false;
-        reinitButton.disabled = !writable;
-        reinitButton.textContent = translate("settings.reinitButton");
-        if (result.ok) {
-          reinitResult.className = "hive-settings-note hive-reinit-result is-success";
-          reinitResult.textContent = translate("settings.reinitSuccess");
-          showToast("success", translate("settings.reinitSuccess"), "");
-          await forceRefresh();
-        } else {
-          const detail = actionErrorDetail(result.error) || translate("settings.reinitFailed");
-          reinitResult.className = "hive-settings-note hive-reinit-result is-error";
-          reinitResult.textContent = translate("settings.reinitFailed") + ": " + detail;
-          showToast("error", translate("settings.reinitFailed"), detail);
-        }
-      })();
-    });
-    const reinitActions = element(doc, "div", "hive-settings-form-actions");
-    reinitActions.appendChild(reinitButton);
-    reinitSection.appendChild(reinitActions);
-    reinitSection.appendChild(reinitResult);
-    body.appendChild(reinitSection);
     dialog.appendChild(body);
 
     showModalDialog(dialog);
