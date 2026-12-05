@@ -1321,8 +1321,4 @@ dialog.hive-dialog .hive-dialog-body { flex: 1 1 auto; min-height: 0; overflow: 
 .hive-event-error { color: var(--hive-danger); font-size: 11px; line-height: 1.5; }
 
 
-.hive-dialog-refresh { position: absolute; top: 12px; right: 46px; display: inline-flex; align-items: center; justify-content: center; width: 28px; min-width: 28px; height: 28px; padding: 0; border: 0; border-radius: var(--hive-radius-md); background: transparent; color: var(--hive-fg-faint); font-size: 16px; line-height: 1; cursor: pointer; }
-.hive-dialog-refresh:hover { background: var(--hive-hover); color: var(--hive-fg); }
-.hive-dialog-refresh:disabled { cursor: wait; opacity: 0.6; }
-.hive-card-dialog .hive-dialog-head-title { padding-right: 68px; }
 

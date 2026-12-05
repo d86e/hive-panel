@@ -2141,10 +2141,6 @@ dialog.hive-dialog .hive-dialog-body { flex: 1 1 auto; min-height: 0; overflow: 
 .hive-events-recycle.is-hidden { display: none; }
 .hive-event-list { flex: 1 1 auto; min-height: 0; max-height: none; padding: 8px 10px; overflow-x: hidden; overflow-y: auto; overscroll-behavior: auto; }
 .hive-event-error { color: var(--hive-danger); font-size: 11px; line-height: 1.5; }
-.hive-dialog-refresh { position: absolute; top: 12px; right: 46px; display: inline-flex; align-items: center; justify-content: center; width: 28px; min-width: 28px; height: 28px; padding: 0; border: 0; border-radius: var(--hive-radius-md); background: transparent; color: var(--hive-fg-faint); font-size: 16px; line-height: 1; cursor: pointer; }
-.hive-dialog-refresh:hover { background: var(--hive-hover); color: var(--hive-fg); }
-.hive-dialog-refresh:disabled { cursor: wait; opacity: 0.6; }
-.hive-card-dialog .hive-dialog-head-title { padding-right: 68px; }
 `;
 
 const LANE_LABEL_KEYS = Object.freeze({
@@ -2264,7 +2260,6 @@ export const messages = Object.freeze({
     "drawer.failureReason": "Failure reason",
     "drawer.outputTail": "Output tail",
     "drawer.noOutput": "(no output)",
-    "drawer.refresh": "Refresh details",
     "drawer.scopeTitle": "Work scope",
     "drawer.dependenciesTitle": "Dependency relationships",
     "drawer.dependenciesHint": "What this task depends on, and what depends on it.",
@@ -2579,7 +2574,6 @@ export const messages = Object.freeze({
     "drawer.failureReason": "失败原因",
     "drawer.outputTail": "输出尾部",
     "drawer.noOutput": "（无输出）",
-    "drawer.refresh": "刷新详情",
     "drawer.scopeTitle": "工作范围",
     "drawer.dependenciesTitle": "依赖关系",
     "drawer.dependenciesHint": "这个任务依赖谁、谁依赖它",
@@ -4015,9 +4009,6 @@ export function mount(root, options = {}) {
   let drawerTrigger = null;
   let drawerActionBusy = false;
   let drawerActionButtons = [];
-  let drawerScrollAt = 0;
-  let drawerRefreshTimer = null;
-  let drawerRestoringScroll = false;
   let unsubscribeLocale = null;
   let statusKey = null;
   let statusKind = "info";
@@ -5711,8 +5702,6 @@ export function mount(root, options = {}) {
   }
 
   function closeDrawer(restoreFocus = true) {
-    clearDrawerRefreshTimer();
-    drawerScrollAt = 0;
     if (drawerNode) {
       if (String(drawerNode.tagName).toLowerCase() === "dialog") closeModalDialog(drawerNode);
       else if (drawerNode.parentNode) drawerNode.parentNode.removeChild(drawerNode);
@@ -6379,30 +6368,10 @@ function renderMarkdownInto(doc, host, source) {
     const closeButton = dialogCloseButton(() => {
       closeDrawer();
     });
-    const refreshButton = element(doc, "button", "hive-dialog-refresh", "↻");
-    setAttr(refreshButton, "type", "button");
-    setAttr(refreshButton, "title", translate("drawer.refresh"));
-    setAttr(refreshButton, "aria-label", translate("drawer.refresh"));
-    refreshButton.addEventListener("click", () => {
-      if (refreshButton.disabled) return;
-      refreshButton.disabled = true;
-      void (async () => {
-        const id = card.id;
-        const detail = await fetchDrawerTask(id);
-        if (!destroyed && drawerState && drawerState.kind === "card" && drawerState.card.id === id && detail) {
-          refreshDrawerContent(detail.card, detail.lane, true);
-        }
-        if (refreshButton.parentNode) refreshButton.disabled = false;
-      })();
-    });
-    head.appendChild(refreshButton);
     head.appendChild(closeButton);
     dialog.appendChild(head);
 
     const body = element(doc, "div", "hive-dialog-body hive-card-body");
-    body.addEventListener("scroll", () => {
-      if (!drawerRestoringScroll) drawerScrollAt = Date.now();
-    });
     if (Array.isArray(card.scope) && card.scope.length > 0) {
       const scopePart = createSection({
         title: translate("drawer.scopeTitle"),
@@ -6515,38 +6484,10 @@ function renderMarkdownInto(doc, host, source) {
     return null;
   }
 
-  function clearDrawerRefreshTimer() {
-    if (drawerRefreshTimer === null) return;
-    clearScheduledTimeout(drawerRefreshTimer);
-    drawerRefreshTimer = null;
-  }
-
-  async function fetchDrawerTask(id) {
-    if (!fetchImpl || !id) return null;
-    let url = taskUrl;
-    if (url.includes("{id}")) url = url.replace("{id}", encodeURIComponent(String(id)));
-    else url = url.replace(/\/+$/, "") + "/" + encodeURIComponent(String(id));
-    const response = await fetchImpl(url, { cache: "no-store", headers: { accept: "application/json" } });
-    if (!response || response.ok === false) return null;
-    const payload = await response.json();
-    const task = payload && isRecord(payload.task) ? payload.task : isRecord(payload) ? payload : null;
-    return task && task.id ? { card: normalizeCard(task), lane: asString(task.state) || "pending" } : null;
-  }
-
-  function refreshDrawerContent(card, lane, force = false) {
+  function refreshDrawerContent(card, lane) {
     if (!drawerNode || !drawerState || drawerState.kind !== "card") return;
     const signature = drawerContentSignature(card, lane);
     if (drawerState.signature === signature) return;
-    if (drawerRefreshTimer !== null) return;
-    if (!force && Date.now() - drawerScrollAt < 200) {
-      const cardId = card.id;
-      drawerRefreshTimer = scheduleTimeout(() => {
-        drawerRefreshTimer = null;
-        if (destroyed || !drawerState || drawerState.kind !== "card" || drawerState.card.id !== cardId) return;
-        refreshDrawerContent(card, lane, true);
-      }, 200);
-      return;
-    }
     const oldBody = findDrawerBody(drawerNode);
     const oldTop = oldBody ? Number(oldBody.scrollTop) || 0 : 0;
     const oldHeight = oldBody ? Number(oldBody.scrollHeight) || 0 : 0;
@@ -6559,9 +6500,7 @@ function renderMarkdownInto(doc, host, source) {
       const oldMax = Math.max(0, oldHeight - oldClient);
       const newMax = Math.max(0, (Number(body.scrollHeight) || 0) - (Number(body.clientHeight) || 0));
       const target = atBottom ? (newMax > 0 ? newMax : oldMax) : oldTop;
-      drawerRestoringScroll = true;
       body.scrollTop = target;
-      drawerRestoringScroll = false;
     }
   }
 
@@ -6577,8 +6516,6 @@ function renderMarkdownInto(doc, host, source) {
       refreshDrawerContent(card, lane);
       return;
     }
-    clearDrawerRefreshTimer();
-    drawerScrollAt = 0;
     closeHelp(false);
     closePlanDialog(false);
     closeAddDialog(false);

@@ -3639,7 +3639,7 @@ test("the first data frame uses the real lane viewport and does not repaint", as
 });
 
 
-test("task detail opens once, never polls, and refreshes on demand", async () => {
+test("task detail is a static one-shot snapshot", async () => {
   const harness = createHarness();
   const snapshot = createSnapshot();
   const task = snapshot.tasks[0];
@@ -3650,7 +3650,7 @@ test("task detail opens once, never polls, and refreshes on demand", async () =>
     status: "running",
     startedAt: new Date(Date.now() - 60_000).toISOString(),
     lastHeartbeat: new Date().toISOString(),
-    output: "old output",
+    output: "snapshot output",
   };
   let detailCalls = 0;
   const panel = mount(harness.root, {
@@ -3672,23 +3672,16 @@ test("task detail opens once, never polls, and refreshes on demand", async () =>
   assert.equal(detailCalls, 1, "opening the dialog fetches the task once");
   assert.equal(harness.intervals.some((entry) => entry.delay === 3000), false, "the detail dialog never starts a poll timer");
   const dialog = byClass(harness.root, "hive-card-dialog")[0];
-  const refresh = byClass(dialog, "hive-dialog-refresh")[0];
-  assert.ok(refresh, "the drawer has an on-demand refresh control");
+  assert.equal(byClass(dialog, "hive-dialog-refresh").length, 0, "there is no refresh control");
   const body = byClass(dialog, "hive-card-body")[0];
-  body.clientHeight = 300;
-  body.scrollHeight = 1000;
-  body.scrollTop = 200;
-  task.lastRun.output = "refreshed output";
-  refresh.dispatch("click");
-  await settle();
-  assert.equal(detailCalls, 2, "the refresh control requests the detail on demand");
-  const refreshedBody = byClass(dialog, "hive-card-body")[0];
-  assert.ok(collectText(refreshedBody).includes("refreshed output"));
-  assert.equal(refreshedBody.scrollTop, 200, "manual refresh preserves the scroll position");
+  task.lastRun.output = "changed after open";
+  panel.setSnapshot(snapshot);
+  assert.equal(byClass(harness.root, "hive-card-body")[0], body, "snapshot refresh does not touch the static detail");
+  assert.equal(detailCalls, 1, "snapshot refresh does not fetch the detail again");
 
   byClass(dialog, "hive-dialog-close")[0].dispatch("click");
   byClass(harness.root, "hive-card").find((card) => collectText(card).includes("First task")).dispatch("click");
   await settle();
-  assert.equal(detailCalls, 3, "reopening fetches the latest task again");
+  assert.equal(detailCalls, 2, "reopening fetches the latest task again");
   panel.destroy();
 });
