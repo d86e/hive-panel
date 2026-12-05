@@ -2143,6 +2143,7 @@ export const messages = Object.freeze({
     "supervisor.unresponsive": "Unresponsive",
     "supervisor.noData": "No supervisor data",
     "supervisor.lastCheck": "Last check {seconds}s ago",
+    "supervisor.lastTick": "Last tick {seconds}s ago",
     "supervisor.tooltipRunning": "Running {count}",
     "supervisor.tooltipQueued": "Queued {count}",
     "supervisor.tooltipError": "Last error: {error}",
@@ -2404,6 +2405,7 @@ export const messages = Object.freeze({
     "supervisor.unresponsive": "未响应",
     "supervisor.noData": "无监督器数据",
     "supervisor.lastCheck": "最近一次检查 {seconds} 秒前",
+    "supervisor.lastTick": "最后 tick {seconds} 秒前",
     "supervisor.tooltipRunning": "运行中 {count} 个",
     "supervisor.tooltipQueued": "待办 {count} 个",
     "supervisor.tooltipError": "最近错误：{error}",
@@ -3095,6 +3097,32 @@ function normalizeSupervisorWorkers(source) {
   return rows;
 }
 
+function supervisorTopTick(payload) {
+  const candidates = [payload];
+  for (const key of ["data", "result", "status", "supervisor"]) {
+    if (isRecord(payload) && isRecord(payload[key])) candidates.push(payload[key]);
+  }
+  for (const source of candidates) {
+    if (!isRecord(source)) continue;
+    const tick = asString(source.lastTickAt || source.last_tick_at);
+    if (tick) return tick;
+  }
+  return "";
+}
+
+function supervisorHeartbeatAt(rows) {
+  if (!Array.isArray(rows)) return null;
+  const top = parseDate(rows.lastTickAt);
+  if (top) return top;
+  let latest = null;
+  for (const row of rows) {
+    if (!isRecord(row)) continue;
+    const check = parseDate(row.lastCheckAt);
+    if (check && (latest === null || check.getTime() > latest.getTime())) latest = check;
+  }
+  return latest;
+}
+
 function normalizeSupervisorStatus(payload) {
   const rows = new Map();
   for (const raw of supervisorEntriesFrom(payload)) {
@@ -3146,7 +3174,9 @@ function normalizeSupervisorStatus(payload) {
       workers: normalizeSupervisorWorkers(source),
     });
   }
-  return [...rows.values()].sort((left, right) => left.repo.localeCompare(right.repo));
+  const result = [...rows.values()].sort((left, right) => left.repo.localeCompare(right.repo));
+  result.lastTickAt = supervisorTopTick(payload);
+  return result;
 }
 
 function supervisorWorkerCount(row) {
@@ -6018,10 +6048,10 @@ export function mount(root, options = {}) {
       ? supervisorData.find((entry) => entry.repo === lastModel.repo)
       : null;
     const now = Date.now();
-    const lastCheck = row ? parseDate(row.lastCheckAt) : null;
-    const fresh = lastCheck !== null && now - lastCheck.getTime() <= 90_000;
+    const heartbeat = supervisorHeartbeatAt(supervisorData);
+    const fresh = heartbeat !== null && now - heartbeat.getTime() <= 90_000;
     const paused = Boolean(row && (row.paused === true || row.state === "paused"));
-    const status = paused ? "paused" : fresh ? "normal" : "unresponsive";
+    const status = paused ? "paused" : !row ? "unresponsive" : fresh ? "normal" : "unresponsive";
     const label =
       status === "normal"
         ? translate("supervisor.normal")
@@ -6035,11 +6065,12 @@ export function mount(root, options = {}) {
     supervisorInlineState.textContent = label;
 
     const details = [];
-    if (lastCheck) {
+    if (heartbeat) {
+      const hasTopTick = Boolean(supervisorData && parseDate(supervisorData.lastTickAt));
       details.push(
-        translate("supervisor.lastCheck").replace(
+        translate(hasTopTick ? "supervisor.lastTick" : "supervisor.lastCheck").replace(
           "{seconds}",
-          String(Math.max(0, Math.floor((now - lastCheck.getTime()) / 1000))),
+          String(Math.max(0, Math.floor((now - heartbeat.getTime()) / 1000))),
         ),
       );
     } else {

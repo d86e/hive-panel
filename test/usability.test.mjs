@@ -2577,3 +2577,50 @@ test("supervisor heartbeat drives normal and unresponsive semantics", async () =
   assert.equal(byClass(inline, "is-unresponsive").length, 1);
   stale.panel.destroy();
 });
+
+test("supervisor health prefers the top-level tick over a stale repo check", async () => {
+  async function mountStatus(status) {
+    const harness = createHarness();
+    const snapshot = createSnapshot();
+    snapshot.repo = "/repo/a";
+    const panel = mount(harness.root, {
+      fetch: async (url) => {
+        const textUrl = String(url);
+        if (textUrl.includes("/api/hive-runner")) return response(status);
+        if (textUrl.endsWith("/snapshot")) return response(snapshot);
+        throw new Error("unexpected url: " + textUrl);
+      },
+      intervalMs: 60000,
+    });
+    await settle();
+    return { harness, panel, inline: byClass(harness.root, "hive-supervisor-inline")[0] };
+  }
+
+  const freshTick = new Date().toISOString();
+  const staleCheck = new Date(Date.now() - 5 * 60_000).toISOString();
+  const preferred = await mountStatus({
+    lastTickAt: freshTick,
+    repos: [{ repo: "/repo/a", state: "running", running: 2, lastCheckAt: staleCheck }],
+  });
+  assert.ok(collectText(preferred.inline).includes("Normal"));
+  assert.equal(byClass(preferred.inline, "is-normal").length, 1);
+  assert.ok(preferred.inline.attributes.title.includes("Last tick"));
+  assert.equal(preferred.inline.attributes.title.includes("Last check"), false);
+  preferred.panel.destroy();
+
+  const fallback = await mountStatus({
+    repos: [{ repo: "/repo/a", state: "running", lastCheckAt: new Date().toISOString() }],
+  });
+  assert.ok(collectText(fallback.inline).includes("Normal"));
+  assert.ok(fallback.inline.attributes.title.includes("Last check"));
+  fallback.panel.destroy();
+
+  const oldTick = new Date(Date.now() - 5 * 60_000).toISOString();
+  const bothOld = await mountStatus({
+    lastTickAt: oldTick,
+    repos: [{ repo: "/repo/a", state: "running", lastCheckAt: new Date(Date.now() - 6 * 60_000).toISOString() }],
+  });
+  assert.ok(collectText(bothOld.inline).includes("Unresponsive"));
+  assert.equal(byClass(bothOld.inline, "is-unresponsive").length, 1);
+  bothOld.panel.destroy();
+});
