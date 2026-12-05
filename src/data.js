@@ -169,6 +169,79 @@ export function findTaskById(repo, id, env = process.env) {
   return readTasks(repo, env).find((task) => String(task.id || "") === wanted) || null;
 }
 
+/**
+ * Lightweight panel status: counts/metadata only, no task or event pages.
+ * @param {string} repo
+ * @param {NodeJS.ProcessEnv} [env]
+ */
+export function status(repo, env = process.env) {
+  const initialised = isInitialised(repo);
+  const data = {
+    at: new Date().toISOString(),
+    repo,
+    initialised,
+    mode: readMode(repo),
+    partial: true,
+    board: [],
+    tasks: [],
+    stats: null,
+    events: [],
+    eventTotal: 0,
+    eventKinds: [],
+    lanePages: paginateTasks([], null),
+  };
+  if (!initialised) return data;
+  const hive = env.HIVE_BIN || "hive";
+  const stats = readStats(repo, env);
+  const lanePages = {};
+  for (const state of ["pending", "claimed", "done", "failed"]) {
+    const total = Number(stats && stats.byState && stats.byState[state]);
+    lanePages[state] = { items: [], total: Number.isFinite(total) ? total : 0, cursor: 0, hasMore: total > 0 };
+  }
+  const eventRows = readEventRows(repo);
+  return {
+    ...data,
+    board: json(hive, ["board", "--json"], repo, []),
+    stats,
+    lanePages,
+    eventTotal: eventRows.length,
+    eventKinds: readEventKinds(repo),
+  };
+}
+
+/**
+ * New events appended after a raw event-log cursor (line count), newest first.
+ */
+export function readNewEvents(repo, { after = 0, limit = 50, kind = "" } = {}) {
+  const file = path.join(repo, ".hive", "events.jsonl");
+  let lines = [];
+  try {
+    lines = fs.readFileSync(file, "utf8").split("\n").filter(Boolean);
+  } catch {
+    lines = [];
+  }
+  const cursor = Math.max(0, Math.floor(Number(after) || 0));
+  const wanted = String(kind || "");
+  const size = Math.max(1, Math.min(200, Math.floor(Number(limit) || 50)));
+  const fresh = [];
+  for (let index = Math.max(cursor, 0); index < lines.length; index += 1) {
+    try {
+      const event = JSON.parse(lines[index]);
+      if (wanted && String(event.kind || "") !== wanted) continue;
+      fresh.push(event);
+    } catch {
+      // Invalid lines never block the cursor.
+    }
+  }
+  return {
+    items: fresh.slice(-size).reverse(),
+    total: lines.length,
+    cursor: lines.length,
+    hasMore: fresh.length > size,
+    kind: wanted,
+  };
+}
+
 export function snapshot(repo, env = process.env) {
   const initialised = isInitialised(repo);
   const eventPage = readEventPage(repo, { limit: EVENT_PAGE_LIMIT });

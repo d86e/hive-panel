@@ -2,7 +2,8 @@ import fs from "node:fs";
 import http from "node:http";
 import path from "node:path";
 import { execFile } from "node:child_process";
-import { findTaskById, readEventPage, snapshot, snapshotTasksPage } from "./data.js";
+import { isInitialised, status } from "./data.js";
+import { createSnapshotCache } from "./cache.js";
 import { listActions, runAction } from "./actions.js";
 
 const MIME = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8", ".svg": "image/svg+xml" };
@@ -28,6 +29,7 @@ function body(request) {
 export function createServer({ repo, publicDir, env = process.env, writable = false }) {
   const hive = env.HIVE_BIN || "hive";
   const tasks = env.HIVE_TASKS_BIN || "hive-tasks";
+  const snapshotCache = createSnapshotCache({ repo, env });
   const server = http.createServer(async (request, response) => {
     const url = new URL(request.url, "http://localhost");
 
@@ -38,14 +40,55 @@ export function createServer({ repo, publicDir, env = process.env, writable = fa
       return response.end(JSON.stringify(data));
     }
 
+    if (url.pathname === "/api/status") {
+      if (!isInitialised(repo)) {
+        const data = { ...status(repo, env), writable };
+        response.writeHead(200, { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" });
+        return response.end(JSON.stringify(data));
+      }
+      const data = await snapshotCache.snapshot();
+      const lanePages = {};
+      for (const state of ["pending", "claimed", "done", "failed"]) {
+        const page = data.lanePages?.[state] ?? { total: 0 };
+        lanePages[state] = { items: [], total: page.total, cursor: 0, hasMore: page.total > 0 };
+      }
+      const payload = {
+        at: data.at,
+        repo,
+        initialised: true,
+        mode: data.mode,
+        partial: false,
+        board: data.board,
+        tasks: [],
+        stats: data.stats,
+        events: [],
+        eventTotal: data.eventTotal,
+        eventKinds: data.eventKinds,
+        lanePages,
+        writable,
+      };
+      response.writeHead(200, { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" });
+      return response.end(JSON.stringify(payload));
+    }
+
     if (url.pathname === "/api/snapshot") {
-      const data = { ...snapshot(repo, env), writable };
+      const data = { ...(await snapshotCache.snapshot()), writable };
       response.writeHead(200, { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" });
       return response.end(JSON.stringify(data));
     }
 
+    if (request.method === "GET" && url.pathname === "/api/events" && url.searchParams.get("after") !== null) {
+      const page = await snapshotCache.newEvents({
+        after: url.searchParams.get("after") || "0",
+        limit: url.searchParams.get("limit") || "50",
+        kind: url.searchParams.get("kind") || "",
+      });
+      response.writeHead(200, { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" });
+      return response.end(JSON.stringify(page));
+    }
+
     if (request.method === "GET" && url.pathname === "/api/events") {
-      const page = readEventPage(repo, {
+      const page = await snapshotCache.eventsPage({
         cursor: url.searchParams.get("cursor") || "0",
         limit: url.searchParams.get("limit") || "80",
         kind: url.searchParams.get("kind") || "",
@@ -55,19 +98,21 @@ export function createServer({ repo, publicDir, env = process.env, writable = fa
     }
 
     if (request.method === "GET" && url.pathname === "/api/tasks") {
-      const page = snapshotTasksPage(repo, {
+      const page = await snapshotCache.tasksPage({
         state: url.searchParams.get("state") || "",
         cursor: url.searchParams.get("cursor") || "0",
         limit: url.searchParams.get("limit") || "200",
         search: url.searchParams.get("search") || url.searchParams.get("q") || "",
-      }, env);
+      });
       response.writeHead(200, { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" });
       return response.end(JSON.stringify(page));
     }
 
     if (request.method === "GET" && url.pathname.startsWith("/api/tasks/")) {
       const id = decodeURIComponent(url.pathname.slice("/api/tasks/".length));
-      const task = findTaskById(repo, id, env);
+      const cached = await snapshotCache.snapshot();
+      const allTasks = Array.isArray(cached.allTasks) ? cached.allTasks : cached.tasks;
+      const task = allTasks.find((entry) => String(entry.id) === String(id)) ?? null;
       response.writeHead(task ? 200 : 404, { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" });
       return response.end(JSON.stringify(task ? { ok: true, task } : { ok: false, error: "task not found" }));
     }
@@ -75,6 +120,32 @@ export function createServer({ repo, publicDir, env = process.env, writable = fa
     if (url.pathname === "/api/actions") {
       response.writeHead(200, { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" });
       return response.end(JSON.stringify({ writable, actions: listActions() }));
+    }
+
+    if (request.method === "POST" && url.pathname === "/api/action") {
+      if (!writable) {
+        response.writeHead(403, { "content-type": "application/json" });
+        return response.end(JSON.stringify({ error: "read-only: start with --write" }));
+      }
+      const payload = await body(request);
+      const op = String(payload.op || "");
+      let results = [];
+      if (op === "task-delete") {
+        const ids = Array.isArray(payload.ids) ? payload.ids.map(String) : [];
+        for (const id of ids) {
+          const result = await runAction("remove", { id }, { cwd: repo, env });
+          results.push({ id, ok: result.ok === true, error: result.ok ? "" : String(result.stderr || result.stdout || "failed").trim() });
+        }
+      } else if (op === "event-delete") {
+        results = deleteEvents(repo, payload.keys);
+      } else if (op === "event-prune") {
+        results = pruneEventsBefore(repo, payload.before);
+      } else {
+        response.writeHead(400, { "content-type": "application/json" });
+        return response.end(JSON.stringify({ ok: false, error: "unknown batch op: " + op }));
+      }
+      response.writeHead(200, { "content-type": "application/json" });
+      return response.end(JSON.stringify({ ok: true, results }));
     }
 
     if (request.method === "POST" && url.pathname.startsWith("/api/")) {

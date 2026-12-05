@@ -122,7 +122,13 @@ default.
 ## 6. Refresh
 
 The page polls `/api/snapshot` every 3 seconds and pauses while the document is
-hidden. The server caches nothing: every snapshot re-runs git and the CLIs.
+hidden. The server keeps one version-keyed snapshot cache: the key is
+`git rev-parse refs/hive/v1/tasks` plus the `events.jsonl` size/mtime. While the key is
+unchanged all `/api/snapshot`, `/api/status`, `/api/tasks` and `/api/events` requests are
+served from memory; a ref change rebuilds tasks/stats/board with parallel CLI calls and
+counts, while events are appended through a byte cursor (last 5000 kept). Concurrent
+first-screen requests share one in-flight build; lane pages slice the cached tasks and
+never return more than 200 items per lane.
 
 ## 7. Page
 

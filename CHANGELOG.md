@@ -1,5 +1,23 @@
 # Changelog
 
+## [1.0.24] - 2026-12-06
+
+### Added
+
+- Server-side snapshot cache: tasks ref + `events.jsonl` size/mtime form the version
+  key; repeated `/api/snapshot`, `/api/status`, `/api/tasks` and `/api/events` requests
+  are served from memory until the version changes (CLI calls run in parallel only on a
+  task-ref change, events are tailed by byte cursor, and 5000 events are retained).
+- Lane pages are sliced from the cached task list (`limit`/`cursor`, max 200); the
+  snapshot payload carries at most one page per lane even for 100k-task boards.
+- Concurrent first-screen requests share one in-flight build instead of duplicating
+  the CLI work.
+
+### Tests
+
+- Cache hit/ref invalidation, 100k tasks with a 200-item lane page, and byte-cursor
+  event append; relevant server/panel tests pass.
+
 ## [1.0.23] - 2026-12-05
 
 ### Fixed
