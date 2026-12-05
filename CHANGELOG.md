@@ -16,6 +16,10 @@
 
 - 138 tests pass, including the queen-exit announcement and the single-toggle
   assertion.
+### Published
+
+- npm: `@d86e/hive-panel@1.0.26` on 2026-12-06.
+
 ## [1.0.25] - 2026-12-06
 
 ### Fixed
