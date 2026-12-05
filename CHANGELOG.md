@@ -12,6 +12,10 @@
 
 - 97 tests pass, including the unified section rendering.
 
+### Published
+
+- npm: `@d86e/hive-panel@1.0.12` on 2026-12-05.
+
 ## [1.0.11] - 2026-12-05
 
 ### Added
