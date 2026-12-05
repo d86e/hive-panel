@@ -2182,6 +2182,8 @@ dialog.hive-dialog .hive-dialog-body { flex: 1 1 auto; min-height: 0; overflow: 
 .hive-event-prune-input { width: auto; min-width: 160px; padding: 2px 5px; font-size: 10px; }
 .hive-event-prune-count { color: var(--hive-fg-faint); font-size: 10px; }
 .hive-event-prune-confirm { padding: 2px 7px; font-size: 10px; }
+.hive-card-check, .hive-event-check { position: relative; z-index: 2; pointer-events: auto; cursor: pointer; }
+.hive-menu-selection { padding: 4px 9px 5px; border-bottom: 1px solid var(--hive-line-2); color: var(--hive-fg-faint); font-size: 10px; letter-spacing: 0; }
 `;
 
 const LANE_LABEL_KEYS = Object.freeze({
@@ -2219,6 +2221,9 @@ export const messages = Object.freeze({
     "board.clearSelection": "Clear selection",
     "board.deleteSelected": "Delete selected",
     "board.deleteConfirm": "Delete {count} selected tasks? This cannot be undone.",
+    "events.selectAll": "Select all",
+    "events.clearSelection": "Clear selection",
+    "events.selectionCount": "Selected {count}",
     "events.deleteSelected": "Delete selected events",
     "events.deleteConfirm": "Delete {count} selected events? This cannot be undone.",
     "events.pruneBefore": "Delete events before",
@@ -2338,6 +2343,8 @@ export const messages = Object.freeze({
     "events.loaded": "Loaded {loaded} / {total}",
     "events.filterAria": "Filter events by kind",
     "events.filterAll": "All kinds",
+    "events.filterOther": "Other",
+    "events.actor.legacy": "Agent",
     "events.recycled": "Recycled {count} older events",
     "events.loadFailed": "Could not load events",
     "events.details": "Details",
@@ -2587,6 +2594,9 @@ export const messages = Object.freeze({
     "board.clearSelection": "清除选择",
     "board.deleteSelected": "删除所选",
     "board.deleteConfirm": "删除所选的 {count} 个任务？不可撤销。",
+    "events.selectAll": "全选",
+    "events.clearSelection": "清除选择",
+    "events.selectionCount": "已选 {count}",
     "events.deleteSelected": "删除所选事件",
     "events.deleteConfirm": "删除所选的 {count} 条事件？不可撤销。",
     "events.pruneBefore": "删除此时间之前的事件",
@@ -2706,6 +2716,8 @@ export const messages = Object.freeze({
     "events.loaded": "已加载 {loaded} / {total}",
     "events.filterAria": "按事件类型筛选",
     "events.filterAll": "全部事件",
+    "events.filterOther": "其它",
+    "events.actor.legacy": "智能体",
     "events.recycled": "已回收更早的 {count} 条",
     "events.loadFailed": "事件加载失败",
     "events.details": "详情",
@@ -4204,6 +4216,7 @@ export function mount(root, options = {}) {
     signature: "",
     expanded: new Set(),
     rowNodes: new Map(),
+    kindCounts: new Map(),
   };
   let initBusy = false;
   let initOutput = null;
@@ -4469,11 +4482,24 @@ export function mount(root, options = {}) {
     eventsMenu.appendChild(button);
     return button;
   };
-  eventMenuAction("events.deleteSelected", () => {
+  const eventsSelectionCount = element(doc, "div", "hive-menu-selection", "");
+  eventsMenu.appendChild(eventsSelectionCount);
+  const eventSelectAllButton = eventMenuAction("events.selectAll", () => {
+    for (const event of eventState.items) selectedEvents.add(eventKey(event));
+    syncEventSelectionChecks();
+    updateEventSelectionUi();
+  });
+  const eventClearSelectionButton = eventMenuAction("events.clearSelection", () => {
+    selectedEvents.clear();
+    syncEventSelectionChecks();
+    updateEventSelectionUi();
+  });
+  const eventDeleteButton = eventMenuAction("events.deleteSelected", () => {
     const keys = [...selectedEvents];
     if (keys.length === 0) return;
     if (!confirmImpl || !confirmImpl(translate("events.deleteConfirm").replace("{count}", String(keys.length)))) return;
     selectedEvents.clear();
+    updateEventSelectionUi();
     void runBatch("events-delete", { ids: keys, keys });
   }, true);
   eventMenuAction("events.pruneBefore", () => {
@@ -4482,10 +4508,27 @@ export function mount(root, options = {}) {
     pruneCount.textContent = translate("events.pruneCount").replace("{count}", "0").replace("{time}", "—");
     focusNode(pruneInput);
   });
+  function updateEventSelectionUi() {
+    const count = selectedEvents.size;
+    eventsSelectionCount.textContent = translate("events.selectionCount").replace("{count}", String(count));
+    eventDeleteButton.disabled = count === 0;
+    eventSelectAllButton.disabled = eventState.items.length === 0;
+    eventClearSelectionButton.disabled = count === 0;
+  }
+  function syncEventSelectionChecks() {
+    for (const [key, entry] of eventState.rowNodes) {
+      const check = (entry.row.children || []).find((child) => String(child.className).split(/\s+/).includes("hive-event-check"));
+      if (!check) continue;
+      const selected = selectedEvents.has(key);
+      check.checked = selected;
+      entry.row.className = "hive-event" + (entry.details && entry.details.open ? " is-expanded" : "") + (selected ? " is-selected" : "");
+    }
+  }
   eventsMoreButton.addEventListener("click", () => {
     const open = eventsMenu.className.includes("is-hidden");
     eventsMenu.className = "hive-menu hive-events-menu" + (open ? "" : " is-hidden");
     setAttr(eventsMoreButton, "aria-expanded", open ? "true" : "false");
+    if (open) updateEventSelectionUi();
   });
   const pruneBefore = () => {
     const value = String(pruneInput.value || "");
@@ -7537,11 +7580,16 @@ function renderMarkdownInto(doc, host, source) {
     if (!existing) {
       setAttr(node, "tabindex", "0");
       setAttr(node, "role", "button");
-      node.addEventListener("click", () => {
+      node.addEventListener("click", (event) => {
+        const target = event && event.target;
+        if (target && (target === node._hiveCheck || String(target.className || "").includes("hive-card-check"))) return;
         if (node._hiveCard) void openCardDetail(node._hiveCard, node._hiveLane, node);
       });
       node.addEventListener("keydown", (event) => {
-        if (!event || (event.key !== "Enter" && event.key !== " ")) return;
+        if (!event) return;
+        const target = event.target;
+        if (target && (target === node._hiveCheck || String(target.tagName || "").toUpperCase() === "INPUT")) return;
+        if (event.key !== "Enter" && event.key !== " ") return;
         if (typeof event.preventDefault === "function") event.preventDefault();
         if (node._hiveCard) void openCardDetail(node._hiveCard, node._hiveLane, node);
       });
@@ -7549,19 +7597,32 @@ function renderMarkdownInto(doc, host, source) {
       node._hiveCheck = element(doc, "input", "hive-card-check");
       setAttr(node._hiveCheck, "type", "checkbox");
       setAttr(node._hiveCheck, "aria-label", translate("board.selectTask"));
+      const applyTaskSelection = (checked) => {
+        node._hiveKnown = checked;
+        if (checked) selectedTasks.add(String(card.id));
+        else selectedTasks.delete(String(card.id));
+      };
       node._hiveCheck.addEventListener("click", (event) => {
         if (event && typeof event.stopPropagation === "function") event.stopPropagation();
-        const next = !node._hiveCheck.checked;
+        const browserToggled = node._hiveCheck.checked !== node._hiveKnown;
+        const next = browserToggled ? node._hiveCheck.checked : !node._hiveKnown;
         node._hiveCheck.checked = next;
-        if (next) selectedTasks.add(String(card.id));
-        else selectedTasks.delete(String(card.id));
+        applyTaskSelection(next);
+      });
+      node._hiveCheck.addEventListener("change", () => {
+        const next = node._hiveCheck.checked;
+        if (next === node._hiveKnown) return;
+        applyTaskSelection(next);
       });
       node.appendChild(node._hiveCheck);
       node.appendChild(node._hiveTitle);
     }
     node._hiveCard = card;
     node._hiveLane = lane;
-    if (node._hiveCheck) node._hiveCheck.checked = selectedTasks.has(String(card.id));
+    if (node._hiveCheck) {
+      node._hiveCheck.checked = selectedTasks.has(String(card.id));
+      node._hiveKnown = node._hiveCheck.checked;
+    }
     node._hiveTitle.textContent = title;
     setAttr(node, "aria-label", translate("card.openAria") + " " + title);
     setAttr(node, "title", title);
@@ -8172,17 +8233,47 @@ function renderMarkdownInto(doc, host, source) {
     eventsRecycle.textContent = eventState.recycled > 0
       ? translate("events.recycled").replace("{count}", String(eventState.recycled))
       : "";
-    const kinds = Array.isArray(model.eventKinds) ? model.eventKinds : [];
+    const knownKinds = new Set([
+      "task_add", "add", "task_claim", "claim", "task_done", "done", "task_fail", "fail",
+      "task_edit", "edit", "task_split", "split", "task_supersede", "supersede", "reopen",
+      "task_reopen", "task_delete", "rm", "task_plan", "commit_announce", "guard", "lesson",
+      "arch_review", "queen_intervention", "queen_boundary_violation", "service_down",
+      "service_started", "mode", "checkpoint", "renew", "claim_overlap",
+    ]);
+    const counts = new Map(eventState.kindCounts);
+    for (const entry of Array.isArray(model.eventKinds) ? model.eventKinds : []) {
+      if (!entry || !entry.kind) continue;
+      counts.set(String(entry.kind), asCount(entry.count, 0));
+    }
+    const loadedCounts = new Map();
+    for (const event of eventState.items) {
+      const kind = asString(event.kind);
+      if (kind) loadedCounts.set(kind, (loadedCounts.get(kind) || 0) + 1);
+    }
+    for (const [kind, count] of loadedCounts) {
+      if (!counts.has(kind) || asCount(counts.get(kind), 0) < count) counts.set(kind, count);
+    }
+    if (eventState.filter && !counts.has(eventState.filter)) counts.set(eventState.filter, 0);
+    const hasEvents = asCount(eventState.total, 0) > 0 || eventState.items.length > 0;
+    if (hasEvents) eventState.kindCounts = counts;
+    else eventState.kindCounts.clear();
     clearNode(eventsFilter);
     const all = element(doc, "option", null, translate("events.filterAll"));
     setAttr(all, "value", "");
     eventsFilter.appendChild(all);
-    for (const entry of kinds) {
-      if (!entry.kind) continue;
-      const option = element(doc, "option", null, entry.kind + " (" + String(entry.count) + ")");
-      setAttr(option, "value", entry.kind);
-      eventsFilter.appendChild(option);
+    if (hasEvents) {
+      const ordered = [...counts.entries()].sort((left, right) => right[1] - left[1] || left[0].localeCompare(right[0]));
+      for (const [kind, count] of ordered) {
+        const label = knownKinds.has(kind) ? kind : translate("events.filterOther");
+        const option = element(doc, "option", null, label + " (" + String(count) + ")");
+        setAttr(option, "value", kind);
+        setAttr(option, "title", kind);
+        eventsFilter.appendChild(option);
+      }
+    } else {
+      eventState.filter = "";
     }
+    eventsFilter.disabled = model.initialised === false;
     eventsFilter.value = eventState.filter;
   }
 
@@ -8200,6 +8291,7 @@ function renderMarkdownInto(doc, host, source) {
     if (!actor) return "—";
     if (actor === "queen") return translate("events.actor.queen");
     if (actor === "supervisor") return translate("events.actor.supervisor");
+    if (actor === "dsh") return translate("events.actor.legacy");
     const worker = /^worker:(.+)$/.exec(actor);
     if (worker) return worker[1];
     return actor;
@@ -8510,14 +8602,25 @@ function renderMarkdownInto(doc, host, source) {
     setAttr(check, "type", "checkbox");
     setAttr(check, "aria-label", translate("board.selectTask"));
     check.checked = selectedEvents.has(key);
+    let known = check.checked;
     if (check.checked) row.className = "hive-event is-selected";
-    check.addEventListener("click", (inputEvent) => {
-      if (inputEvent && typeof inputEvent.stopPropagation === "function") inputEvent.stopPropagation();
-      const next = !check.checked;
-      check.checked = next;
+    const applySelected = (next) => {
+      known = next;
       if (next) selectedEvents.add(key);
       else selectedEvents.delete(key);
       row.className = "hive-event" + (details.open ? " is-expanded" : "") + (next ? " is-selected" : "");
+      updateEventSelectionUi();
+    };
+    check.addEventListener("click", (inputEvent) => {
+      if (inputEvent && typeof inputEvent.stopPropagation === "function") inputEvent.stopPropagation();
+      const browserToggled = check.checked !== known;
+      const next = browserToggled ? check.checked : !known;
+      check.checked = next;
+      applySelected(next);
+    });
+    check.addEventListener("change", () => {
+      if (check.checked === known) return;
+      applySelected(check.checked);
     });
     row.appendChild(check);
     row.appendChild(element(doc, "span", "hive-event-sentence", eventSentence(event)));
@@ -8752,6 +8855,7 @@ function renderMarkdownInto(doc, host, source) {
     eventState.signature = "";
     eventState.expanded.clear();
     eventState.rowNodes.clear();
+    eventState.kindCounts.clear();
     eventsList.scrollTop = 0;
     planTriggerButton = null;
     closeHelp(false);

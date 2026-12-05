@@ -1344,7 +1344,8 @@ dialog.hive-dialog .hive-dialog-body { flex: 1 1 auto; min-height: 0; overflow: 
 .hive-events-initial-row { height: 28px; border-radius: var(--hive-radius-sm); background: var(--hive-line-2); opacity: 0.65; }
 .hive-events-retry { margin: 6px 0 0; }
 
-.hive-lane-head .hive-count { min-width: 0; margin-left: 4px; padding: 0; border-radius: 0; background: none; color: var(--hive-fg-faint); font-family: var(--hive-font, inherit); font-size: 10px; font-weight: 500; line-height: 1.4; }\n.hive-card-check { flex: 0 0 auto; width: 14px; height: 14px; margin: 0 2px 0 0; accent-color: var(--hive-accent); }
+.hive-lane-head .hive-count { min-width: 0; margin-left: 4px; padding: 0; border-radius: 0; background: none; color: var(--hive-fg-faint); font-family: var(--hive-font, inherit); font-size: 10px; font-weight: 500; line-height: 1.4; }
+.hive-card-check { flex: 0 0 auto; width: 14px; height: 14px; margin: 0 2px 0 0; accent-color: var(--hive-accent); }
 .hive-lane { position: relative; }
 .hive-menu { position: absolute; z-index: 30; top: 34px; right: 8px; display: flex; flex-direction: column; min-width: 150px; padding: 4px; border: 1px solid var(--hive-line-2); border-radius: var(--hive-radius-md); background: var(--hive-bg-layer-2); box-shadow: var(--dsw-elevation-panel, 0 8px 22px rgba(0, 0, 0, 0.18)); }
 .hive-menu.is-hidden { display: none; }
@@ -1364,4 +1365,8 @@ dialog.hive-dialog .hive-dialog-body { flex: 1 1 auto; min-height: 0; overflow: 
 .hive-event-prune-input { width: auto; min-width: 160px; padding: 2px 5px; font-size: 10px; }
 .hive-event-prune-count { color: var(--hive-fg-faint); font-size: 10px; }
 .hive-event-prune-confirm { padding: 2px 7px; font-size: 10px; }
+
+.hive-card-check, .hive-event-check { position: relative; z-index: 2; pointer-events: auto; cursor: pointer; }
+
+.hive-menu-selection { padding: 4px 9px 5px; border-bottom: 1px solid var(--hive-line-2); color: var(--hive-fg-faint); font-size: 10px; letter-spacing: 0; }
 

@@ -3768,15 +3768,14 @@ test("event actors render roles verbatim and translate system components", async
   assert.ok(zh.some((text) => text.includes("· coder ·")));
   assert.ok(zh.some((text) => text.includes("· custom-role ·")));
   assert.ok(zh.some((text) => text.includes("· worker ·")));
-  assert.ok(zh.some((text) => text.includes("· dsh ·")));
-  assert.ok(zh.every((text) => !text.includes("智能体")));
+  assert.ok(zh.some((text) => text.includes("· 智能体 ·")));
 
   const en = await sentencesFor(null);
   assert.ok(en.some((text) => text.includes("· Queen ·")));
   assert.ok(en.some((text) => text.includes("· Supervisor ·")));
   assert.ok(en.some((text) => text.includes("· coder ·")));
   assert.ok(en.some((text) => text.includes("· custom-role ·")));
-  assert.ok(en.some((text) => text.includes("· dsh ·")));
+  assert.ok(en.some((text) => text.includes("· Agent ·")));
 });
 
 test("event drawer fits at least twelve fixed-height rows at 900px", () => {
@@ -4374,5 +4373,136 @@ test("event menu deletes selected events and prunes before a confirmed time", as
   assert.equal(batchBodies[1].op, "events-prune");
   assert.ok(batchBodies[1].before);
   assert.ok(confirmation.includes("Delete 1 events"));
+  panel.destroy();
+});
+
+test("event kind filter is built dynamically and filters on the server", async () => {
+  const harness = createHarness();
+  const snapshot = createSnapshot();
+  snapshot.events = [
+    { ts: "2026-12-04T02:00:00.000Z", kind: "task_add", actor: "dsh", task: "t-1" },
+    { ts: "2026-12-04T03:00:00.000Z", kind: "task_add", actor: "queen", task: "t-1" },
+    { ts: "2026-12-04T04:00:00.000Z", kind: "mystery_kind", actor: "dsh" },
+  ];
+  snapshot.eventTotal = 3;
+  snapshot.eventKinds = [];
+  let lastUrl = "";
+  const fetch = async (url) => {
+    const textUrl = String(url);
+    if (textUrl.endsWith("/snapshot")) return response(snapshot);
+    if (textUrl.includes("/api/events?")) {
+      lastUrl = textUrl;
+      return response({ ok: true, items: [snapshot.events[0]], total: 1, cursor: 1 });
+    }
+    if (textUrl.includes("/api/hive-runner")) throw new Error("no supervisor");
+    throw new Error("unexpected url: " + textUrl);
+  };
+  const panel = mount(harness.root, { fetch, intervalMs: 60000, t: (key) => messages.zh[key] ?? key });
+  await settle();
+  const filter = byClass(harness.root, "hive-events-filter")[0];
+  assert.equal(filter.disabled, false, "the filter is enabled once events exist");
+  const labels = filter.children.map((option) => option.textContent);
+  assert.equal(labels.length, 3);
+  assert.ok(labels[0].includes("全部事件"));
+  assert.ok(labels.some((label) => label.includes("task_add (2)")));
+  assert.ok(labels.some((label) => label.includes("其它 (1)")));
+  const list = byClass(harness.root, "hive-event-list")[0];
+  list.scrollTop = 40;
+  filter.value = "task_add";
+  filter.dispatch("change");
+  await settle();
+  assert.ok(lastUrl.includes("kind=task_add"), "filtering happens on the server");
+  assert.equal(list.scrollTop, 0, "changing the filter returns to the top");
+  assert.equal(filter.value, "task_add");
+  const otherOption = filter.children.find((option) => option.textContent.includes("其它"));
+  assert.ok(otherOption, "unknown kinds are shown as Other");
+  assert.equal(otherOption.getAttribute("value"), "mystery_kind", "the unknown kind stays selectable");
+  filter.value = "mystery_kind";
+  filter.dispatch("change");
+  await settle();
+  assert.ok(lastUrl.includes("kind=mystery_kind"));
+  assert.equal(filter.value, "mystery_kind");
+
+  const emptyHarness = createHarness();
+  const emptySnapshot = createSnapshot();
+  emptySnapshot.events = [];
+  emptySnapshot.eventTotal = 0;
+  emptySnapshot.eventKinds = [];
+  const emptyPanel = mount(emptyHarness.root, {
+    fetch: snapshotFetch(emptySnapshot, async () => response({ ok: true, stdout: "", stderr: "" })),
+    intervalMs: 60000,
+  });
+  await settle();
+  const options = byClass(emptyHarness.root, "hive-events-filter")[0].children;
+  assert.equal(options.length, 1, "an empty event list only offers all");
+  assert.ok(options[0].textContent.includes("All kinds"));
+  emptyPanel.destroy();
+  panel.destroy();
+});
+
+test("task and event checkboxes toggle, keep state and support select-all counts", async () => {
+  const harness = createHarness();
+  const snapshot = createSnapshot();
+  snapshot.events = [
+    { ts: "2026-12-04T02:00:00.000Z", kind: "task_add", actor: "dsh", task: "t-1" },
+    { ts: "2026-12-04T03:00:00.000Z", kind: "task_done", actor: "dsh", task: "t-1" },
+    { ts: "2026-12-04T04:00:00.000Z", kind: "task_add", actor: "queen", task: "t-2" },
+  ];
+  snapshot.eventTotal = 3;
+  snapshot.eventKinds = [];
+  const panel = mount(harness.root, {
+    fetch: snapshotFetch(snapshot, async () => response({ ok: true, stdout: "", stderr: "" })),
+    intervalMs: 60000,
+  });
+  await settle();
+  const taskCheck = byClass(byClass(harness.root, "hive-lane-pending")[0], "hive-card-check")[0];
+  taskCheck.dispatch("click");
+  assert.equal(taskCheck.checked, true, "click toggles the task checkbox on");
+  assert.equal(byClass(harness.root, "hive-card-dialog").length, 0, "clicking the checkbox does not open the card");
+  panel.setSnapshot(snapshot);
+  const taskCheckAfter = byClass(byClass(harness.root, "hive-lane-pending")[0], "hive-card-check")[0];
+  assert.equal(taskCheckAfter.checked, true, "selection survives a redraw");
+  taskCheckAfter.dispatch("click");
+  assert.equal(taskCheckAfter.checked, false, "click toggles the task checkbox off");
+  taskCheckAfter.checked = true;
+  taskCheckAfter.dispatch("change");
+  panel.setSnapshot(snapshot);
+  assert.equal(byClass(byClass(harness.root, "hive-lane-pending")[0], "hive-card-check")[0].checked, true, "change events update selection");
+
+  const taskBrowserCheck = byClass(byClass(harness.root, "hive-lane-pending")[0], "hive-card-check")[0];
+  taskBrowserCheck.dispatch("click");
+  taskBrowserCheck.checked = true;
+  taskBrowserCheck.dispatch("click");
+  assert.equal(taskBrowserCheck.checked, true, "a browser toggle is not inverted by the click handler");
+  taskBrowserCheck.dispatch("keydown", { key: " " });
+  assert.equal(byClass(harness.root, "hive-card-dialog").length, 0, "space on a checkbox does not open the card");
+
+  const eventCheck = byClass(harness.root, "hive-event-check")[0];
+  eventCheck.dispatch("click");
+  assert.equal(eventCheck.checked, true);
+  snapshot.events.push({ ts: "2026-12-04T05:00:00.000Z", kind: "task_done", actor: "dsh", task: "t-2" });
+  snapshot.eventTotal = 4;
+  panel.setSnapshot(snapshot);
+  assert.ok(byClass(harness.root, "hive-event-check").some((check) => check.checked === true), "event selection survives a row refresh");
+
+  byClass(harness.root, "hive-events-menu-button")[0].dispatch("click");
+  let menu = byClass(harness.root, "hive-events-menu").find((node) => !node.className.includes("is-hidden"));
+  const selectionText = () => collectText(byClass(menu, "hive-menu-selection")[0]);
+  assert.ok(selectionText().includes("Selected 1"));
+  const deleteEvent = buttonByText(menu, "Delete selected events");
+  assert.equal(deleteEvent.disabled, false);
+  buttonByText(menu, "Clear selection").dispatch("click");
+  assert.ok(selectionText().includes("Selected 0"));
+  assert.equal(deleteEvent.disabled, true, "delete is disabled with no selection");
+  byClass(harness.root, "hive-events-menu-button")[0].dispatch("click");
+  menu = byClass(harness.root, "hive-events-menu").find((node) => !node.className.includes("is-hidden"));
+  buttonByText(menu, "Select all").dispatch("click");
+  assert.ok(selectionText().includes("Selected 4"), "select all covers the current loaded events");
+  assert.ok(byClass(harness.root, "hive-event-check").every((check) => check.checked === true));
+  assert.equal(buttonByText(menu, "Delete selected events").disabled, false);
+  byClass(harness.root, "hive-events-menu-button")[0].dispatch("click");
+  menu = byClass(harness.root, "hive-events-menu").find((node) => !node.className.includes("is-hidden"));
+  buttonByText(menu, "Clear selection").dispatch("click");
+  assert.ok(selectionText().includes("Selected 0"));
   panel.destroy();
 });
