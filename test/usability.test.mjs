@@ -2417,3 +2417,36 @@ test("agent chip sums live role workers and falls back on disconnect", async () 
   assert.ok(chip.attributes.title.includes("supervisor disconnected or repository not registered"));
   panel.destroy();
 });
+
+test("agent chip waits to reclaim claimed tasks without live workers", async () => {
+  const harness = createHarness();
+  const snapshot = createSnapshot();
+  snapshot.tasks = Array.from({ length: 3 }, (_, index) => ({
+    id: "t-" + String(index + 1),
+    title: "Claimed " + String(index + 1),
+    state: "claimed",
+    role: "coder",
+    scope: [],
+    reason: "",
+  }));
+  snapshot.board = [];
+  snapshot.stats = { total: 3, byState: { claimed: 3 }, byRole: {}, oldestPending: null };
+  const status = { repos: [{ repo: "/tmp/hive-usability", state: "running", running: 0, workers: [] }] };
+  const panel = mount(harness.root, {
+    fetch: async (url) => {
+      const textUrl = String(url);
+      if (textUrl.includes("/api/hive-runner")) return response(status);
+      if (textUrl.endsWith("/snapshot")) return response(snapshot);
+      throw new Error("unexpected url: " + textUrl);
+    },
+    intervalMs: 60000,
+  });
+  await settle();
+  const chip = byClass(harness.root, "hive-agent-count")[0];
+  assert.equal(collectText(chip), "Waiting to reclaim 3");
+  assert.equal(
+    chip.attributes.title,
+    "3 tasks are claimed but no agent is running (waiting to be reclaimed after a process restart)",
+  );
+  panel.destroy();
+});

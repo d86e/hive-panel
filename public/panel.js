@@ -2099,6 +2099,8 @@ export const messages = Object.freeze({
     "agents.workerStarted": "Started {time}",
     "agents.workerElapsed": "Running for {duration}",
     "agents.technical": "Technical details",
+    "agents.waitingReclaim": "Waiting to reclaim {count}",
+    "agents.waitingReclaimTooltip": "{count} tasks are claimed but no agent is running (waiting to be reclaimed after a process restart)",
     "agent.idle": "idle",
     "agent.task": "task",
     "agent.unknown": "unknown",
@@ -2348,6 +2350,8 @@ export const messages = Object.freeze({
     "agents.workerStarted": "开始于 {time}",
     "agents.workerElapsed": "已运行 {duration}",
     "agents.technical": "技术详情",
+    "agents.waitingReclaim": "等待回收 {count}",
+    "agents.waitingReclaimTooltip": "有 {count} 个任务被认领但当前没有运行中的工作单元（进程重启后等待回收）",
     "agent.idle": "空闲",
     "agent.task": "任务",
     "agent.unknown": "未知",
@@ -6097,13 +6101,18 @@ export function mount(root, options = {}) {
     const row = currentSupervisorRow();
     const workers = supervisorWorkerCount(row);
     const running = workers !== null ? workers : identities;
+    const claimed = asCount(model.stats.byState.claimed, (model.lanes.claimed || []).length);
+    const waitingToReclaim = workers === 0 && claimed > 0;
     agentsCount.className = "hive-stat hive-agent-count";
-    agentsCount.textContent = translate("pane.agents") + " " + String(running);
+    agentsCount.textContent = waitingToReclaim
+      ? translate("agents.waitingReclaim").replace("{count}", String(claimed))
+      : translate("pane.agents") + " " + String(running);
     const first = identities > 0 ? model.agents[0] : null;
     agentsCount._agent = first;
     agentsCount.disabled = false;
-    const message =
-      workers !== null
+    const message = waitingToReclaim
+      ? translate("agents.waitingReclaimTooltip").replace("{count}", String(claimed))
+      : workers !== null
         ? translate("agents.runningTooltip")
             .replace("{running}", String(running))
             .replace("{identities}", String(identities))
