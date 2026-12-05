@@ -5662,6 +5662,14 @@ export function mount(root, options = {}) {
       return;
     }
 
+    // The init action succeeded, so the repository IS initialised. Switch the
+    // open panel out of the init card on this render instead of waiting for the
+    // next poll (a freshly initialised repo may have no refs for a while, and a
+    // failed/racy snapshot fetch must not leave the stale init card up).
+    if (lastSnapshot && typeof lastSnapshot === "object") {
+      setSnapshot({ ...lastSnapshot, initialised: true });
+    }
+
     queenNotice = true;
     initErrorMessage = "";
     if (lastModel) {
