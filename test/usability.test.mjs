@@ -3685,3 +3685,42 @@ test("task detail is a static one-shot snapshot", async () => {
   assert.equal(detailCalls, 2, "reopening fetches the latest task again");
   panel.destroy();
 });
+
+test("events are rendered as human sentences with collapsed raw details", async () => {
+  const harness = createHarness();
+  const snapshot = createSnapshot();
+  snapshot.tasks[0].title = "实现背景音乐生成";
+  snapshot.events = [
+    { ts: "2026-12-04T06:03:00.000Z", kind: "task_claim", actor: "dsh", task: "t-1" },
+    { ts: "2026-12-04T06:10:00.000Z", kind: "commit_announce", actor: "dsh", paths: ["apps/web/a.ts", "apps/web/b.ts", "apps/web/c.ts"] },
+    { ts: "2026-12-04T06:12:00.000Z", kind: "arch_review", actor: "女王", card: "t-1", verdict: "reject", findings: ["x.ts 需要修改"] },
+    { ts: "2026-12-04T06:14:00.000Z", kind: "task_add", actor: "dsh", task: "missing-id" },
+    { ts: "2026-12-04T06:16:00.000Z", kind: "service_started", actor: "hive-runner", service: "web" },
+    { ts: "2026-12-04T06:18:00.000Z", kind: "mystery_kind", actor: "dsh" },
+  ];
+  snapshot.eventTotal = 6;
+  snapshot.eventKinds = [];
+  const panel = mount(harness.root, {
+    fetch: snapshotFetch(snapshot, async () => response({ ok: true, stdout: "", stderr: "" })),
+    intervalMs: 60000,
+    t: (key) => messages.zh[key] ?? key,
+  });
+  await settle();
+  const rows = byClass(harness.root, "hive-event");
+  assert.equal(rows.length, 6);
+  const all = collectText(byClass(harness.root, "hive-event-list")[0]);
+  assert.ok(all.includes("认领了任务《实现背景音乐生成》"));
+  assert.ok(all.includes("提交了 3 个文件（apps/web/a.ts…）"));
+  assert.ok(all.includes("驳回了任务《实现背景音乐生成》的评审"));
+  assert.ok(all.includes("要求修改 x.ts 需要修改"));
+  assert.ok(all.includes("创建了任务《missing-id》"));
+  assert.ok(all.includes("服务启动：web"));
+  assert.ok(all.includes("其它事件：mystery_kind"));
+  for (const row of rows) {
+    const details = byClass(row, "hive-event-raw")[0];
+    assert.ok(details);
+    assert.equal(details.attributes.open, undefined, "raw details are collapsed by default");
+    assert.ok(collectText(byClass(row, "hive-event-json")[0]).includes('"kind"'));
+  }
+  panel.destroy();
+});

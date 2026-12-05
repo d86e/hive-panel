@@ -2141,6 +2141,12 @@ dialog.hive-dialog .hive-dialog-body { flex: 1 1 auto; min-height: 0; overflow: 
 .hive-events-recycle.is-hidden { display: none; }
 .hive-event-list { flex: 1 1 auto; min-height: 0; max-height: none; padding: 8px 10px; overflow-x: hidden; overflow-y: auto; overscroll-behavior: auto; }
 .hive-event-error { color: var(--hive-danger); font-size: 11px; line-height: 1.5; }
+/* Human-readable event rows with collapsed raw details. */
+.hive-event { display: flex; flex-direction: column; gap: 2px; padding: 5px 7px; font-size: 11px; line-height: 1.5; }
+.hive-event-sentence { color: var(--hive-fg-soft); overflow-wrap: anywhere; }
+.hive-event-raw { margin-top: 1px; }
+.hive-event-summary { width: fit-content; color: var(--hive-fg-faint); font-size: 10px; line-height: 1.5; cursor: pointer; }
+.hive-event-json { max-height: 180px; margin: 4px 0 0; padding: 6px; overflow: auto; font-size: 10px; }
 `;
 
 const LANE_LABEL_KEYS = Object.freeze({
@@ -2285,6 +2291,32 @@ export const messages = Object.freeze({
     "events.filterAll": "All kinds",
     "events.recycled": "Recycled {count} older events",
     "events.loadFailed": "Could not load events",
+    "events.details": "Details",
+    "events.unknown": "Other event: {kind}",
+    "events.say.task_add": "created task \"{title}\"",
+    "events.say.task_claim": "claimed task \"{title}\"",
+    "events.say.task_done": "completed task \"{title}\"",
+    "events.say.task_fail": "task failed \"{title}\"",
+    "events.say.task_edit": "edited task \"{title}\"",
+    "events.say.task_split": "split task \"{title}\"",
+    "events.say.task_supersede": "superseded task \"{title}\"",
+    "events.say.reopen": "reopened task \"{title}\"",
+    "events.say.task_delete": "deleted task \"{title}\"",
+    "events.say.task_plan": "planned {count} tasks",
+    "events.say.commit": "committed {count} files ({path})",
+    "events.say.guard": "guarded {count} paths",
+    "events.say.lesson": "recorded a lesson ({scope})",
+    "events.say.arch_pass": "approved the review of \"{title}\"",
+    "events.say.arch_reject": "rejected the review of \"{title}\"",
+    "events.say.arch_detail": "required changes: {detail}",
+    "events.say.intervention": "intervened on \"{title}\": {action}",
+    "events.say.boundary": "blocked a cross-repository call: {tool}",
+    "events.say.service_down": "service down: {service}",
+    "events.say.service_started": "service started: {service}",
+    "events.say.mode": "switched mode: {mode}",
+    "events.say.checkpoint": "progress checkpoint",
+    "events.say.renew": "renewed a claim",
+    "events.say.overlap": "announced overlapping paths",
     "events.collapse": "Collapse events",
     "supervisor.aria": "Supervisor status",
     "supervisor.label": "supervisor",
@@ -2599,6 +2631,32 @@ export const messages = Object.freeze({
     "events.filterAll": "全部事件",
     "events.recycled": "已回收更早的 {count} 条",
     "events.loadFailed": "事件加载失败",
+    "events.details": "详情",
+    "events.unknown": "其它事件：{kind}",
+    "events.say.task_add": "创建了任务《{title}》",
+    "events.say.task_claim": "认领了任务《{title}》",
+    "events.say.task_done": "完成了任务《{title}》",
+    "events.say.task_fail": "任务失败《{title}》",
+    "events.say.task_edit": "修改了任务《{title}》",
+    "events.say.task_split": "拆分了任务《{title}》",
+    "events.say.task_supersede": "废弃了任务《{title}》",
+    "events.say.reopen": "重新打开了任务《{title}》",
+    "events.say.task_delete": "删除了任务《{title}》",
+    "events.say.task_plan": "规划了 {count} 个任务",
+    "events.say.commit": "提交了 {count} 个文件（{path}）",
+    "events.say.guard": "申报了 {count} 个路径",
+    "events.say.lesson": "记录了经验（{scope}）",
+    "events.say.arch_pass": "通过了任务《{title}》的评审",
+    "events.say.arch_reject": "驳回了任务《{title}》的评审",
+    "events.say.arch_detail": "要求修改 {detail}",
+    "events.say.intervention": "介入任务《{title}》：{action}",
+    "events.say.boundary": "触发了跨仓库边界限制：{tool}",
+    "events.say.service_down": "服务停止：{service}",
+    "events.say.service_started": "服务启动：{service}",
+    "events.say.mode": "切换模式：{mode}",
+    "events.say.checkpoint": "进度检查点",
+    "events.say.renew": "续期了认领",
+    "events.say.overlap": "申报了重叠路径",
     "events.collapse": "收起事件",
     "supervisor.aria": "Supervisor 状态",
     "supervisor.label": "监督器",
@@ -3093,6 +3151,7 @@ function normalizeEvents(events) {
     kind: asString(event.kind),
     task: asString(event.task),
     actor: asString(event.actor),
+    raw: event,
   }));
 }
 
@@ -7801,6 +7860,129 @@ function renderMarkdownInto(doc, host, source) {
     eventsFilter.value = eventState.filter;
   }
 
+  function eventTaskTitle(event) {
+    const raw = event.raw || event;
+    const id = asString(raw.task || raw.card || raw.cardId || raw.id || event.task);
+    if (!id) return "";
+    const tasks = lastModel && Array.isArray(lastModel.taskList) ? lastModel.taskList : [];
+    const task = tasks.find((entry) => entry.id === id);
+    return task && task.title ? task.title : id;
+  }
+
+  function eventClock(ts) {
+    const date = parseDate(ts);
+    if (!date) return asString(ts);
+    const pad = (number) => String(number).padStart(2, "0");
+    return pad(date.getHours()) + ":" + pad(date.getMinutes());
+  }
+
+  function eventSentence(event) {
+    const raw = event.raw || {};
+    const kind = event.kind || asString(raw.kind);
+    const title = eventTaskTitle(event);
+    const say = (key, values = {}) => {
+      let text = translate(key);
+      for (const [name, value] of Object.entries(values)) {
+        text = text.replace("{" + name + "}", String(value === undefined || value === null ? "" : value));
+      }
+      return text;
+    };
+    let action = "";
+    switch (kind) {
+      case "task_add":
+      case "add":
+        action = say("events.say.task_add", { title });
+        break;
+      case "task_claim":
+      case "claim":
+        action = say("events.say.task_claim", { title });
+        break;
+      case "task_done":
+      case "done":
+        action = say("events.say.task_done", { title });
+        break;
+      case "task_fail":
+      case "fail":
+        action = say("events.say.task_fail", { title });
+        break;
+      case "task_edit":
+      case "edit":
+        action = say("events.say.task_edit", { title });
+        break;
+      case "task_split":
+      case "split":
+        action = say("events.say.task_split", { title });
+        break;
+      case "task_supersede":
+      case "supersede":
+        action = say("events.say.task_supersede", { title });
+        break;
+      case "reopen":
+      case "task_reopen":
+        action = say("events.say.reopen", { title });
+        break;
+      case "task_delete":
+      case "rm":
+        action = say("events.say.task_delete", { title });
+        break;
+      case "task_plan":
+        action = say("events.say.task_plan", { count: asCount(raw.count, 0) });
+        break;
+      case "commit_announce": {
+        const paths = Array.isArray(raw.paths) ? raw.paths : [];
+        const first = paths.length > 0 ? String(paths[0]) + (paths.length > 1 ? "…" : "") : "";
+        action = say("events.say.commit", { count: paths.length, path: first });
+        break;
+      }
+      case "guard": {
+        const keys = Array.isArray(raw.keys) ? raw.keys : [];
+        action = say("events.say.guard", { count: keys.length });
+        break;
+      }
+      case "lesson":
+        action = say("events.say.lesson", { scope: asString(raw.scope || raw.id) });
+        break;
+      case "arch_review": {
+        const verdict = asString(raw.verdict);
+        action = say(verdict === "reject" ? "events.say.arch_reject" : "events.say.arch_pass", { title });
+        if (verdict === "reject") {
+          const findings = Array.isArray(raw.findings) ? raw.findings : [];
+          const detail = asString(findings[0] || raw.summary);
+          if (detail) action += " · " + say("events.say.arch_detail", { detail });
+        }
+        break;
+      }
+      case "queen_intervention":
+        action = say("events.say.intervention", { title, action: asString(raw.action) });
+        break;
+      case "queen_boundary_violation":
+        action = say("events.say.boundary", { tool: asString(raw.tool) });
+        break;
+      case "service_down":
+        action = say("events.say.service_down", { service: asString(raw.service) });
+        break;
+      case "service_started":
+        action = say("events.say.service_started", { service: asString(raw.service) });
+        break;
+      case "mode":
+        action = say("events.say.mode", { mode: asString(raw.mode || raw.to) });
+        break;
+      case "checkpoint":
+        action = say("events.say.checkpoint");
+        break;
+      case "renew":
+        action = say("events.say.renew");
+        break;
+      case "claim_overlap":
+        action = say("events.say.overlap");
+        break;
+      default:
+        action = say("events.unknown", { kind: kind || "?" });
+        break;
+    }
+    return eventClock(event.ts) + " · " + (event.actor || "—") + " · " + action;
+  }
+
   function renderEventRows() {
     const signature =
       eventState.filter +
@@ -7821,14 +8003,14 @@ function renderMarkdownInto(doc, host, source) {
     }
     for (const event of eventState.items) {
       const row = element(doc, "div", "hive-event");
-      const time = element(doc, "time", "hive-event-time", formatTime(event.ts));
-      setAttr(time, "datetime", event.ts);
-      row.appendChild(time);
-      row.appendChild(element(doc, "span", "hive-event-kind", event.kind || translate("event.unknown")));
-      const detail = [];
-      if (event.task) detail.push(event.task);
-      if (event.actor) detail.push("@" + event.actor);
-      row.appendChild(element(doc, "span", "hive-event-text", detail.join(" ") || "—"));
+      const sentence = eventSentence(event);
+      row.appendChild(element(doc, "span", "hive-event-sentence", sentence));
+      const details = element(doc, "details", "hive-event-raw");
+      details.appendChild(element(doc, "summary", "hive-event-summary", translate("events.details")));
+      details.appendChild(
+        element(doc, "pre", "hive-json hive-event-json", JSON.stringify(event.raw || event, null, 2)),
+      );
+      row.appendChild(details);
       eventsList.appendChild(row);
     }
   }
@@ -7855,7 +8037,7 @@ function renderMarkdownInto(doc, host, source) {
       });
       if (!response || response.ok === false) throw new Error("events page failed");
       const payload = await response.json();
-      const items = Array.isArray(payload && payload.items) ? payload.items : [];
+      const items = normalizeEvents(Array.isArray(payload && payload.items) ? payload.items : []);
       const total = asCount(payload && payload.total, eventState.total);
       const next = asCount(payload && payload.cursor, cursor + items.length);
       if (reset) {
