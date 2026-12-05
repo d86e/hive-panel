@@ -6,6 +6,10 @@
 
 - Added the settings regression: editing a role limit never autosaves and only the
   explicit save submits the changed rows.
+### Published
+
+- npm: `@d86e/hive-panel@1.0.28` on 2026-12-06.
+
 ## [1.0.27] - 2026-12-06
 
 ### Fixed
