@@ -1,5 +1,18 @@
 # Changelog
 
+## [1.0.11] - 2026-12-05
+
+### Added
+
+- The task dialog shows "Depends on" / "Blocks" (dependency and dependent) blocks: each
+  entry is clickable and jumps to that task, and a block is hidden entirely when empty.
+  The dialog sections are unified so the new blocks match the existing ones.
+
+### Tests
+
+- 96 tests pass, including the dependency blocks, the empty-hidden case and the jump
+  behaviour.
+
 ## [1.0.10] - 2026-12-05
 
 ### Changed
