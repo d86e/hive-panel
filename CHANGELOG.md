@@ -12,6 +12,10 @@
 
 - 118 tests pass; the event-strip CSS assertion parses the stylesheet instead of
   matching one exact formatting string.
+### Published
+
+- npm: `@d86e/hive-panel@1.0.18` on 2026-12-05.
+
 ## [1.0.17] - 2026-12-05
 
 ### Changed
