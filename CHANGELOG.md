@@ -14,6 +14,10 @@
 - 84 tests pass, covering the agents dialog rendering, the worker-first count and the
   collapsed technical details.
 
+### Published
+
+- npm: `@d86e/hive-panel@1.0.2` on 2026-12-05.
+
 ## [1.0.1] - 2026-12-05
 
 ### Fixed
