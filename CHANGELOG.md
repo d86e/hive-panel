@@ -11,6 +11,10 @@
 ### Tests
 
 - 138 tests pass, including the changed-row-only submit and the merged save.
+### Published
+
+- npm: `@d86e/hive-panel@1.0.27` on 2026-12-06.
+
 ## [1.0.26] - 2026-12-06
 
 ### Added
