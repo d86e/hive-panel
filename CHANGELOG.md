@@ -13,6 +13,10 @@
 ### Tests
 
 - 139 tests pass, covering the crash paths, cursor/key stability and the prune count.
+### Published
+
+- npm: `@d86e/hive-panel@1.0.30` on 2026-12-06.
+
 ## [1.0.29] - 2026-12-06
 
 ### Removed
