@@ -1,5 +1,19 @@
 # Changelog
 
+## [1.0.25] - 2026-12-06
+
+### Fixed
+
+- The event list keeps its rows when loading a page fails, exposes a retry at the
+  bottom, normalises the cursor and decides `hasMore` from it (no empty tail).
+- Batch delete skips in-progress (claimed) tasks and reports how many were skipped
+  instead of failing the whole batch, and the agent chip shows only the supervisor
+  worker count.
+
+### Tests
+
+- All panel tests pass, including the paging-failure/retry path and the claimed-task
+  skip.
 ## [1.0.24] - 2026-12-06
 
 ### Added
