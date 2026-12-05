@@ -982,7 +982,7 @@ const PANEL_STYLES = `.hive { position: relative; }
 
 .hive-limits-row {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 96px 48px 48px 28px;
+  grid-template-columns: minmax(0, 1fr) 88px 68px 44px 44px 28px;
   align-items: center;
   gap: 6px;
   min-width: 0;
@@ -1859,7 +1859,7 @@ const PANEL_STYLES = `.hive { position: relative; }
   width: 100%;
   max-width: 100%;
   min-width: 0;
-  grid-template-columns: minmax(0, 1fr) 96px 48px 48px 28px;
+  grid-template-columns: minmax(0, 1fr) 88px 68px 44px 44px 28px;
 }
 .hive-portal .hive-limits-cell,
 .hive-portal .hive-limits-role,
@@ -1919,7 +1919,7 @@ dialog.hive-dialog .hive-limits-row {
   width: 100%;
   max-width: 100%;
   min-width: 0;
-  grid-template-columns: minmax(0, 1fr) 96px 48px 48px 28px;
+  grid-template-columns: minmax(0, 1fr) 88px 68px 44px 44px 28px;
 }
 dialog.hive-dialog .hive-limits-cell,
 dialog.hive-dialog .hive-limits-role,
@@ -2153,6 +2153,7 @@ dialog.hive-dialog .hive-dialog-body { flex: 1 1 auto; min-height: 0; overflow: 
 .hive-event.is-expanded { flex-wrap: wrap; align-items: flex-start; height: auto; min-height: 28px; padding: 5px 7px; overflow: visible; }
 .hive-event.is-expanded .hive-event-sentence { flex-basis: 100%; white-space: normal; }
 .hive-event.is-expanded .hive-event-raw { flex-basis: 100%; }
+.hive-limits-source { color: var(--hive-fg-faint); font-size: 11px; line-height: 1.4; overflow-wrap: anywhere; }
 `;
 
 const LANE_LABEL_KEYS = Object.freeze({
@@ -2361,6 +2362,10 @@ export const messages = Object.freeze({
     "limits.description": "Max agents working at the same time, per role; 0 pauses the role",
     "limits.role": "Role",
     "limits.limit": "Concurrency limit",
+    "limits.source": "Source",
+    "limits.source.config": "Config",
+    "limits.source.limits": "limits.json",
+    "limits.source.default": "Default",
     "limits.inFlight": "Running",
     "limits.queued": "Waiting",
     "limits.defaultHint": "0-999, default 5",
@@ -2711,6 +2716,10 @@ export const messages = Object.freeze({
     "limits.description": "同时干活的智能体数量上限，按角色分别设置；0 表示暂停该角色",
     "limits.role": "角色",
     "limits.limit": "并发上限",
+    "limits.source": "来源",
+    "limits.source.config": "配置",
+    "limits.source.limits": "limits.json",
+    "limits.source.default": "默认",
     "limits.inFlight": "运行",
     "limits.queued": "等待",
     "limits.defaultHint": "0–999，默认 5",
@@ -4955,51 +4964,77 @@ export function mount(root, options = {}) {
   }
 
   function roleRowsForCurrentRepo(row) {
-    const supervisorRoles = new Map();
+    const roles = new Map();
+    const ensure = (name) => {
+      if (!roles.has(name)) roles.set(name, { role: name, limit: null, inFlight: null, queued: null, source: "default", adapter: null, model: null, modelLimit: false });
+      return roles.get(name);
+    };
+
     if (row && Array.isArray(row.roles)) {
       for (const role of row.roles) {
         if (!isRecord(role)) continue;
         const name = asString(role.role);
-        if (name) supervisorRoles.set(name, role);
+        if (!name) continue;
+        const entry = ensure(name);
+        entry.inFlight = supervisorNumber(role.inFlight);
+        entry.queued = supervisorNumber(role.queued);
+        const limit = supervisorNumber(role.limit);
+        if (limit !== null) entry.limit = limit;
       }
-    }
-    const modelRoles = lastModel && lastModel.roles && Array.isArray(lastModel.roles.list) ? lastModel.roles.list : [];
-    if (modelRoles.length > 0) {
-      return modelRoles
-        .map((entry) => {
-          const name = asString(entry.name);
-          if (!name) return null;
-          const savedLimit = lastModel.roles.limits[name];
-          const limit = Number.isFinite(savedLimit)
-            ? savedLimit
-            : Number.isFinite(entry.limit)
-              ? entry.limit
-              : null;
-          const effective = supervisorRoles.get(name);
-          return {
-            role: name,
-            adapter: entry.adapter,
-            model: entry.model,
-            limit,
-            inFlight: effective ? effective.inFlight : null,
-            queued: effective ? effective.queued : null,
-          };
-        })
-        .filter(Boolean)
-        .sort((left, right) => left.role.localeCompare(right.role));
     }
 
-    const roles = new Map();
-    for (const [name, role] of supervisorRoles) roles.set(name, { ...role, role: name });
-    if (roles.size === 0 && lastModel) {
-      for (const cards of Object.values(lastModel.lanes)) {
-        for (const card of cards) {
-          const name = asString(card.role);
-          if (name && !roles.has(name)) roles.set(name, { role: name, limit: null, inFlight: null, queued: null });
-        }
+    const modelRoles = lastModel && lastModel.roles && Array.isArray(lastModel.roles.list) ? lastModel.roles.list : [];
+    for (const modelRole of modelRoles) {
+      const name = asString(modelRole && modelRole.name);
+      if (!name) continue;
+      const entry = ensure(name);
+      if (modelRole.adapter) entry.adapter = modelRole.adapter;
+      if (modelRole.model) entry.model = modelRole.model;
+      const limit = supervisorNumber(modelRole.limit);
+      if (limit !== null) {
+        entry.limit = limit;
+        entry.modelLimit = true;
       }
-      for (const name of Object.keys(lastModel.stats.byRole || {})) {
-        if (name && !roles.has(name)) roles.set(name, { role: name, limit: null, inFlight: null, queued: null });
+    }
+
+    const savedLimits = lastModel && lastModel.roles && isRecord(lastModel.roles.limits) ? lastModel.roles.limits : {};
+    for (const [name, rawLimit] of Object.entries(savedLimits)) {
+      if (!name) continue;
+      const entry = ensure(name);
+      const limit = supervisorNumber(rawLimit);
+      if (limit !== null) entry.limit = limit;
+    }
+
+    const addTaskRole = (role) => {
+      const name = asString(role);
+      if (name) ensure(name);
+    };
+    if (lastModel) {
+      for (const task of lastModel.taskList || []) addTaskRole(task.role);
+      for (const cards of Object.values(lastModel.lanes || {})) {
+        for (const card of cards || []) addTaskRole(card.role);
+      }
+      for (const name of Object.keys((lastModel.stats && lastModel.stats.byRole) || {})) addTaskRole(name);
+    }
+
+    for (const entry of roles.values()) {
+      const persisted = lastModel && lastModel.roles && isRecord(lastModel.roles.limits)
+        ? supervisorNumber(lastModel.roles.limits[entry.role])
+        : null;
+      const supervisorRole = row && Array.isArray(row.roles)
+        ? row.roles.find((candidate) => isRecord(candidate) && asString(candidate.role) === entry.role)
+        : null;
+      const supervisorLimit = supervisorRole ? supervisorNumber(supervisorRole.limit) : null;
+      if (persisted !== null) {
+        entry.limit = persisted;
+        entry.source = "limits";
+      } else if (supervisorLimit !== null) {
+        entry.limit = supervisorLimit;
+        entry.source = "config";
+      } else if (entry.modelLimit) {
+        entry.source = "limits";
+      } else {
+        entry.source = "default";
       }
     }
     return [...roles.values()].sort((left, right) => left.role.localeCompare(right.role));
@@ -5183,6 +5218,7 @@ export function mount(root, options = {}) {
       const header = element(doc, "div", "hive-limits-row is-head");
       header.appendChild(element(doc, "span", "hive-limits-cell", translate("limits.role")));
       header.appendChild(element(doc, "span", "hive-limits-cell is-number", translate("limits.limit")));
+      header.appendChild(element(doc, "span", "hive-limits-cell", translate("limits.source")));
       header.appendChild(element(doc, "span", "hive-limits-cell is-number", translate("limits.inFlight")));
       header.appendChild(element(doc, "span", "hive-limits-cell is-number", translate("limits.queued")));
       header.appendChild(element(doc, "span", "hive-limits-cell is-action", ""));
@@ -5201,6 +5237,8 @@ export function mount(root, options = {}) {
         input.value = supervisorNumber(role.limit) === null ? "5" : String(supervisorNumber(role.limit));
         input.disabled = !writable || !supervisorAvailable;
         roleRow.appendChild(input);
+        const sourceKey = role.source === "limits" ? "limits.source.limits" : role.source === "config" ? "limits.source.config" : "limits.source.default";
+        roleRow.appendChild(element(doc, "span", "hive-limits-cell hive-limits-source", translate(sourceKey)));
         roleRow.appendChild(element(doc, "span", "hive-limits-cell is-number", limitsNumberText(role.inFlight)));
         roleRow.appendChild(element(doc, "span", "hive-limits-cell is-number", limitsNumberText(role.queued)));
         if (writable) {
@@ -5501,6 +5539,13 @@ export function mount(root, options = {}) {
         throw error;
       }
       if (destroyed) return;
+      if (lastModel) {
+        if (!lastModel.roles || !isRecord(lastModel.roles)) lastModel.roles = { list: [], limits: {}, error: null };
+        lastModel.roles.limits = {
+          ...(isRecord(lastModel.roles.limits) ? lastModel.roles.limits : {}),
+          ...roleLimits,
+        };
+      }
       closeLimitsDialog(false);
       showToast("success", translate("limits.saved"), state.repo);
       await refreshSupervisor(true);

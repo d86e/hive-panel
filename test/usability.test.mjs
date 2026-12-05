@@ -1109,10 +1109,10 @@ test("agent concurrency settings edit per-role limits and save through op=limits
   assert.equal(description.attributes.maxlength, "2000");
   assert.ok(roleHints.some((text) => text.includes(messages.en["settings.roleDescriptionHint"])));
   const inputs = byClass(harness.root, "hive-limits-input");
-  assert.equal(inputs.length, 2);
-  assert.deepEqual(inputs.map((input) => input.value), ["3", "5"]);
+  assert.equal(inputs.length, 3, "roles used by tasks are merged into the settings list");
+  assert.deepEqual(inputs.map((input) => input.value), ["3", "5", "5"]);
   const dialogText = collectText(dialog);
-  for (const expected of ["coder", "reviewer", "2", "4"]) {
+  for (const expected of ["coder", "reviewer", "tester", "2", "4", "Config", "Default"]) {
     assert.ok(dialogText.includes(expected), "settings panel is missing " + expected);
   }
   const roleActions = byClass(dialog, "hive-settings-role-actions")[0];
@@ -1133,7 +1133,7 @@ test("agent concurrency settings edit per-role limits and save through op=limits
   await settle();
 
   assert.equal(limitsUrl, "/api/hive-runner?op=limits");
-  assert.deepEqual(limitsBody, { repo: "/repo/a", roleLimits: { coder: 7, reviewer: 5 } });
+  assert.deepEqual(limitsBody, { repo: "/repo/a", roleLimits: { coder: 7, reviewer: 5, tester: 5 } });
   assert.equal(byClass(harness.root, "hive-dialog").length, 0);
   assert.ok(collectText(harness.root).includes("Agent concurrency saved."));
   assert.ok(statusFetches >= 2);
@@ -1558,7 +1558,7 @@ test("settings roles-add calls roles-add and refreshes roles and limits", async 
   assert.ok(collectText(dialog).includes("reviewer"));
   assert.deepEqual(
     byClass(harness.root, "hive-limits-input").map((input) => input.value),
-    ["3", "5"],
+    ["3", "5", "5"],
   );
 
   panel.destroy();
@@ -2150,7 +2150,7 @@ test("settings role rows delete through roles-remove after confirmation", async 
       state: "running",
       roles: [
         { role: "coder", limit: 3, inFlight: 2, queued: 0 },
-        { role: "reviewer", limit: 5, inFlight: 0, queued: 1 },
+        { role: "reviewer", limit: 5, inFlight: 2, queued: 0 },
       ],
     }],
   };
@@ -2164,16 +2164,16 @@ test("settings role rows delete through roles-remove after confirmation", async 
       if (textUrl.includes("name=roles-remove")) {
         actionUrl = textUrl;
         actionBody = JSON.parse(init.body || "{}");
-        snapshot.roles.list = snapshot.roles.list.filter((role) => role.name !== "coder");
-        snapshot.roles.limits = { reviewer: 5 };
+        snapshot.roles.list = snapshot.roles.list.filter((role) => role.name !== "reviewer");
+        snapshot.roles.limits = { coder: 3 };
         status = {
           repos: [{
             repo: "/tmp/hive-usability",
             state: "running",
-            roles: [{ role: "reviewer", limit: 5, inFlight: 0, queued: 1 }],
+            roles: [{ role: "coder", limit: 3, inFlight: 2, queued: 0 }],
           }],
         };
-        return response({ ok: true, code: 0, stdout: "removed role coder", stderr: "" });
+        return response({ ok: true, code: 0, stdout: "removed role reviewer", stderr: "" });
       }
       if (textUrl.endsWith("/snapshot")) return response(snapshot);
       throw new Error("unexpected url: " + textUrl);
@@ -2190,19 +2190,20 @@ test("settings role rows delete through roles-remove after confirmation", async 
   byClass(harness.root, "hive-settings-trigger")[0].dispatch("click");
   let dialog = byClass(harness.root, "hive-dialog")[0];
   const removeButtons = byClass(dialog, "hive-role-remove");
-  assert.equal(removeButtons.length, 2);
-  assert.equal(removeButtons[0].attributes.title, "删除角色 coder");
-  assert.equal(removeButtons[0].attributes["aria-label"], "删除角色 coder");
+  assert.equal(removeButtons.length, 3, "task roles are also listed");
+  const reviewerButton = removeButtons.find((button) => button.attributes.title === "删除角色 reviewer");
+  assert.ok(reviewerButton);
+  assert.equal(reviewerButton.attributes["aria-label"], "删除角色 reviewer");
 
-  removeButtons[0].dispatch("click");
+  reviewerButton.dispatch("click");
   await settle();
-  assert.ok(confirmation.includes("确定删除角色 coder？已创建的任务不会删除。"));
+  assert.ok(confirmation.includes("确定删除角色 reviewer？已创建的任务不会删除。"));
   assert.ok(confirmation.includes("该角色已有 2 个任务在跑"), "an in-flight role warns with its count");
   assert.equal(actionUrl, "/api/hive?op=action&name=roles-remove&sessionId=s1");
-  assert.deepEqual(actionBody, { name: "coder" });
+  assert.deepEqual(actionBody, { name: "reviewer" });
   dialog = byClass(harness.root, "hive-dialog")[0];
-  assert.ok(!collectText(dialog).includes("coder"), "the deleted role disappears from the list: " + collectText(dialog));
-  assert.ok(collectText(harness.root).includes("coder"), "success toast names the removed role");
+  assert.ok(!collectText(dialog).includes("reviewer"), "the deleted role disappears from the list: " + collectText(dialog));
+  assert.ok(collectText(harness.root).includes("reviewer"), "success toast names the removed role");
   panel.destroy();
 });
 
@@ -2239,7 +2240,7 @@ test("a refused role delete keeps the row and shows stderr", async () => {
   await settle();
   assert.equal(byClass(harness.root, "hive-dialog").length, 1, "a failure keeps the settings dialog open");
   assert.ok(collectText(harness.root).includes("role \"coder\" not found in .hive/roles.yaml"));
-  assert.equal(byClass(harness.root, "hive-role-remove").length, 1, "the role row remains after a failure");
+  assert.equal(byClass(harness.root, "hive-role-remove").length, 2, "the role rows remain after a failure");
   panel.destroy();
 });
 
@@ -4015,5 +4016,64 @@ test("event details whitelist human fields and unknown kinds render three lines"
   for (const text of [taskText, commitText, reviewText, failText, serviceText, unknownText]) {
     assert.ok(!text.includes("{") && !text.includes('"kind"'), "no raw JSON keys are shown");
   }
+  panel.destroy();
+});
+
+test("settings merge task roles and show effective limit sources", async () => {
+  const harness = createHarness();
+  const snapshot = createSnapshot();
+  snapshot.repo = "/repo/a";
+  snapshot.tasks = [{ id: "w-1", title: "Worker task", state: "pending", role: "worker", owner: "", scope: [], reason: "" }];
+  snapshot.stats = { total: 1, byState: { pending: 1 }, byRole: { worker: 1 }, oldestPending: null };
+  snapshot.roles = {
+    list: [{ name: "coder", adapter: "dsh", model: null, prompt: null, promptExists: true, limit: 3 }],
+    limits: { coder: 3 },
+    error: null,
+  };
+  let status = {
+    repos: [{ repo: "/repo/a", state: "running", roles: [{ role: "coder", limit: 3, inFlight: 0, queued: 0 }, { role: "reviewer", limit: 2, inFlight: 0, queued: 0 }] }],
+  };
+  let limitsBody = null;
+  const panel = mount(harness.root, {
+    fetch: async (url, init = {}) => {
+      const textUrl = String(url);
+      if (textUrl.includes("/api/hive-runner")) {
+        if (textUrl.includes("op=limits")) {
+          limitsBody = JSON.parse(init.body || "{}");
+          return response({ ok: true });
+        }
+        return response(status);
+      }
+      if (textUrl.endsWith("/snapshot")) return response(snapshot);
+      throw new Error("unexpected url: " + textUrl);
+    },
+    supervisorUrl: "/api/hive-runner",
+    intervalMs: 60000,
+  });
+  await settle();
+  byClass(harness.root, "hive-settings-trigger")[0].dispatch("click");
+  let dialog = byClass(harness.root, "hive-dialog")[0];
+  const rows = () => byClass(dialog, "hive-limits-row").filter((row) => !row.className.includes("is-head"));
+  const rowFor = (name) => rows().find((row) => collectText(byClass(row, "hive-limits-role")[0]) === name);
+  const workerRow = rowFor("worker");
+  assert.ok(workerRow, "a role used by tasks but absent from roles.yaml is listed");
+  const workerInput = byClass(workerRow, "hive-limits-input")[0];
+  assert.equal(workerInput.value, "5", "an unconfigured role shows the default limit");
+  assert.equal(collectText(byClass(workerRow, "hive-limits-source")[0]), "Default");
+  assert.equal(collectText(byClass(rowFor("coder"), "hive-limits-source")[0]), "limits.json");
+  assert.equal(collectText(byClass(rowFor("reviewer"), "hive-limits-source")[0]), "Config");
+  assert.equal(byClass(rowFor("reviewer"), "hive-limits-input")[0].value, "2");
+
+  workerInput.value = "20";
+  buttonByText(dialog, "Save limits").dispatch("click");
+  await settle();
+  assert.deepEqual(limitsBody.roleLimits, { coder: 3, reviewer: 2, worker: 20 });
+
+  byClass(harness.root, "hive-settings-trigger")[0].dispatch("click");
+  dialog = byClass(harness.root, "hive-dialog")[0];
+  const refreshedWorker = byClass(dialog, "hive-limits-row").filter((row) => !row.className.includes("is-head"))
+    .find((row) => collectText(byClass(row, "hive-limits-role")[0]) === "worker");
+  assert.equal(byClass(refreshedWorker, "hive-limits-input")[0].value, "20");
+  assert.equal(collectText(byClass(refreshedWorker, "hive-limits-source")[0]), "limits.json");
   panel.destroy();
 });

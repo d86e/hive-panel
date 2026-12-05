@@ -1015,7 +1015,7 @@
   width: 100%;
   max-width: 100%;
   min-width: 0;
-  grid-template-columns: minmax(0, 1fr) 96px 48px 48px 28px;
+  grid-template-columns: minmax(0, 1fr) 88px 68px 44px 44px 28px;
 }
 .hive-portal .hive-limits-cell,
 .hive-portal .hive-limits-role,
@@ -1077,7 +1077,7 @@ dialog.hive-dialog .hive-limits-row {
   width: 100%;
   max-width: 100%;
   min-width: 0;
-  grid-template-columns: minmax(0, 1fr) 96px 48px 48px 28px;
+  grid-template-columns: minmax(0, 1fr) 88px 68px 44px 44px 28px;
 }
 dialog.hive-dialog .hive-limits-cell,
 dialog.hive-dialog .hive-limits-role,
@@ -1335,3 +1335,4 @@ dialog.hive-dialog .hive-dialog-body { flex: 1 1 auto; min-height: 0; overflow: 
 .hive-event.is-expanded .hive-event-sentence { flex-basis: 100%; white-space: normal; }
 .hive-event.is-expanded .hive-event-raw { flex-basis: 100%; }
 
+.hive-limits-source { color: var(--hive-fg-faint); font-size: 11px; line-height: 1.4; overflow-wrap: anywhere; }
