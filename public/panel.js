@@ -2146,7 +2146,7 @@ dialog.hive-dialog .hive-dialog-body { flex: 1 1 auto; min-height: 0; overflow: 
 .hive-event-sentence { flex: 1 1 auto; min-width: 0; overflow: hidden; color: var(--hive-fg-soft); text-overflow: ellipsis; white-space: nowrap; }
 .hive-event-raw { position: static; flex: 0 0 auto; }
 .hive-event-summary { width: fit-content; color: var(--hive-fg-faint); font-size: 10px; line-height: 1.5; cursor: pointer; white-space: nowrap; }
-.hive-event-details { display: flex; flex-direction: column; gap: 2px; width: 100%; margin-top: 4px; font-size: 10px; }
+.hive-event-details { display: flex; flex-direction: column; gap: 3px; width: 100%; margin: 6px 0 2px; padding: 7px 10px 7px 20px; border-left: 3px solid color-mix(in srgb, var(--hive-accent) 68%, transparent); border-radius: 0 var(--hive-radius-sm) var(--hive-radius-sm) 0; background: var(--hive-bg-layer-1); font-size: 10px; }
 .hive-event-detail { display: flex; align-items: flex-start; gap: 6px; }
 .hive-event-label { flex: 0 0 auto; color: var(--hive-fg-faint); }
 .hive-event-value { min-width: 0; color: var(--hive-fg-soft); overflow-wrap: anywhere; }

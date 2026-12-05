@@ -3932,6 +3932,9 @@ test("expanding an event row stays in flow and pushes the following rows", async
   const detailFields = cssRule(style.textContent, ".hive-event-details");
   assert.equal(detailFields.position, undefined, "detail fields are not absolutely positioned");
   assert.equal(detailFields.display, "flex");
+  assert.equal(detailFields.padding, "7px 10px 7px 20px");
+  assert.equal(detailFields["border-left"], "3px solid color-mix(in srgb, var(--hive-accent) 68%, transparent)");
+  assert.equal(detailFields.background, "var(--hive-bg-layer-1)");
 
   const secondDetails = byClass(second, "hive-event-raw")[0];
   secondDetails.open = true;
