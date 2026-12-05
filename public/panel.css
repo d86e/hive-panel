@@ -1374,7 +1374,4 @@ dialog.hive-dialog .hive-dialog-body { flex: 1 1 auto; min-height: 0; overflow: 
 .hive-events-page-error-reason { color: var(--hive-fg-faint); }
 .hive-events-page-retry { padding: 1px 6px; font-size: 10px; }
 
-.hive-supervisor-inline-toggle { height: auto; min-height: 0; padding: 0 2px; border: 0; background: transparent; color: var(--hive-fg-soft); font-size: 12px; line-height: 1; }
-.hive-supervisor-inline-toggle:hover { background: transparent; color: var(--hive-fg); }
-.hive-supervisor-inline-toggle.is-hidden { display: none; }
 

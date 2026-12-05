@@ -830,12 +830,12 @@ test("init failures stay in the card and show stderr plus stdout", async () => {
   panel.destroy();
 });
 
-test("the supervisor inline has one pause/resume toggle", async () => {
+test("the supervisor status text has no pause or resume control", async () => {
   const harness = createHarness();
   const snapshot = createSnapshot();
   snapshot.repo = "/repo/b";
   const fresh = new Date().toISOString();
-  let status = {
+  const status = {
     repos: [
       { repo: "/repo/a", state: "running", running: 2, lastCheckAt: fresh },
       { repo: "/repo/b", state: "paused", lastCheckAt: fresh },
@@ -843,16 +843,11 @@ test("the supervisor inline has one pause/resume toggle", async () => {
       { repo: "/repo/d", state: "idle", lastCheckAt: fresh },
     ],
   };
-  const requests = [];
-  const fetch = async (url, init = {}) => {
+  let supervisorActionCalls = 0;
+  const fetch = async (url) => {
     const textUrl = String(url);
     if (textUrl.includes("/api/hive-runner")) {
-      if (textUrl.includes("op=resume") || textUrl.includes("op=pause")) {
-        requests.push({ url: textUrl, body: JSON.parse(init.body || "{}") });
-        const paused = textUrl.includes("op=pause");
-        status.repos = status.repos.map((row) => row.repo === "/repo/b" ? { ...row, state: paused ? "paused" : "idle" } : row);
-        return response({ ok: true });
-      }
+      if (textUrl.includes("op=resume") || textUrl.includes("op=pause")) supervisorActionCalls += 1;
       return response(status);
     }
     if (textUrl.endsWith("/snapshot")) return response(snapshot);
@@ -862,29 +857,13 @@ test("the supervisor inline has one pause/resume toggle", async () => {
   const panel = mount(harness.root, { fetch, supervisorUrl: "/api/hive-runner", intervalMs: 60000 });
   await settle();
 
-  let inline = byClass(harness.root, "hive-supervisor-inline")[0];
+  const inline = byClass(harness.root, "hive-supervisor-inline")[0];
   assert.ok(inline);
   assert.ok(collectText(inline).includes("Paused"));
-  assert.equal(buttons(inline).length, 1, "paused renders exactly one supervisor toggle");
-  assert.equal(buttons(inline)[0].textContent, "resume");
-  assert.equal(buttons(inline)[0].attributes["data-next-action"], "resume");
-
-  buttons(inline)[0].dispatch("click");
-  await settle();
-  assert.equal(requests[0].url.includes("op=resume"), true);
-  inline = byClass(harness.root, "hive-supervisor-inline")[0];
-  assert.equal(buttons(inline).length, 1, "running keeps exactly one supervisor toggle");
-  assert.equal(buttons(inline)[0].textContent, "pause");
-  assert.equal(buttons(inline)[0].attributes["data-next-action"], "pause");
-
-  buttons(inline)[0].dispatch("click");
-  await settle();
-  assert.equal(requests[1].url.includes("op=pause"), true);
-  inline = byClass(harness.root, "hive-supervisor-inline")[0];
-  assert.equal(buttons(inline).length, 1);
-  assert.equal(buttons(inline)[0].textContent, "resume");
-  assert.equal(byClass(harness.root, "hive-supervisor").length, 0);
-  assert.equal(byClass(harness.root, "hive-time").length, 0);
+  assert.equal(buttons(inline).length, 0, "the supervisor status text has no pause/resume control");
+  const toggles = buttons(harness.root).filter((button) => /^(pause|resume|暂停|恢复)$/i.test(button.textContent));
+  assert.equal(toggles.length, 1, "the page has exactly one pause/resume control");
+  assert.equal(supervisorActionCalls, 0, "the status text does not trigger supervisor actions");
   panel.destroy();
 });
 
@@ -4770,5 +4749,44 @@ test("agent chip shows — when the supervisor row has no workers field", async 
   const chip = byClass(harness.root, "hive-agent-count")[0];
   assert.equal(collectText(chip), "—", "a missing workers field is unavailable, not a board identity count");
   assert.equal(chip.attributes.title, "");
+  panel.destroy();
+});
+
+test("queen mode off consumes the exit summary and announces it", async () => {
+  const harness = createHarness();
+  const snapshot = createSnapshot();
+  snapshot.queen = { active: true, source: "auto", repo: snapshot.repo, exit: null };
+  const panel = mount(harness.root, {
+    fetch: snapshotFetch(snapshot, async () => response({ ok: true, stdout: "", stderr: "" })),
+    intervalMs: 60000,
+  });
+  await settle();
+  assert.equal(byClass(harness.root, "hive-toast").length, 0, "the first active snapshot is not an exit");
+
+  const off = createSnapshot();
+  off.queen = {
+    active: false,
+    source: null,
+    repo: off.repo,
+    exit: {
+      at: "2026-12-06T02:10:00.000Z",
+      supervisor: { cleared: true, method: "clearQueenSession", stoppedDelivery: true, error: null },
+      interrupted: true,
+      interruptSupported: true,
+      messageDelivered: true,
+      notices: [],
+    },
+  };
+  panel.setSnapshot(off);
+  const toast = byClass(harness.root, "hive-toast")[0];
+  assert.ok(toast, "active→off shows a toast");
+  const text = collectText(toast);
+  assert.ok(text.includes("Queen mode is off"));
+  assert.ok(text.includes("Supervisor queen: cleared"));
+  assert.ok(text.includes("Current turn: interrupted"));
+  assert.ok(text.includes("Stop message: delivered"));
+
+  panel.setSnapshot(off);
+  assert.equal(byClass(harness.root, "hive-toast").length, 1, "the same exit summary is not announced twice");
   panel.destroy();
 });
