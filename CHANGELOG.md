@@ -1,5 +1,17 @@
 # Changelog
 
+## [1.0.12] - 2026-12-05
+
+### Changed
+
+- The task dialog's three sections (result, run history, dependencies) are rendered by one
+  shared `createSection` helper: 14px section title, 12px grey description, one container,
+  one spacing rhythm and one collapse behaviour, so future sections cannot drift apart.
+
+### Tests
+
+- 97 tests pass, including the unified section rendering.
+
 ## [1.0.11] - 2026-12-05
 
 ### Added
@@ -12,6 +24,10 @@
 
 - 96 tests pass, including the dependency blocks, the empty-hidden case and the jump
   behaviour.
+
+### Published
+
+- npm: `@d86e/hive-panel@1.0.11` on 2026-12-05.
 
 ## [1.0.10] - 2026-12-05
 
