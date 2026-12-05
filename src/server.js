@@ -102,7 +102,6 @@ export function createServer({ repo, publicDir, env = process.env, writable = fa
         state: url.searchParams.get("state") || "",
         cursor: url.searchParams.get("cursor") || "0",
         limit: url.searchParams.get("limit") || "200",
-        search: url.searchParams.get("search") || url.searchParams.get("q") || "",
       });
       response.writeHead(200, { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" });
       return response.end(JSON.stringify(page));

@@ -1265,22 +1265,6 @@ dialog.hive-dialog .hive-dialog-body { flex: 1 1 auto; min-height: 0; overflow: 
   .hive-skeleton { grid-template-columns: 1fr; min-height: 0; }
 }
 
-/* Task search and per-lane pagination controls. */
-.hive-search { flex: 0 0 auto; padding: 8px 10px 0; }
-.hive-search-input { box-sizing: border-box; width: 100%; padding: 5px 8px; border: 1px solid var(--hive-line); border-radius: var(--hive-radius-sm); background: var(--hive-bg-layer-1); color: var(--hive-fg); font: inherit; font-size: 12px; }
-.hive-search-input:focus { outline: 1px solid var(--hive-selected); outline-offset: 0; }
-.hive-search-results { margin-top: 6px; padding: 6px; border: 1px solid var(--hive-line-2); border-radius: var(--hive-radius-md); background: var(--hive-bg-layer-1); }
-.hive-search-results.is-hidden { display: none; }
-.hive-search-summary, .hive-search-empty { color: var(--hive-fg-faint); font-size: 11px; line-height: 1.5; }
-.hive-search-result { display: flex; align-items: center; gap: 6px; width: 100%; padding: 4px 6px; border: 0; background: transparent; color: var(--hive-fg); font: inherit; font-size: 12px; text-align: left; cursor: pointer; }
-.hive-search-result:hover { background: var(--hive-hover); }
-.hive-search-status { flex: 0 0 auto; font-size: 10px; }
-.hive-search-status.is-done { color: var(--hive-ok); }
-.hive-search-status.is-failed { color: var(--hive-danger); }
-.hive-search-status.is-claimed { color: var(--hive-accent); }
-.hive-search-status.is-pending { color: var(--hive-fg-faint); }
-.hive-search-title { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.hive-search-id { flex: 0 0 auto; color: var(--hive-fg-faint); font-family: var(--hive-mono); font-size: 10.5px; }
 .hive-lane-paging { flex: 0 0 auto; padding: 0 7px 7px; }
 .hive-lane-more { width: 100%; padding: 3px 6px; font-size: 11px; }
 .hive-lane-page-error { margin-top: 4px; color: var(--hive-danger); font-size: 10.5px; line-height: 1.4; overflow-wrap: anywhere; }

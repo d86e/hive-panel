@@ -144,23 +144,16 @@ export function paginateTasks(tasks, stats, limit = TASK_PAGE_LIMIT) {
   return lanePages;
 }
 
-export function snapshotTasksPage(repo, { state = "", cursor = 0, limit = TASK_PAGE_LIMIT, search = "" } = {}, env = process.env) {
+export function snapshotTasksPage(repo, { state = "", cursor = 0, limit = TASK_PAGE_LIMIT } = {}, env = process.env) {
   let rows = readTasks(repo, env);
-  const query = String(search || "").trim().toLowerCase();
   if (state) rows = rows.filter((task) => (task.state || "pending") === state);
-  if (query) {
-    rows = rows.filter((task) =>
-      String(task.id || "").toLowerCase().includes(query) ||
-      String(task.title || "").toLowerCase().includes(query),
-    );
-  }
   rows.sort(compareTasksNewestFirst);
   const total = rows.length;
   const offset = Math.max(0, Math.floor(Number(cursor) || 0));
   const size = Math.max(1, Math.min(200, Math.floor(Number(limit) || TASK_PAGE_LIMIT)));
   const items = rows.slice(offset, offset + size);
   const next = offset + items.length;
-  return { items, total, cursor: next, hasMore: next < total, state: String(state || ""), search: String(search || "") };
+  return { items, total, cursor: next, hasMore: next < total, state: String(state || "") };
 }
 
 export function findTaskById(repo, id, env = process.env) {

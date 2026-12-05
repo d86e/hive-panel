@@ -2093,22 +2093,6 @@ dialog.hive-dialog .hive-dialog-body { flex: 1 1 auto; min-height: 0; overflow: 
   .hive-lane-cards { min-height: 480px; max-height: none; }
   .hive-skeleton { grid-template-columns: 1fr; min-height: 0; }
 }
-/* Task search and per-lane pagination controls. */
-.hive-search { flex: 0 0 auto; padding: 8px 10px 0; }
-.hive-search-input { box-sizing: border-box; width: 100%; padding: 5px 8px; border: 1px solid var(--hive-line); border-radius: var(--hive-radius-sm); background: var(--hive-bg-layer-1); color: var(--hive-fg); font: inherit; font-size: 12px; }
-.hive-search-input:focus { outline: 1px solid var(--hive-selected); outline-offset: 0; }
-.hive-search-results { margin-top: 6px; padding: 6px; border: 1px solid var(--hive-line-2); border-radius: var(--hive-radius-md); background: var(--hive-bg-layer-1); }
-.hive-search-results.is-hidden { display: none; }
-.hive-search-summary, .hive-search-empty { color: var(--hive-fg-faint); font-size: 11px; line-height: 1.5; }
-.hive-search-result { display: flex; align-items: center; gap: 6px; width: 100%; padding: 4px 6px; border: 0; background: transparent; color: var(--hive-fg); font: inherit; font-size: 12px; text-align: left; cursor: pointer; }
-.hive-search-result:hover { background: var(--hive-hover); }
-.hive-search-status { flex: 0 0 auto; font-size: 10px; }
-.hive-search-status.is-done { color: var(--hive-ok); }
-.hive-search-status.is-failed { color: var(--hive-danger); }
-.hive-search-status.is-claimed { color: var(--hive-accent); }
-.hive-search-status.is-pending { color: var(--hive-fg-faint); }
-.hive-search-title { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.hive-search-id { flex: 0 0 auto; color: var(--hive-fg-faint); font-family: var(--hive-mono); font-size: 10.5px; }
 .hive-lane-paging { flex: 0 0 auto; padding: 0 7px 7px; }
 .hive-lane-more { width: 100%; padding: 3px 6px; font-size: 11px; }
 .hive-lane-page-error { margin-top: 4px; color: var(--hive-danger); font-size: 10.5px; line-height: 1.4; overflow-wrap: anywhere; }
@@ -2244,10 +2228,6 @@ export const messages = Object.freeze({
     "board.loading": "Loading…",
     "board.loadFailed": "Could not load more",
     "board.retry": "Retry",
-    "board.searchPlaceholder": "Search task id or title",
-    "board.searchAria": "Search tasks by id or title",
-    "board.searchEmpty": "No matching tasks",
-    "board.searchResults": "{count} matching tasks",
     "board.all": "all",
     "board.showAll": "Show all tasks",
     "board.filterChip": "Show {lane} tasks ({count})",
@@ -2633,10 +2613,6 @@ export const messages = Object.freeze({
     "board.loading": "加载中…",
     "board.loadFailed": "加载失败",
     "board.retry": "重试",
-    "board.searchPlaceholder": "搜索任务 ID 或标题",
-    "board.searchAria": "按 ID 或标题搜索任务",
-    "board.searchEmpty": "没有匹配任务",
-    "board.searchResults": "{count} 个匹配任务",
     "board.all": "全部",
     "board.showAll": "显示全部任务",
     "board.filterChip": "只看{lane}任务（{count}）",
@@ -4456,21 +4432,6 @@ export function mount(root, options = {}) {
   const stage = element(doc, "div", "hive-stage");
   const stageChips = element(doc, "div", "hive-stage-chips");
   setAttr(stageChips, "aria-label", translate("board.filtersAria"));
-  const searchBox = element(doc, "div", "hive-search");
-  const searchInput = element(doc, "input", "hive-search-input");
-  setAttr(searchInput, "type", "search");
-  setAttr(searchInput, "placeholder", translate("board.searchPlaceholder"));
-  setAttr(searchInput, "aria-label", translate("board.searchAria"));
-  const searchResults = element(doc, "div", "hive-search-results is-hidden");
-  searchBox.appendChild(searchInput);
-  searchBox.appendChild(searchResults);
-  stage.appendChild(searchBox);
-  searchInput.addEventListener("input", () => {
-    void runSearch(searchInput.value);
-  });
-  searchInput.addEventListener("keydown", (event) => {
-    if (event && event.key === "Enter") void runSearch(searchInput.value);
-  });
 
   const lanesNode = element(doc, "div", "hive-lanes");
   const filterEmpty = element(doc, "div", "hive-filter-empty", "");
@@ -8112,73 +8073,6 @@ function renderMarkdownInto(doc, host, source) {
     }
     state.visible = next;
     state.count.textContent = String(total);
-  }
-
-  let searchSeq = 0;
-
-  function taskSearchUrl(query) {
-    const params = ["search=" + encodeURIComponent(query), "limit=200"];
-    return tasksUrl + (tasksUrl.includes("?") ? "&" : "?") + params.join("&");
-  }
-
-  function renderSearchResults(items, total) {
-    clearNode(searchResults);
-    searchResults.className = "hive-search-results";
-    if (!Array.isArray(items) || items.length === 0) {
-      searchResults.appendChild(element(doc, "div", "hive-search-empty", translate("board.searchEmpty")));
-      return;
-    }
-    searchResults.appendChild(
-      element(
-        doc,
-        "div",
-        "hive-search-summary",
-        translate("board.searchResults").replace("{count}", String(asCount(total, items.length))),
-      ),
-    );
-    for (const taskData of items) {
-      const task = normalizeCard(taskData);
-      const button = element(doc, "button", "hive-search-result");
-      setAttr(button, "type", "button");
-      button.appendChild(element(doc, "span", "hive-search-status is-" + safeClassToken(task.state), "●"));
-      button.appendChild(element(doc, "span", "hive-search-title", task.title || task.id));
-      button.appendChild(element(doc, "span", "hive-search-id", task.id));
-      button.addEventListener("click", () => {
-        void openCardDetail(task, task.state, null);
-      });
-      searchResults.appendChild(button);
-    }
-  }
-
-  async function runSearch(rawQuery) {
-    const query = asString(rawQuery).trim();
-    resetLaneScroll();
-    searchSeq += 1;
-    const seq = searchSeq;
-    if (!query) {
-      clearNode(searchResults);
-      searchResults.className = "hive-search-results is-hidden";
-      return;
-    }
-    if (!fetchImpl) return;
-    try {
-      const response = await fetchImpl(taskSearchUrl(query), {
-        cache: "no-store",
-        headers: { accept: "application/json" },
-      });
-      if (!response || response.ok === false) throw new Error("task search failed");
-      const payload = await response.json();
-      if (destroyed || seq !== searchSeq) return;
-      const items = Array.isArray(payload && payload.items) ? payload.items : [];
-      renderSearchResults(items, payload && payload.total);
-    } catch (error) {
-      if (!destroyed && seq === searchSeq) {
-        clearNode(searchResults);
-        searchResults.className = "hive-search-results";
-        searchResults.appendChild(element(doc, "div", "hive-search-empty", translate("board.searchEmpty")));
-      }
-      reportError(error);
-    }
   }
 
   function taskPageUrl(state, cursor) {

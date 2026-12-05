@@ -39,13 +39,8 @@ function compareTasks(left, right) {
   return String(right?.id || "").localeCompare(String(left?.id || ""));
 }
 
-function lanePage(rows, stats, state, cursor, limit, search) {
-  const query = String(search || "").trim().toLowerCase();
-  let lane = rows.filter((task) => (task.state || "pending") === state);
-  if (query) {
-    lane = lane.filter((task) => String(task.id || "").toLowerCase().includes(query)
-      || String(task.title || "").toLowerCase().includes(query));
-  }
+function lanePage(rows, stats, state, cursor, limit) {
+  const lane = rows.filter((task) => (task.state || "pending") === state);
   lane.sort(compareTasks);
   const total = Number(stats?.byState?.[state]);
   const offset = Math.max(0, Math.floor(Number(cursor) || 0));
@@ -242,16 +237,16 @@ export class SnapshotCache {
     const items = fresh.slice(Math.max(0, fresh.length - size)).reverse();
     return { items, total, cursor: total, hasMore: fresh.length > size, kind: wanted, dropped: start < firstIndex };
   }
-  async tasksPage({ state = "", cursor = 0, limit = LANE_PAGE_LIMIT, search = "" } = {}) {
+  async tasksPage({ state = "", cursor = 0, limit = LANE_PAGE_LIMIT } = {}) {
     const data = await this.snapshot();
     const all = Array.isArray(data.allTasks) ? data.allTasks : data.tasks;
     if (!state) {
       const offset = Math.max(0, Number(cursor) || 0);
       const size = Math.max(1, Math.min(LANE_PAGE_LIMIT, Number(limit) || LANE_PAGE_LIMIT));
       const items = [...all].sort(compareTasks).slice(offset, offset + size);
-      return { items, total: all.length, cursor: offset + items.length, hasMore: offset + items.length < all.length, state: "", search: String(search || "") };
+      return { items, total: all.length, cursor: offset + items.length, hasMore: offset + items.length < all.length, state: "" };
     }
-    return lanePage(all, data.stats, String(state), cursor, limit, search);
+    return lanePage(all, data.stats, String(state), cursor, limit);
   }
 
   async eventsPage({ cursor = 0, limit = 80, kind = "" } = {}) {
