@@ -1,5 +1,18 @@
 # Changelog
 
+## [1.0.6] - 2026-12-05
+
+### Changed
+
+- The supervisor strip derives a semantic state from the heartbeat instead of raw data:
+  green = normal (recent heartbeat), amber = paused (explicit pause), grey =
+  unresponsive (stale heartbeat or no data). Each state carries a tooltip with the
+  explanation and the last-seen time.
+
+### Tests
+
+- 88 tests pass, including the three heartbeat states and their tooltips.
+
 ## [1.0.5] - 2026-12-05
 
 ### Fixed
