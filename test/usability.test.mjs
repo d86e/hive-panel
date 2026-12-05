@@ -3871,3 +3871,80 @@ test("the event strip CSS keeps a fixed internally scrolling viewport", async ()
   assert.equal(list["min-height"], "0");
   panel.destroy();
 });
+
+test("expanding an event row stays in flow and pushes the following rows", async () => {
+  const harness = createHarness();
+  const snapshot = createSnapshot();
+  snapshot.events = Array.from({ length: 6 }, (_, index) => ({
+    ts: new Date(Date.UTC(2026, 11, 4, 2, 0, index)).toISOString(),
+    kind: "task_add", actor: "dsh", task: "t-1",
+  }));
+  snapshot.eventTotal = 6;
+  snapshot.eventKinds = [];
+  const panel = mount(harness.root, {
+    fetch: snapshotFetch(snapshot, async () => response({ ok: true, stdout: "", stderr: "" })),
+    intervalMs: 60000,
+  });
+  await settle();
+  const list = byClass(harness.root, "hive-event-list")[0];
+  const rows = byClass(list, "hive-event");
+  const first = rows[0];
+  const second = rows[1];
+  const firstDetails = byClass(first, "hive-event-raw")[0];
+  const rowHeight = (row) => (byClass(row, "hive-event-raw")[0].open ? 200 : 28);
+  const contentTop = (target) => {
+    let top = 0;
+    for (const child of list.children) {
+      if (child === target) break;
+      if (String(child.className).includes("hive-event")) top += rowHeight(child);
+    }
+    return top;
+  };
+  list.getBoundingClientRect = () => ({ top: 0, height: 400, bottom: 400 });
+  for (const row of rows) {
+    row.getBoundingClientRect = () => ({
+      top: contentTop(row) - list.scrollTop,
+      height: rowHeight(row),
+      bottom: contentTop(row) - list.scrollTop + rowHeight(row),
+    });
+  }
+  list.scrollTop = 28;
+  assert.equal(second.getBoundingClientRect().top, 0);
+  assert.equal(list.scrollTop, 28);
+
+  firstDetails.open = true;
+  firstDetails.dispatch("toggle");
+  assert.equal(first.parentNode, list, "the expanded row stays in the list");
+  assert.equal(second.parentNode, list, "following rows stay in the list");
+  assert.ok(first.className.includes("is-expanded"));
+  assert.equal(firstDetails.open, true);
+  assert.ok(collectText(byClass(first, "hive-event-summary")[0]).toLowerCase().includes("details"));
+  assert.ok(byClass(first, "hive-event-json")[0], "the raw details are rendered");
+  assert.equal(second.getBoundingClientRect().top, 200 - 28, "the following row moves down by the expanded content");
+  assert.equal(list.scrollTop, 28, "expanding a row does not jump the scroll");
+
+  const style = harness.doc.querySelector("style[data-hive-panel-overlays]");
+  const expanded = cssRule(style.textContent, ".hive-event.is-expanded");
+  assert.equal(expanded.height, "auto");
+  assert.equal(expanded.overflow, "visible");
+  const raw = cssRule(style.textContent, ".hive-event-json");
+  assert.equal(raw.position, undefined, "raw details are not absolutely positioned");
+  assert.equal(raw["max-height"], "none");
+
+  const secondDetails = byClass(second, "hive-event-raw")[0];
+  secondDetails.open = true;
+  secondDetails.dispatch("toggle");
+  assert.ok(first.className.includes("is-expanded"));
+  assert.ok(second.className.includes("is-expanded"), "multiple rows can stay expanded");
+
+  firstDetails.open = false;
+  firstDetails.dispatch("toggle");
+  firstDetails.open = true;
+  firstDetails.dispatch("toggle");
+  firstDetails.open = false;
+  firstDetails.dispatch("toggle");
+  assert.equal(first.className, "hive-event", "closing removes the expanded class");
+  assert.equal(byClass(first, "hive-event-summary")[0].parentNode, firstDetails, "the Details control remains visible");
+  assert.equal(list.scrollTop, 28);
+  panel.destroy();
+});

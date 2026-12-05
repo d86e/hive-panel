@@ -2142,14 +2142,14 @@ dialog.hive-dialog .hive-dialog-body { flex: 1 1 auto; min-height: 0; overflow: 
 .hive-event-list { flex: 1 1 auto; min-height: 0; max-height: none; padding: 8px 10px; overflow-x: hidden; overflow-y: auto; overscroll-behavior: auto; }
 .hive-event-error { color: var(--hive-danger); font-size: 11px; line-height: 1.5; }
 /* Human-readable event rows with collapsed raw details. */
-.hive-event { display: flex; flex-direction: row; align-items: center; gap: 8px; height: 28px; min-height: 28px; padding: 0 7px; overflow: hidden; font-size: 11px; line-height: 1.5; }
+.hive-event { display: flex; flex: 0 0 auto; flex-direction: row; align-items: center; gap: 8px; height: 28px; min-height: 28px; padding: 0 7px; overflow: hidden; font-size: 11px; line-height: 1.5; }
 .hive-event-sentence { flex: 1 1 auto; min-width: 0; overflow: hidden; color: var(--hive-fg-soft); text-overflow: ellipsis; white-space: nowrap; }
-.hive-event-raw { flex: 0 0 auto; }
+.hive-event-raw { position: static; flex: 0 0 auto; }
 .hive-event-summary { width: fit-content; color: var(--hive-fg-faint); font-size: 10px; line-height: 1.5; cursor: pointer; white-space: nowrap; }
-.hive-event-json { max-height: 180px; margin: 4px 0 0; padding: 6px; overflow: auto; font-size: 10px; }
-.hive-event:has(.hive-event-raw[open]) { flex-wrap: wrap; align-items: flex-start; height: auto; min-height: 28px; padding: 5px 7px; overflow: visible; }
-.hive-event:has(.hive-event-raw[open]) .hive-event-sentence { flex-basis: 100%; white-space: normal; }
-.hive-event:has(.hive-event-raw[open]) .hive-event-raw { flex-basis: 100%; }
+.hive-event-json { max-height: none; margin: 4px 0 0; padding: 6px; overflow: visible; font-size: 10px; }
+.hive-event.is-expanded { flex-wrap: wrap; align-items: flex-start; height: auto; min-height: 28px; padding: 5px 7px; overflow: visible; }
+.hive-event.is-expanded .hive-event-sentence { flex-basis: 100%; white-space: normal; }
+.hive-event.is-expanded .hive-event-raw { flex-basis: 100%; }
 `;
 
 const LANE_LABEL_KEYS = Object.freeze({
@@ -8009,6 +8009,7 @@ function renderMarkdownInto(doc, host, source) {
       const rect = row.getBoundingClientRect();
       if (rect && Number(rect.height) > 0) return Number(rect.height);
     }
+    if (Number(row.offsetHeight) > 0) return Number(row.offsetHeight);
     return 28;
   }
 
@@ -8022,9 +8023,13 @@ function renderMarkdownInto(doc, host, source) {
         return Number(rowRect.top) - Number(listRect.top);
       }
     }
-    const index = (eventsList.children || []).indexOf(row);
     if (Number.isFinite(Number(row.offsetTop))) return Number(row.offsetTop) - (Number(eventsList.scrollTop) || 0);
-    return index * 28 - (Number(eventsList.scrollTop) || 0);
+    let offset = -(Number(eventsList.scrollTop) || 0);
+    for (const child of eventsList.children || []) {
+      if (child === row) break;
+      offset += eventRowHeight(child);
+    }
+    return offset;
   }
 
   function captureEventAnchor() {
@@ -8122,10 +8127,16 @@ function renderMarkdownInto(doc, host, source) {
     if (eventState.expanded.has(key)) {
       details.open = true;
       setAttr(details, "open", "");
+      row.className = "hive-event is-expanded";
     }
     details.addEventListener("toggle", () => {
-      if (details.open) eventState.expanded.add(key);
-      else eventState.expanded.delete(key);
+      if (details.open) {
+        row.className = "hive-event is-expanded";
+        eventState.expanded.add(key);
+      } else {
+        row.className = "hive-event";
+        eventState.expanded.delete(key);
+      }
     });
     row.appendChild(details);
     return { row, details, key };
