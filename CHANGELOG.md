@@ -18,6 +18,10 @@
 - Cache hit/ref invalidation, 100k tasks with a 200-item lane page, and byte-cursor
   event append; relevant server/panel tests pass.
 
+### Published
+
+- npm: `@d86e/hive-panel@1.0.24` on 2026-12-06.
+
 ## [1.0.23] - 2026-12-05
 
 ### Fixed
