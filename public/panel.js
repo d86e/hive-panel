@@ -2428,6 +2428,7 @@ export const messages = Object.freeze({
     "limits.saveAria": "Save agent concurrency for {repo}",
     "limits.saving": "Saving...",
     "limits.saved": "Agent concurrency saved.",
+    "limits.noChanges": "No limit changes to save.",
     "limits.failed": "Could not save agent concurrency",
     "limits.invalid": "Every limit must be an integer from 0 to 999.",
     "limits.none": "No role data for this repository.",
@@ -2816,6 +2817,7 @@ export const messages = Object.freeze({
     "limits.saveAria": "保存 {repo} 的智能体并发上限",
     "limits.saving": "正在保存…",
     "limits.saved": "智能体的并发上限已保存。",
+    "limits.noChanges": "没有需要保存的限额改动。",
     "limits.failed": "保存智能体的并发上限失败",
     "limits.invalid": "每个上限都必须是 0–999 的整数。",
     "limits.none": "这个仓库没有角色数据。",
@@ -5477,7 +5479,9 @@ export function mount(root, options = {}) {
         setAttr(input, "step", "1");
         setAttr(input, "inputmode", "numeric");
         setAttr(input, "aria-label", translate("limits.limitAria").replace("{role}", role.role));
-        input.value = supervisorNumber(role.limit) === null ? "5" : String(supervisorNumber(role.limit));
+        const effectiveLimit = supervisorNumber(role.limit);
+        input.value = effectiveLimit === null ? "" : String(effectiveLimit);
+        if (effectiveLimit === null) setAttr(input, "placeholder", "—");
         input.disabled = !writable || !supervisorAvailable;
         roleRow.appendChild(input);
         const sourceKey = role.source === "limits" ? "limits.source.limits" : role.source === "config" ? "limits.source.config" : "limits.source.default";
@@ -5498,7 +5502,7 @@ export function mount(root, options = {}) {
           roleRow.appendChild(element(doc, "span", "hive-limits-cell is-action", ""));
         }
         table.appendChild(roleRow);
-        rowNodes.push({ role: role.role, input });
+        rowNodes.push({ role: role.role, input, initial: String(input.value) });
       }
       limitsSection.appendChild(table);
       limitsSection.appendChild(element(doc, "div", "hive-limits-hint", translate("limits.defaultHint")));
@@ -5737,6 +5741,7 @@ export function mount(root, options = {}) {
     let invalid = false;
     for (const entry of state.rows) {
       const raw = String(entry.input.value === null || entry.input.value === undefined ? "" : entry.input.value).trim();
+      if (raw === String(entry.initial ?? "")) continue;
       const number = Number(raw);
       if (!/^\d+$/.test(raw) || !Number.isInteger(number) || number < 0 || number > 999) {
         invalid = true;
@@ -5750,7 +5755,7 @@ export function mount(root, options = {}) {
       return;
     }
     if (Object.keys(roleLimits).length === 0) {
-      setLimitsError(translate("limits.none"));
+      setLimitsError(translate("limits.noChanges"));
       return;
     }
     if (!fetchImpl) {

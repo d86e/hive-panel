@@ -1104,7 +1104,7 @@ test("agent concurrency settings edit per-role limits and save through op=limits
   assert.ok(roleHints.some((text) => text.includes(messages.en["settings.roleDescriptionHint"])));
   const inputs = byClass(harness.root, "hive-limits-input");
   assert.equal(inputs.length, 3, "roles used by tasks are merged into the settings list");
-  assert.deepEqual(inputs.map((input) => input.value), ["3", "5", "5"]);
+  assert.deepEqual(inputs.map((input) => input.value), ["3", "", ""], "unknown limits stay empty instead of a hardcoded default");
   const dialogText = collectText(dialog);
   for (const expected of ["coder", "reviewer", "tester", "2", "4", "Config", "Default"]) {
     assert.ok(dialogText.includes(expected), "settings panel is missing " + expected);
@@ -1127,7 +1127,7 @@ test("agent concurrency settings edit per-role limits and save through op=limits
   await settle();
 
   assert.equal(limitsUrl, "/api/hive-runner?op=limits");
-  assert.deepEqual(limitsBody, { repo: "/repo/a", roleLimits: { coder: 7, reviewer: 5, tester: 5 } });
+  assert.deepEqual(limitsBody, { repo: "/repo/a", roleLimits: { coder: 7 } }, "only the changed role is submitted");
   assert.equal(byClass(harness.root, "hive-dialog").length, 0);
   assert.ok(collectText(harness.root).includes("Agent concurrency saved."));
   assert.ok(statusFetches >= 2);
@@ -1552,7 +1552,7 @@ test("settings roles-add calls roles-add and refreshes roles and limits", async 
   assert.ok(collectText(dialog).includes("reviewer"));
   assert.deepEqual(
     byClass(harness.root, "hive-limits-input").map((input) => input.value),
-    ["3", "5", "5"],
+    ["3", "5", ""],
   );
 
   panel.destroy();
@@ -4042,7 +4042,7 @@ test("settings merge task roles and show effective limit sources", async () => {
   const workerRow = rowFor("worker");
   assert.ok(workerRow, "a role used by tasks but absent from roles.yaml is listed");
   const workerInput = byClass(workerRow, "hive-limits-input")[0];
-  assert.equal(workerInput.value, "5", "an unconfigured role shows the default limit");
+  assert.equal(workerInput.value, "", "an unconfigured role shows no hardcoded default");
   assert.equal(collectText(byClass(workerRow, "hive-limits-source")[0]), "Default");
   assert.equal(collectText(byClass(rowFor("coder"), "hive-limits-source")[0]), "limits.json");
   assert.equal(collectText(byClass(rowFor("reviewer"), "hive-limits-source")[0]), "Config");
@@ -4051,7 +4051,7 @@ test("settings merge task roles and show effective limit sources", async () => {
   workerInput.value = "20";
   buttonByText(dialog, "Save limits").dispatch("click");
   await settle();
-  assert.deepEqual(limitsBody.roleLimits, { coder: 3, reviewer: 2, worker: 20 });
+  assert.deepEqual(limitsBody.roleLimits, { worker: 20 }, "only the edited role is written to limits.json");
 
   byClass(harness.root, "hive-settings-trigger")[0].dispatch("click");
   dialog = byClass(harness.root, "hive-dialog")[0];
@@ -4059,6 +4059,8 @@ test("settings merge task roles and show effective limit sources", async () => {
     .find((row) => collectText(byClass(row, "hive-limits-role")[0]) === "worker");
   assert.equal(byClass(refreshedWorker, "hive-limits-input")[0].value, "20");
   assert.equal(collectText(byClass(refreshedWorker, "hive-limits-source")[0]), "limits.json");
+  assert.equal(byClass(rowFor("coder"), "hive-limits-input")[0].value, "3", "untouched limits keep their effective value");
+  assert.equal(byClass(rowFor("reviewer"), "hive-limits-input")[0].value, "2", "untouched config limits keep their effective value");
   panel.destroy();
 });
 
