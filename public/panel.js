@@ -7452,7 +7452,6 @@ function renderMarkdownInto(doc, host, source) {
 
   const LANE_ROW_HEIGHT = 28;
   const LANE_ROW_BUFFER = 4;
-  const LANE_MAX_ROWS = 20;
   const LANE_VIEWPORT_FALLBACK = 480;
   const LANE_DATA_LIMIT = 5000;
   const LANE_PAGE_SIZE = 200;
@@ -7587,10 +7586,12 @@ function renderMarkdownInto(doc, host, source) {
     const viewport = laneViewportHeight(state);
     state.lastViewportHeight = viewport;
     const scrollTop = Number(state.list.scrollTop) || 0;
+    const visibleRows = Math.max(1, Math.ceil(viewport / row));
+    const maxRows = visibleRows + LANE_ROW_BUFFER * 2;
     const start = Math.max(0, Math.floor(scrollTop / row) - LANE_ROW_BUFFER);
     let end = Math.min(total, Math.ceil((scrollTop + viewport) / row) + LANE_ROW_BUFFER);
-    if (end - start > LANE_MAX_ROWS) end = start + LANE_MAX_ROWS;
-    const height = total === 0 ? 0 : total * row - 2;
+    if (end - start > maxRows) end = start + maxRows;
+    const height = total === 0 ? 0 : total * row;
     setStyle(state.inner, "height", String(height) + "px");
 
     const next = new Map();

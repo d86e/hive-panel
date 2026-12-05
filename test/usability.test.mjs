@@ -3641,11 +3641,11 @@ test("the first data frame uses the real lane viewport and does not repaint", as
   assert.equal(byClass(harness.root, "hive-card").length, 0);
   panel.setSnapshot(snapshot);
   const lane = byClass(harness.root, "hive-lane-pending")[0];
-  assert.equal(byClass(lane, "hive-card").length, 20, "the first synchronized frame renders the full viewport");
+  assert.equal(byClass(lane, "hive-card").length, 24, "the first synchronized frame renders the viewport plus overscan");
   assert.equal(byClass(harness.root, "hive-skeleton")[0].className.includes("is-hidden"), true);
   const firstNode = byClass(lane, "hive-card")[0];
   for (const observer of observers) observer.callback();
-  assert.equal(byClass(lane, "hive-card").length, 20, "a same-size resize callback does not repaint");
+  assert.equal(byClass(lane, "hive-card").length, 24, "a same-size resize callback does not repaint");
   assert.equal(byClass(lane, "hive-card")[0], firstNode);
 
   rectHeight = 280;
@@ -4075,5 +4075,52 @@ test("settings merge task roles and show effective limit sources", async () => {
     .find((row) => collectText(byClass(row, "hive-limits-role")[0]) === "worker");
   assert.equal(byClass(refreshedWorker, "hive-limits-input")[0].value, "20");
   assert.equal(collectText(byClass(refreshedWorker, "hive-limits-source")[0]), "limits.json");
+  panel.destroy();
+});
+
+test("a 56-card lane virtualizes by viewport and stays scrollable", async () => {
+  const harness = createHarness();
+  const buildTasks = (count) => Array.from({ length: count }, (_, index) => ({
+    id: "d-" + String(index + 1),
+    title: "Done " + String(index + 1),
+    state: "done",
+    role: "coder",
+  }));
+  const snapshot = createSnapshot();
+  snapshot.tasks = buildTasks(56);
+  snapshot.stats = { total: 56, byState: { done: 56 }, byRole: { coder: 56 }, oldestPending: null };
+  const panel = mount(harness.root, {
+    fetch: snapshotFetch(snapshot, async () => response({ ok: true, stdout: "", stderr: "" })),
+    intervalMs: 60000,
+  });
+  await settle();
+  const lane = byClass(harness.root, "hive-lane-done")[0];
+  const list = byClass(lane, "hive-lane-cards")[0];
+  list.clientHeight = 600;
+  list.dispatch("scroll");
+  const expectedRows = Math.ceil(600 / 28) + 4;
+  const cards = byClass(lane, "hive-card");
+  assert.equal(cards.length, expectedRows, "the DOM contains the viewport rows plus overscan");
+  assert.ok(cards.length < 56, "the lane remains virtualized");
+  assert.equal(byClass(lane, "hive-lane-virtual")[0].style.height, "1568px");
+
+  const style = harness.doc.querySelector("style[data-hive-panel-overlays]");
+  const laneRules = [...style.textContent.matchAll(/\.hive-lane-cards\s*\{([^}]*)\}/g)].map((match) => match[1]);
+  assert.ok(laneRules.some((rule) => /overflow-y:\s*auto/.test(rule)), "lane lists expose a scrollbar");
+  assert.ok(laneRules.some((rule) => /min-height:\s*0/.test(rule)));
+  assert.ok(laneRules.some((rule) => /flex:\s*1 1 auto/.test(rule)));
+
+  list.scrollHeight = 1568;
+  list.scrollTop = 1568 - 600;
+  list.dispatch("scroll");
+  assert.ok(byClass(lane, "hive-card").some((card) => collectText(card).includes("Done 1")), "the oldest row is reachable at the bottom");
+  assert.equal(list.scrollTop, 968);
+
+  snapshot.tasks = buildTasks(80);
+  snapshot.stats = { total: 80, byState: { done: 80 }, byRole: { coder: 80 }, oldestPending: null };
+  list.scrollTop = 0;
+  panel.setSnapshot(snapshot);
+  assert.equal(byClass(lane, "hive-lane-virtual")[0].style.height, String(80 * 28) + "px", "data changes recompute the virtual height");
+  assert.equal(byClass(lane, "hive-card").length, expectedRows, "data changes refresh the viewport window");
   panel.destroy();
 });
