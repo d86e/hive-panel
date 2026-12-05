@@ -4122,6 +4122,8 @@ export function mount(root, options = {}) {
     initialized: false,
     paged: false,
     signature: "",
+    expanded: new Set(),
+    rowNodes: new Map(),
   };
   let initBusy = false;
   let initOutput = null;
@@ -4375,6 +4377,8 @@ export function mount(root, options = {}) {
     eventState.total = 0;
     eventState.recycled = 0;
     eventState.signature = "";
+    eventState.expanded.clear();
+    eventState.rowNodes.clear();
     eventsList.scrollTop = 0;
     void loadEventPage(true);
   });
@@ -8026,36 +8030,189 @@ function renderMarkdownInto(doc, host, source) {
     return eventClock(event.ts) + " · " + eventActor(event) + " · " + action;
   }
 
+  function eventRowHeight(row) {
+    if (typeof row.getBoundingClientRect === "function") {
+      const rect = row.getBoundingClientRect();
+      if (rect && Number(rect.height) > 0) return Number(rect.height);
+    }
+    return 28;
+  }
+
+  function eventRowViewportOffset(row) {
+    if (typeof row.getBoundingClientRect === "function") {
+      const rowRect = row.getBoundingClientRect();
+      const listRect = typeof eventsList.getBoundingClientRect === "function"
+        ? eventsList.getBoundingClientRect()
+        : null;
+      if (rowRect && listRect && Number.isFinite(Number(rowRect.top)) && Number.isFinite(Number(listRect.top))) {
+        return Number(rowRect.top) - Number(listRect.top);
+      }
+    }
+    const index = (eventsList.children || []).indexOf(row);
+    if (Number.isFinite(Number(row.offsetTop))) return Number(row.offsetTop) - (Number(eventsList.scrollTop) || 0);
+    return index * 28 - (Number(eventsList.scrollTop) || 0);
+  }
+
+  function captureEventAnchor() {
+    if ((Number(eventsList.scrollTop) || 0) <= 0) return { atTop: true, scrollTop: 0 };
+    const rows = [...eventState.rowNodes.values()].filter((entry) => entry.row.parentNode === eventsList);
+    rows.sort((left, right) => eventRowViewportOffset(left.row) - eventRowViewportOffset(right.row));
+    for (const entry of rows) {
+      const offset = eventRowViewportOffset(entry.row);
+      if (offset + eventRowHeight(entry.row) > 0) {
+        return {
+          atTop: false,
+          key: entry.key,
+          offset,
+          scrollTop: Number(eventsList.scrollTop) || 0,
+        };
+      }
+    }
+    return { atTop: false, key: null, offset: 0, scrollTop: Number(eventsList.scrollTop) || 0 };
+  }
+
+  function restoreEventAnchor(anchor) {
+    if (!anchor) return;
+    if (anchor.atTop) {
+      eventsList.scrollTop = 0;
+      return;
+    }
+    if (!anchor.key) {
+      eventsList.scrollTop = anchor.scrollTop;
+      return;
+    }
+    const entry = eventState.rowNodes.get(anchor.key);
+    if (!entry || entry.row.parentNode !== eventsList) {
+      eventsList.scrollTop = anchor.scrollTop;
+      return;
+    }
+    let contentTop = null;
+    if (typeof entry.row.getBoundingClientRect === "function") {
+      const rowRect = entry.row.getBoundingClientRect();
+      const listRect = typeof eventsList.getBoundingClientRect === "function"
+        ? eventsList.getBoundingClientRect()
+        : null;
+      if (rowRect && listRect && Number.isFinite(Number(rowRect.top)) && Number.isFinite(Number(listRect.top))) {
+        contentTop = Number(rowRect.top) - Number(listRect.top) + (Number(eventsList.scrollTop) || 0);
+      }
+    }
+    if (contentTop === null && Number.isFinite(Number(entry.row.offsetTop))) contentTop = Number(entry.row.offsetTop);
+    if (contentTop === null) {
+      const index = (eventsList.children || []).indexOf(entry.row);
+      contentTop = index * 28;
+    }
+    eventsList.scrollTop = Math.max(0, contentTop - anchor.offset);
+  }
+
+  function insertEventRow(row, before) {
+    if (row.parentNode) {
+      const current = row.parentNode.children ? row.parentNode.children.indexOf(row) : -1;
+      if (current >= 0) row.parentNode.children.splice(current, 1);
+      row.parentNode = null;
+    }
+    if (before) {
+      if (typeof eventsList.insertBefore === "function") {
+        eventsList.insertBefore(row, before);
+        return;
+      }
+      const index = eventsList.children.indexOf(before);
+      if (index >= 0) {
+        row.parentNode = eventsList;
+        eventsList.children.splice(index, 0, row);
+        return;
+      }
+    }
+    eventsList.appendChild(row);
+  }
+
+  function eventRowNext(row) {
+    const index = (eventsList.children || []).indexOf(row);
+    return index >= 0 ? eventsList.children[index + 1] || null : null;
+  }
+
+  function eventKey(event) {
+    const raw = event.raw || {};
+    const ref = raw.task || raw.card || raw.cardId || raw.id || event.task || "";
+    return [event.ts, event.kind, event.actor || raw.actor || "", ref].join("|");
+  }
+
+  function createEventRow(event) {
+    const key = eventKey(event);
+    const row = element(doc, "div", "hive-event");
+    row.appendChild(element(doc, "span", "hive-event-sentence", eventSentence(event)));
+    const details = element(doc, "details", "hive-event-raw");
+    details.appendChild(element(doc, "summary", "hive-event-summary", translate("events.details")));
+    details.appendChild(
+      element(doc, "pre", "hive-json hive-event-json", JSON.stringify(event.raw || event, null, 2)),
+    );
+    if (eventState.expanded.has(key)) {
+      details.open = true;
+      setAttr(details, "open", "");
+    }
+    details.addEventListener("toggle", () => {
+      if (details.open) eventState.expanded.add(key);
+      else eventState.expanded.delete(key);
+    });
+    row.appendChild(details);
+    return { row, details, key };
+  }
+
   function renderEventRows() {
     const signature =
       eventState.filter +
       "|" + String(eventState.items.length) +
       "|" + String(eventState.recycled) +
+      "|" + String(eventState.error ? 1 : 0) +
       "|" + (eventState.items[0] ? eventState.items[0].ts : "") +
       "|" + (eventState.items[eventState.items.length - 1] ? eventState.items[eventState.items.length - 1].ts : "");
     if (signature === eventState.signature) return;
     eventState.signature = signature;
-    clearNode(eventsList);
+    const anchor = captureEventAnchor();
+    const keptTop = Number(eventsList.scrollTop) || 0;
+
     if (eventState.error) {
+      eventState.rowNodes.clear();
+      clearNode(eventsList);
       eventsList.appendChild(element(doc, "div", "hive-event-error", eventState.error));
+      eventsList.scrollTop = keptTop;
       return;
     }
     if (eventState.items.length === 0) {
+      eventState.rowNodes.clear();
+      clearNode(eventsList);
       eventsList.appendChild(emptyState(translate("events.empty")));
+      eventsList.scrollTop = keptTop;
       return;
     }
-    for (const event of eventState.items) {
-      const row = element(doc, "div", "hive-event");
-      const sentence = eventSentence(event);
-      row.appendChild(element(doc, "span", "hive-event-sentence", sentence));
-      const details = element(doc, "details", "hive-event-raw");
-      details.appendChild(element(doc, "summary", "hive-event-summary", translate("events.details")));
-      details.appendChild(
-        element(doc, "pre", "hive-json hive-event-json", JSON.stringify(event.raw || event, null, 2)),
-      );
-      row.appendChild(details);
-      eventsList.appendChild(row);
+
+    const mappedRows = new Set([...eventState.rowNodes.values()].map((entry) => entry.row));
+    for (const child of [...(eventsList.children || [])]) {
+      if (String(child.className).split(/\s+/).includes("hive-event") && !mappedRows.has(child)) {
+        eventsList.removeChild(child);
+      }
     }
+    const desired = new Set(eventState.items.map((event) => eventKey(event)));
+    for (const [key, entry] of eventState.rowNodes) {
+      if (desired.has(key)) continue;
+      if (entry.row.parentNode) entry.row.parentNode.removeChild(entry.row);
+      eventState.rowNodes.delete(key);
+    }
+
+    let cursor = null;
+    for (let index = eventState.items.length - 1; index >= 0; index -= 1) {
+      const event = eventState.items[index];
+      const key = eventKey(event);
+      let entry = eventState.rowNodes.get(key);
+      if (!entry) {
+        entry = createEventRow(event);
+        eventState.rowNodes.set(key, entry);
+      }
+      if (entry.row.parentNode !== eventsList || eventRowNext(entry.row) !== cursor) {
+        insertEventRow(entry.row, cursor);
+      }
+      cursor = entry.row;
+    }
+    restoreEventAnchor(anchor);
   }
 
   function maybeLoadEventPage() {
@@ -8071,7 +8228,6 @@ function renderMarkdownInto(doc, host, source) {
     eventState.loading = true;
     eventState.error = "";
     eventState.paged = true;
-    const beforeTop = Number(eventsList.scrollTop) || 0;
     const cursor = reset ? 0 : eventState.cursor;
     try {
       const response = await fetchImpl(eventPageUrl(cursor), {
@@ -8099,7 +8255,6 @@ function renderMarkdownInto(doc, host, source) {
       eventState.total = total;
       eventState.signature = "";
       if (!destroyed && lastModel) renderEvents(lastModel);
-      if (!reset) eventsList.scrollTop = beforeTop;
     } catch (error) {
       eventState.error = translate("events.loadFailed");
       reportError(error);
@@ -8116,6 +8271,8 @@ function renderMarkdownInto(doc, host, source) {
       eventState.initialized = false;
       eventState.items = [];
       eventState.signature = "";
+      eventState.expanded.clear();
+      eventState.rowNodes.clear();
       eventsCount.textContent = "0";
       clearNode(eventsFilter);
       eventsRecycle.className = "hive-events-recycle is-hidden";
@@ -8194,6 +8351,8 @@ function renderMarkdownInto(doc, host, source) {
     eventState.error = "";
     eventState.paged = false;
     eventState.signature = "";
+    eventState.expanded.clear();
+    eventState.rowNodes.clear();
     eventsList.scrollTop = 0;
     planTriggerButton = null;
     closeHelp(false);

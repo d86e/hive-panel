@@ -3792,3 +3792,57 @@ test("event drawer fits at least twelve fixed-height rows at 900px", () => {
   const capacity = Math.floor((drawerHeight - 31 - 16) / 28);
   assert.ok(capacity >= 12, "the 900px viewport shows " + String(capacity) + " event rows");
 });
+
+test("event refresh keeps the anchored row, scroll and open details", async () => {
+  const harness = createHarness();
+  const snapshot = createSnapshot();
+  const makeEvents = (count) => Array.from({ length: count }, (_, index) => ({
+    ts: new Date(Date.UTC(2026, 11, 4, 2, 0, index)).toISOString(),
+    kind: "task_add",
+    actor: "dsh",
+    task: "t-1",
+  }));
+  snapshot.events = makeEvents(30);
+  snapshot.eventTotal = 30;
+  snapshot.eventKinds = [];
+  const panel = mount(harness.root, {
+    fetch: snapshotFetch(snapshot, async () => response({ ok: true, stdout: "", stderr: "" })),
+    intervalMs: 60000,
+  });
+  await settle();
+  const list = byClass(harness.root, "hive-event-list")[0];
+  let rows = byClass(list, "hive-event");
+  assert.equal(rows.length, 30);
+  const anchorRow = rows[10];
+  const anchorDetails = byClass(anchorRow, "hive-event-raw")[0];
+  anchorDetails.open = true;
+  anchorDetails.dispatch("toggle");
+  list.scrollTop = 280;
+  assert.equal(anchorRow.getBoundingClientRect, undefined);
+
+  snapshot.events = makeEvents(32);
+  snapshot.eventTotal = 32;
+  panel.setSnapshot(snapshot);
+  rows = byClass(list, "hive-event");
+  assert.equal(rows.length, 32);
+  assert.equal(rows[12], anchorRow, "the same row stays under the viewport anchor");
+  assert.equal(list.scrollTop, 336, "the anchor offset is restored after prepending events");
+  assert.equal(anchorDetails.open, true, "expanded details survive the refresh");
+  assert.equal(byClass(anchorRow, "hive-event-raw")[0], anchorDetails);
+
+  list.scrollTop = 0;
+  snapshot.events = makeEvents(34);
+  snapshot.eventTotal = 34;
+  panel.setSnapshot(snapshot);
+  assert.equal(list.scrollTop, 0, "a list already at the top follows new events");
+  assert.equal(byClass(list, "hive-event").length, 34);
+  assert.equal(anchorDetails.open, true, "prepending new events never folds open details");
+
+  anchorDetails.open = false;
+  anchorDetails.dispatch("toggle");
+  snapshot.events = makeEvents(36);
+  snapshot.eventTotal = 36;
+  panel.setSnapshot(snapshot);
+  assert.equal(byClass(anchorRow, "hive-event-raw")[0].open, false, "closing details clears the remembered state");
+  panel.destroy();
+});
