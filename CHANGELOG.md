@@ -11,6 +11,10 @@
 ### Tests
 
 - 142 tests pass, including the auto-paused resume path.
+### Published
+
+- npm: `@d86e/hive-panel@1.0.31` on 2026-12-06.
+
 ## [1.0.30] - 2026-12-06
 
 ### Fixed
