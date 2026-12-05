@@ -325,7 +325,6 @@ const PANEL_STYLES = `.hive { position: relative; }
   min-height: 0;
 }
 
-.hive-agents-strip {
   display: flex;
   flex: 0 0 auto;
   flex-wrap: wrap;
@@ -345,9 +344,7 @@ const PANEL_STYLES = `.hive { position: relative; }
   text-transform: uppercase;
 }
 
-.hive-agents-strip .hive-count { margin-left: 0; }
 
-.hive-agent-pills {
   display: flex;
   flex: 1 1 auto;
   flex-wrap: wrap;
@@ -355,7 +352,6 @@ const PANEL_STYLES = `.hive { position: relative; }
   min-width: 0;
 }
 
-.hive-agent-pill {
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -371,17 +367,14 @@ const PANEL_STYLES = `.hive { position: relative; }
   cursor: pointer;
 }
 
-.hive-agent-pill:hover {
   border-color: color-mix(in srgb, var(--hive-accent) 50%, var(--hive-line));
   background: var(--hive-surface-hover);
 }
 
-.hive-agent-pill:focus-visible {
   outline: 2px solid var(--hive-accent);
   outline-offset: 1px;
 }
 
-.hive-agent-pill-name {
   max-width: 150px;
   overflow: hidden;
   font-weight: 600;
@@ -389,12 +382,10 @@ const PANEL_STYLES = `.hive { position: relative; }
   white-space: nowrap;
 }
 
-.hive-agent-pill .hive-dot {
   width: 6px;
   height: 6px;
 }
 
-.hive-agent-pill-task {
   max-width: 160px;
   overflow: hidden;
   color: var(--hive-fg-soft);
@@ -404,12 +395,10 @@ const PANEL_STYLES = `.hive { position: relative; }
   white-space: nowrap;
 }
 
-.hive-agents-empty {
   color: var(--hive-fg-faint);
   font-size: 12px;
 }
 
-.hive-agents-error {
   min-width: 0;
   overflow-wrap: anywhere;
   color: var(--hive-danger);
@@ -622,7 +611,6 @@ const PANEL_STYLES = `.hive { position: relative; }
 
 .hive.is-uninitialised .hive-init-pane { display: flex; }
 
-.hive.is-uninitialised .hive-agents-strip,
 .hive.is-uninitialised .hive-board,
 .hive.is-uninitialised .hive-events-drawer,
 .hive.is-uninitialised .hive-freeze-slot,
@@ -1199,7 +1187,6 @@ const PANEL_STYLES = `.hive { position: relative; }
 .hive-main { gap: 8px; }
 .hive-supervisor { padding: 10px 16px; }
 .hive-freeze-banner { padding: 10px 16px; }
-.hive-agents-strip { padding: 10px 16px; }
 .hive-stage-chips { padding: 10px 16px 0; }
 .hive-lanes { gap: 10px; padding: 12px 16px; }
 .hive-lane-cards { gap: 9px; }
@@ -1227,7 +1214,6 @@ const PANEL_STYLES = `.hive { position: relative; }
 
 .hive-empty,
 .hive-filter-empty,
-.hive-agents-empty {
   padding: 12px 14px;
   border: 1px solid var(--hive-line);
   border-radius: var(--hive-radius-md);
@@ -1306,7 +1292,6 @@ const PANEL_STYLES = `.hive { position: relative; }
   .hive-supervisor,
   .hive-freeze-banner,
   .hive-queen-hint,
-  .hive-agents-strip,
   .hive-events-toggle,
   .hive-dialog-head,
   .hive-dialog-body,
@@ -1536,7 +1521,6 @@ const PANEL_STYLES = `.hive { position: relative; }
 .hive-settings-form-actions .hive-btn,
 .hive-settings-tab,
 .hive-stage-chip,
-.hive-agent-pill,
 .hive-events-toggle,
 .hive-supervisor-resume,
 .hive-queen-takeover,
@@ -1561,7 +1545,6 @@ const PANEL_STYLES = `.hive { position: relative; }
 .hive-plan-error,
 .hive-init-description,
 .hive-queen-text,
-.hive-agent-empty,
 .hive-card-meta,
 .hive-card-reason,
 .hive-card-scope,
@@ -1620,7 +1603,6 @@ const PANEL_STYLES = `.hive { position: relative; }
 .hive-bar { background: var(--hive-bg-layer-1); border-bottom-color: var(--hive-line); gap: 8px; }
 .hive-main,
 .hive-board { background: var(--hive-bg); }
-.hive-agents,
 .hive-events { background: var(--hive-bg-layer-1); border-color: var(--hive-line); }
 .hive-lane { background: var(--hive-bg-layer-1); border-color: var(--hive-line); border-radius: var(--hive-radius-md); }
 .hive-card { background: var(--hive-bg-layer-1); border: 1px solid var(--hive-line); border-radius: var(--hive-radius-md); box-shadow: none; }
@@ -1968,24 +1950,7 @@ dialog.hive-dialog .hive-dialog-body { flex: 1 1 auto; min-height: 0; overflow: 
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.hive-agent-count { font: inherit; cursor: pointer; }
-.hive-agent-count:disabled { cursor: default; }
 /* Agents dialog */
-.hive-agents-dialog { width: min(560px, 92vw); max-height: 80vh; }
-.hive-agents-body { display: flex; flex-direction: column; gap: 8px; min-height: 0; overflow: auto; }
-.hive-agents-empty-note { padding: 10px 0; color: var(--hive-fg-soft); font-size: 12px; line-height: 1.5; }
-.hive-agent-row { display: flex; align-items: flex-start; gap: 8px; padding: 8px 0; border-bottom: 1px solid var(--hive-line-2); }
-.hive-agent-row-main { display: flex; flex: 1 1 auto; flex-direction: column; gap: 2px; min-width: 0; }
-.hive-agent-row-name { color: var(--hive-fg); font-size: 14px; font-weight: 600; line-height: 1.5; overflow-wrap: anywhere; }
-.hive-agent-row-task { color: var(--hive-fg-soft); font-size: 12px; line-height: 1.5; overflow-wrap: anywhere; }
-.hive-agent-row-meta { color: var(--hive-fg-faint); font-size: 12px; line-height: 1.5; overflow-wrap: anywhere; }
-.hive-agents-workers-title { padding-top: 4px; color: var(--hive-fg); font-size: 14px; font-weight: 700; line-height: 1.5; }
-.hive-agent-worker-row { padding: 8px 0; border-bottom: 1px solid var(--hive-line-2); }
-.hive-agent-worker-task { color: var(--hive-fg); font-size: 14px; font-weight: 600; line-height: 1.5; overflow-wrap: anywhere; }
-.hive-agent-worker-meta { color: var(--hive-fg-soft); font-size: 12px; line-height: 1.5; overflow-wrap: anywhere; }
-.hive-agents-technical { border-top: 1px solid var(--hive-line-2); padding-top: 8px; }
-.hive-agents-technical-summary { color: var(--hive-fg-soft); font-size: 12px; line-height: 1.5; cursor: pointer; }
-.hive-agents-technical-json { max-height: 220px; margin-top: 8px; }
 .hive-supervisor-inline-sep { color: var(--hive-fg-faint); }
 .hive-supervisor-inline-state.is-normal::before { background: var(--hive-ok); }
 .hive-supervisor-inline-state.is-paused::before { background: var(--hive-warn); }
@@ -2198,7 +2163,6 @@ export const messages = Object.freeze({
     "action.remove": "Delete task",
     "action.retry": "retry",
     "action.unfreeze": "Resume",
-    "pane.agents": "agents",
     "pane.board": "Task board",
     "pane.events": "events",
     "board.filtersAria": "Filter by state",
@@ -2263,21 +2227,6 @@ export const messages = Object.freeze({
     "loading.events": "Loading…",
     "loading.retryAria": "Retry loading the board",
     "loading.aria": "Loading the board",
-    "agents.openAria": "Open agent",
-    "agents.runningTooltip": "Running {running} / board identities {identities}",
-    "agents.fallbackTooltip": "Board identities {identities} (supervisor disconnected or repository not registered)",
-    "agents.modalEmpty": "No agents.",
-    "agents.fileCount": "{count} files",
-    "agents.workersTitle": "Active work units",
-    "agents.workerStarted": "Started {time}",
-    "agents.workerElapsed": "Running for {duration}",
-    "agents.technical": "Technical details",
-    "agents.waitingReclaim": "Waiting to reclaim {count}",
-    "agents.waitingReclaimTooltip": "{count} tasks are claimed but no agent is running (waiting to be reclaimed after a process restart)",
-    "agent.idle": "idle",
-    "agent.task": "task",
-    "agent.unknown": "unknown",
-    "agent.seen": "seen",
     "card.untitled": "(untitled)",
     "card.noId": "no id",
     "card.openAria": "Open task",
@@ -2583,7 +2532,6 @@ export const messages = Object.freeze({
     "action.remove": "删除任务",
     "action.retry": "重试",
     "action.unfreeze": "恢复",
-    "pane.agents": "智能体",
     "pane.board": "任务看板",
     "pane.events": "事件",
     "board.filtersAria": "按状态筛选",
@@ -2648,21 +2596,6 @@ export const messages = Object.freeze({
     "loading.events": "加载中…",
     "loading.retryAria": "重试读取看板",
     "loading.aria": "正在读取看板",
-    "agents.openAria": "打开智能体",
-    "agents.runningTooltip": "运行中 {running} / 公告板身份 {identities}",
-    "agents.fallbackTooltip": "公告板身份 {identities}（监督器未连接或未注册该仓库）",
-    "agents.modalEmpty": "暂无智能体。",
-    "agents.fileCount": "{count} 个文件",
-    "agents.workersTitle": "运行中的工作单元",
-    "agents.workerStarted": "开始于 {time}",
-    "agents.workerElapsed": "已运行 {duration}",
-    "agents.technical": "技术详情",
-    "agents.waitingReclaim": "等待回收 {count}",
-    "agents.waitingReclaimTooltip": "有 {count} 个任务被认领但当前没有运行中的工作单元（进程重启后等待回收）",
-    "agent.idle": "空闲",
-    "agent.task": "任务",
-    "agent.unknown": "未知",
-    "agent.seen": "上次活跃",
     "card.untitled": "（无标题）",
     "card.noId": "无 ID",
     "card.openAria": "打开任务",
@@ -3224,22 +3157,6 @@ function normalizeStats(stats, tasks) {
   return { total, byState, byRole, oldestPending };
 }
 
-function normalizeAgents(board) {
-  const agents = [];
-  for (const rawEntry of asArray(board)) {
-    const entry = isRecord(rawEntry) && isRecord(rawEntry.value) ? rawEntry.value : rawEntry;
-    if (!isRecord(entry)) continue;
-    agents.push({
-      agent: asString(entry.agent || entry.key || entry.name),
-      state: asString(entry.state),
-      task: asString(entry.task),
-      files: asArray(entry.files).map((file) => asString(file)).filter(Boolean),
-      updatedAt: asString(entry.updatedAt),
-    });
-  }
-  return agents;
-}
-
 function normalizeEventKinds(value) {
   const rows = [];
   for (const entry of asArray(value)) {
@@ -3301,8 +3218,6 @@ function toolbarActions(writable, mode) {
  *   lanes: Record<string, Array<{id:string,title:string,role:string,owner:string,scope:string[],reason:string}>>,
  *   laneOrder: string[],
  *   stats: {total:number, byState:Record<string,number>, byRole:Record<string,number>, oldestPending:{id:string,createdAt:string}|null},
- *   agents: Array<{agent:string,state:string,task:string,files:string[],updatedAt:string}>,
- *   boardError: string|null,
  *   events: Array<{ts:string,kind:string,task:string,actor:string}>,
  *   actions: Array<{name:string,labelKey:string,body?:object}>
  * }}
@@ -3416,10 +3331,8 @@ export function renderModel(snapshot) {
     lanePages,
     taskList: tasks.map(normalizeCard),
     stats: normalizeStats(source.stats, tasks),
-    agents: normalizeAgents(source.board),
     // A board read that failed is not the same as an idle swarm: keep the
     // diagnostic so the agents strip can show it instead of "no agents".
-    boardError: asString(source.boardError) || null,
     events: normalizeEvents(source.events),
     eventTotal: asCount(source.eventTotal, normalizeEvents(source.events).length),
     eventKinds: normalizeEventKinds(source.eventKinds),
@@ -4309,13 +4222,6 @@ export function mount(root, options = {}) {
   const statsNode = element(doc, "div", "hive-stats");
   bar.appendChild(statsNode);
 
-  const agentsCount = element(doc, "button", "hive-stat hive-agent-count");
-  setAttr(agentsCount, "type", "button");
-  agentsCount.addEventListener("click", () => {
-    openAgentsDialog();
-  });
-  bar.appendChild(agentsCount);
-
   const queenBadge = element(doc, "span", "hive-queen-badge is-hidden", "");
   bar.appendChild(queenBadge);
 
@@ -4726,18 +4632,6 @@ export function mount(root, options = {}) {
   function emptyState(text) {
     return element(doc, "div", "hive-empty", text);
   }
-
-  function findRawAgent(agent) {
-    const board = lastSnapshot && Array.isArray(lastSnapshot.board) ? lastSnapshot.board : [];
-    for (const rawEntry of board) {
-      const entry = isRecord(rawEntry) && isRecord(rawEntry.value) ? rawEntry.value : rawEntry;
-      if (!isRecord(entry)) continue;
-      if (asString(entry.agent || entry.key || entry.name) === agent.agent) return entry;
-    }
-    return null;
-  }
-
-  // --- help popover --------------------------------------------------------
 
   function helpSignatureOf(model) {
     if (!model) return "none";
@@ -6096,114 +5990,6 @@ export function mount(root, options = {}) {
     return body;
   }
 
-  function taskTitleForId(id) {
-    const wanted = asString(id);
-    if (!wanted || !lastModel) return "";
-    for (const lane of LANE_ORDER) {
-      for (const card of lastModel.lanes[lane] || []) {
-        if (asString(card.id) === wanted) return card.title || wanted;
-      }
-    }
-    return wanted;
-  }
-
-  function openAgentsDialog() {
-    closeHelp(false);
-    closePlanDialog(false);
-    closeAddDialog(false);
-    closeDrawer(false);
-    closeLimitsDialog(false);
-
-    const dialog = element(doc, "dialog", "hive-dialog hive-agents-dialog");
-    setAttr(dialog, "role", "dialog");
-    setAttr(dialog, "aria-modal", "true");
-    setAttr(dialog, "aria-label", translate("pane.agents"));
-    bindDialogDismiss(dialog, () => {
-      closeModalDialog(dialog);
-      if (!destroyed) focusNode(agentsCount);
-    });
-
-    const head = element(doc, "div", "hive-dialog-head");
-    const titleBox = element(doc, "div", "hive-dialog-head-title");
-    titleBox.appendChild(element(doc, "h2", "hive-dialog-title", translate("pane.agents")));
-    head.appendChild(titleBox);
-    const closeButton = dialogCloseButton(() => {
-      closeModalDialog(dialog);
-      if (!destroyed) focusNode(agentsCount);
-    });
-    head.appendChild(closeButton);
-    dialog.appendChild(head);
-
-    const body = element(doc, "div", "hive-dialog-body hive-agents-body");
-    const agents = lastModel && Array.isArray(lastModel.agents) ? lastModel.agents : [];
-    if (agents.length === 0) {
-      body.appendChild(element(doc, "div", "hive-agents-empty-note", translate("agents.modalEmpty")));
-    }
-    for (const agent of agents) {
-      const row = element(doc, "div", "hive-agent-row");
-      const dot = element(doc, "span", "hive-dot is-" + safeClassToken(agent.state));
-      setAttr(dot, "title", agent.state || translate("agent.idle"));
-      row.appendChild(dot);
-      const content = element(doc, "div", "hive-agent-row-main");
-      content.appendChild(element(doc, "div", "hive-agent-row-name", agent.agent || translate("agent.unknown")));
-      const task = taskTitleForId(agent.task);
-      content.appendChild(
-        element(doc, "div", "hive-agent-row-task", task || translate("agent.idle")),
-      );
-      const meta = [translate("agents.fileCount").replace("{count}", String((agent.files || []).length))];
-      const activity = elapsedLabel(agent.updatedAt);
-      if (activity) meta.push(activity);
-      const metaNode = element(doc, "div", "hive-agent-row-meta", meta.join(" · "));
-      if (agent.updatedAt) setAttr(metaNode, "title", agent.updatedAt);
-      content.appendChild(metaNode);
-      row.appendChild(content);
-      body.appendChild(row);
-    }
-
-    const supervisor = currentSupervisorRow();
-    const workers = supervisor && Array.isArray(supervisor.workers) ? supervisor.workers : [];
-    if (workers.length > 0) {
-      body.appendChild(element(doc, "div", "hive-agents-workers-title", translate("agents.workersTitle")));
-      for (const worker of workers) {
-        const row = element(doc, "div", "hive-agent-worker-row");
-        row.appendChild(
-          element(doc, "div", "hive-agent-worker-task", taskTitleForId(worker.cardId) || worker.cardId),
-        );
-        const meta = [];
-        if (worker.role) meta.push(worker.role);
-        if (worker.startedAt) meta.push(translate("agents.workerStarted").replace("{time}", formatRunStamp(worker.startedAt)));
-        const elapsed = elapsedLabel(worker.startedAt);
-        if (elapsed) meta.push(translate("agents.workerElapsed").replace("{duration}", elapsed));
-        row.appendChild(element(doc, "div", "hive-agent-worker-meta", meta.join(" · ") || worker.agentName || worker.agent || ""));
-        body.appendChild(row);
-      }
-    }
-
-    const technical = element(doc, "details", "hive-agents-technical");
-    technical.appendChild(element(doc, "summary", "hive-agents-technical-summary", translate("agents.technical")));
-    technical.appendChild(
-      element(doc, "pre", "hive-json hive-agents-technical-json", JSON.stringify({ agents, workers }, null, 2)),
-    );
-    body.appendChild(technical);
-    dialog.appendChild(body);
-
-    showModalDialog(dialog);
-    focusNode(closeButton);
-  }
-
-  function openAgentDrawer(agent) {
-    const raw = findRawAgent(agent) || { ...agent };
-    const title = agent.agent || translate("agent.unknown");
-    const body = mountDrawer(
-      agent.state || translate("agent.idle"),
-      title,
-      translate("agents.openAria") + " " + title,
-    );
-    drawerState = { kind: "agent", agent };
-    body.appendChild(element(doc, "div", "hive-section-label", translate("drawer.rawJson")));
-    body.appendChild(element(doc, "pre", "hive-json", JSON.stringify(raw, null, 2)));
-  }
-
   /**
    * The card drawer's "Last run" block. With no record it is one muted line;
    * with a record it shows status, agent, timestamps and the short commit above
@@ -7376,7 +7162,6 @@ function renderMarkdownInto(doc, host, source) {
   function setSupervisorData(rows) {
     supervisorData = Array.isArray(rows) ? rows : [];
     renderSupervisor();
-    if (lastModel) renderAgents(lastModel);
   }
 
 
@@ -7523,42 +7308,6 @@ function renderMarkdownInto(doc, host, source) {
       if (action.name === "plan" && planDialogNode) planTriggerButton = button;
       actionsNode.appendChild(button);
     }
-  }
-
-  function renderAgents(model) {
-    if (model.initialised === false) {
-      agentsCount.className = "hive-stat hive-agent-count is-hidden";
-      agentsCount.textContent = "0";
-      agentsCount._agent = null;
-      agentsCount.disabled = true;
-      return;
-    }
-    const identities = model.agents.length;
-    const row = currentSupervisorRow();
-    const managed = Boolean(row && row.unmanaged !== true && row.waiting !== "no-queen-session");
-    const hasWorkers = Boolean(managed && row.workersKnown === true && Array.isArray(row.workers));
-    const workers = hasWorkers ? row.workers.length : null;
-    const claimed = asCount(model.stats.byState.claimed, (model.lanes.claimed || []).length);
-    const waitingToReclaim = workers === 0 && claimed > 0;
-    agentsCount.className = "hive-stat hive-agent-count";
-    agentsCount.disabled = false;
-    agentsCount._agent = identities > 0 ? model.agents[0] : null;
-    if (!hasWorkers) {
-      agentsCount.textContent = "—";
-      const label = model.boardError ? model.boardError : "";
-      setAttr(agentsCount, "title", label);
-      setAttr(agentsCount, "aria-label", label);
-      return;
-    }
-    agentsCount.textContent = String(workers);
-    const message = waitingToReclaim
-      ? translate("agents.waitingReclaimTooltip").replace("{count}", String(claimed))
-      : translate("agents.runningTooltip")
-          .replace("{running}", String(workers))
-          .replace("{identities}", String(identities));
-    const label = model.boardError ? message + " · " + model.boardError : message;
-    setAttr(agentsCount, "title", label);
-    setAttr(agentsCount, "aria-label", label);
   }
 
   function selectedCount() {
@@ -8960,7 +8709,6 @@ function renderMarkdownInto(doc, host, source) {
     renderStats(model);
     renderActions(model);
     renderFreezeBanner(model);
-    renderAgents(model);
     renderStageChips(model);
     renderLanes(model);
   }
@@ -8988,12 +8736,8 @@ function renderMarkdownInto(doc, host, source) {
     }
     const state = drawerState;
     if (state) {
-      if (state.kind === "card") {
-        openDrawer(state.card, state.lane);
-      } else {
-        closeDrawer();
-        openAgentDrawer(state.agent);
-      }
+      if (state.kind === "card") openDrawer(state.card, state.lane);
+      else closeDrawer();
     }
     if (helpWasOpen) openHelp();
   }
@@ -9486,7 +9230,6 @@ function renderMarkdownInto(doc, host, source) {
     for (const child of actionsNode.children) {
       if ("disabled" in child) child.disabled = disabled;
     }
-    agentsCount.disabled = disabled;
   }
 
   function primeInitialUI() {
@@ -9507,7 +9250,6 @@ function renderMarkdownInto(doc, host, source) {
   function showStatusPlaceholders() {
     clearNode(statsNode);
     statsNode.appendChild(element(doc, "span", "hive-stat is-total", "—"));
-    agentsCount.textContent = "—";
     queenBadge.className = "hive-queen-badge is-hidden";
   }
 

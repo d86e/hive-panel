@@ -144,7 +144,6 @@ test("en and zh dictionaries carry the same keys", () => {
   const enKeys = Object.keys(messages.en).sort();
   const zhKeys = Object.keys(messages.zh).sort();
   assert.deepEqual(zhKeys, enKeys);
-  assert.equal(messages.zh["pane.agents"], "智能体");
   assert.equal(messages.zh["pane.board"], "任务看板");
   assert.equal(messages.en["pane.board"], "Task board");
   assert.equal(messages.zh["pane.events"], "事件");
@@ -193,7 +192,6 @@ test("en and zh dictionaries carry the same keys", () => {
   const enText = Object.values(messages.en).join("\n");
   assert.ok(/agent/i.test(enText), "en copy must use Agent");
   assert.ok(!/worker/i.test(enText), "en copy must not use Worker");
-  assert.equal(messages.en["pane.agents"], "agents");
   assert.equal(messages.zh["drawer.lastRun"], "最近一次执行");
   assert.equal(messages.zh["drawer.noRuns"], "还没有执行记录");
   assert.equal(messages.zh["drawer.copyOutput"], "复制输出");
@@ -216,8 +214,6 @@ test("without a translator the panel stays on the built-in English copy", async 
   const panel = mount(root, { fetch: okFetch(SNAPSHOT), intervalMs: 60000 });
   await settle();
   const text = collectText(root);
-  const agentChip = findClass(root, "hive-agent-count");
-  assert.equal(collectText(agentChip), "—", "agent chip shows only the number placeholder");
   assert.ok(text.includes("board"), "board pane label");
   assert.ok(text.includes("events"), "events pane label");
   assert.ok(text.includes("New task"), "toolbar action label");
