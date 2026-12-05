@@ -13,6 +13,10 @@
 - 87 tests pass, including the in-flight disabled state, the failure-keeps-dialog path
   and the readable result mapping.
 
+### Published
+
+- npm: `@d86e/hive-panel@1.0.4` on 2026-12-05.
+
 ## [1.0.3] - 2026-12-05
 
 ### Fixed
