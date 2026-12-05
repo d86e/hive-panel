@@ -254,6 +254,7 @@ test("all action buttons expose dictionary tooltips and aria-labels", async () =
   const statsGroup = byClass(harness.root, "hive-stats")[0];
   assert.equal(byClass(statsGroup, "hive-stat").length, 1, "task counts share one chip");
   assert.ok(collectText(byClass(statsGroup, "hive-stat")[0]).includes("tasks"));
+  assert.equal(collectText(statsGroup).includes("failed 0"), false, "failed 0 is not rendered");
   const toolbar = byClass(harness.root, "hive-actions")[0];
   assert.ok(toolbar, "toolbar should render");
   const toolbarButtons = toolbar.children.filter((node) => node.tagName === "BUTTON");
@@ -1244,12 +1245,10 @@ test("oldestPending objects render elapsed time and a monospace id", async () =>
   const oldest = byClass(harness.root, "hive-oldest")[0];
   assert.ok(oldest, "oldest pending must render when the stats object is present");
   assert.ok(byClass(oldest, "hive-oldest-label")[0].textContent.includes("oldest 3 min"));
-  const id = byClass(oldest, "hive-oldest-id")[0];
-  assert.equal(id.tagName, "CODE");
-  assert.equal(id.textContent, "card-42");
-  assert.ok(id.className.includes("hive-oldest-id"));
+  assert.equal(byClass(oldest, "hive-oldest-id").length, 0);
+  assert.ok(!collectText(byClass(harness.root, "hive-bar")[0]).includes("card-42"), "the bar never shows a task id");
+  assert.ok(!String(oldest.attributes.title || "").includes("card-42"));
   assert.ok(!collectText(harness.root).includes("[object Object]"));
-  assert.ok(!String(oldest.attributes.title || "").includes("[object Object]"));
 
   panel.setSnapshot(withAge(2 * 3600 * 1000 + 4000, "card-2h"));
   assert.ok(byClass(harness.root, "hive-oldest-label")[0].textContent.includes("oldest 2 hr"));

@@ -6101,11 +6101,7 @@ export function mount(root, options = {}) {
       const label = translate("stats.oldest") + (duration ? " " + duration : "");
       const oldest = element(doc, "span", "hive-stat is-warn hive-oldest");
       oldest.appendChild(element(doc, "span", "hive-oldest-label", label));
-      if (pending.id) {
-        oldest.appendChild(element(doc, "span", "hive-oldest-sep", " · "));
-        oldest.appendChild(element(doc, "code", "hive-oldest-id", pending.id));
-      }
-      setAttr(oldest, "title", label + (pending.id ? " · " + pending.id : ""));
+      setAttr(oldest, "title", label);
       statsNode.appendChild(oldest);
     }
 
