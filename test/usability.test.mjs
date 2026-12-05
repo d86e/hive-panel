@@ -3328,3 +3328,71 @@ test("changing repository, filter or search resets lanes to the top", async () =
   assert.equal(list.scrollTop, 0, "search changes reset lane scroll");
   panel.destroy();
 });
+
+test("a 50k lane keeps bounded DOM data and recycles old pages", async () => {
+  const harness = createHarness();
+  const firstPage = Array.from({ length: 200 }, (_, index) => ({
+    id: "t-" + String(index + 1), title: "Task " + String(index + 1), state: "pending", role: "coder",
+  }));
+  const snapshot = createSnapshot();
+  snapshot.tasks = firstPage;
+  snapshot.stats = { total: 50000, byState: { pending: 50000 }, byRole: {}, oldestPending: null };
+  snapshot.lanePages = {
+    pending: { total: 50000, cursor: 200, hasMore: true },
+    claimed: { total: 0, cursor: 0, hasMore: false },
+    done: { total: 0, cursor: 0, hasMore: false },
+    failed: { total: 0, cursor: 0, hasMore: false },
+  };
+  const nextPage = Array.from({ length: 200 }, (_, index) => ({
+    id: "n-" + String(index + 1), title: "Next " + String(index + 1), state: "pending", role: "coder",
+  }));
+  let pageCalls = 0;
+  const panel = mount(harness.root, {
+    fetch: async (url) => {
+      const textUrl = String(url);
+      if (textUrl.endsWith("/snapshot")) return response(snapshot);
+      if (textUrl.includes("/api/tasks?state=pending&cursor=0")) return response({ ok: true, items: firstPage, total: 50000, cursor: 200, hasMore: true });
+      if (textUrl.includes("/api/tasks?state=pending&cursor=5000")) {
+        pageCalls += 1;
+        return response({ ok: true, items: nextPage, total: 50000, cursor: 5200, hasMore: true });
+      }
+      if (textUrl.startsWith("/api/tasks/")) return response({ ok: true, task: firstPage[0] });
+      throw new Error("unexpected url: " + textUrl);
+    },
+    intervalMs: 60000,
+  });
+  const started = Date.now();
+  await settle();
+  assert.ok(Date.now() - started < 3000, "the first page paints quickly");
+  assert.ok(byClass(harness.root, "hive-card").length <= 80, "the initial DOM is bounded");
+  const lane = byClass(harness.root, "hive-lane-pending")[0];
+  assert.ok(collectText(byClass(lane, "hive-count")[0]).includes("200 / 50000"));
+
+  // Pretend 25 pages were already loaded: the per-lane data cap still applies.
+  const loaded = Array.from({ length: 5000 }, (_, index) => ({
+    id: "loaded-" + String(index + 1), title: "Loaded " + String(index + 1), state: "pending", role: "coder",
+  }));
+  panel.setSnapshot({
+    ...snapshot,
+    tasks: loaded,
+    lanePages: { ...snapshot.lanePages, pending: { total: 50000, cursor: 5000, hasMore: true } },
+  });
+  assert.ok(byClass(harness.root, "hive-card").length <= 80, "the DOM stays bounded for 5000 loaded rows");
+  const loadedLane = byClass(harness.root, "hive-lane-pending")[0];
+  assert.ok(collectText(byClass(loadedLane, "hive-count")[0]).includes("5000 / 50000"));
+  byClass(loadedLane, "hive-lane-more-top")[0].dispatch("click");
+  await settle();
+  assert.equal(pageCalls, 1);
+  const afterLane = byClass(harness.root, "hive-lane-pending")[0];
+  assert.ok(collectText(byClass(afterLane, "hive-count")[0]).includes("5000 / 50000"), "the loaded data cap stays at 5000");
+  assert.ok(byClass(harness.root, "hive-card").length <= 80, "appending a page does not grow the DOM");
+  assert.ok(collectText(byClass(afterLane, "hive-lane-recycle")[0]).includes("Recycled 200 older tasks"));
+  const reload = byClass(afterLane, "hive-lane-recycle-reload")[0];
+  reload.dispatch("click");
+  await settle();
+  const reloadedLane = byClass(harness.root, "hive-lane-pending")[0];
+  assert.ok(collectText(byClass(reloadedLane, "hive-count")[0]).includes("200 / 50000"), "reload brings the newest page back");
+  assert.equal(byClass(reloadedLane, "hive-lane-cards")[0].scrollTop, 0);
+  assert.equal(byClass(reloadedLane, "hive-lane-recycle")[0].className.includes("is-hidden"), true);
+  panel.destroy();
+});

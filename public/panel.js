@@ -2116,6 +2116,10 @@ dialog.hive-dialog .hive-dialog-body { flex: 1 1 auto; min-height: 0; overflow: 
 .hive-lane-head-actions { display: inline-flex; align-items: center; gap: 3px; margin-left: auto; }
 .hive-lane-more-top, .hive-lane-latest { padding: 1px 5px; font-size: 10px; font-weight: 600; letter-spacing: 0; line-height: 1.4; text-transform: none; }
 .hive-lane-more-top.is-hidden, .hive-lane-latest.is-hidden { display: none; }
+.hive-lane-recycle { display: flex; flex: 0 0 auto; align-items: center; gap: 4px; padding: 4px 7px; border-bottom: 1px solid var(--hive-line-2); background: var(--hive-bg-layer-2); color: var(--hive-fg-soft); font-size: 10px; line-height: 1.4; }
+.hive-lane-recycle.is-hidden { display: none; }
+.hive-lane-recycle-text { min-width: 0; overflow-wrap: anywhere; }
+.hive-lane-recycle-reload { flex: 0 0 auto; padding: 1px 5px; font-size: 10px; }
 `;
 
 const LANE_LABEL_KEYS = Object.freeze({
@@ -2149,6 +2153,8 @@ export const messages = Object.freeze({
     "board.filtersAria": "Filter by state",
     "board.loadMore": "Load more",
     "board.latest": "Back to latest",
+    "board.recycled": "Recycled {count} older tasks",
+    "board.reloadLatest": "Reload latest",
     "board.latestAria": "Scroll back to the newest tasks",
     "board.loading": "Loading…",
     "board.loadFailed": "Could not load more",
@@ -2456,6 +2462,8 @@ export const messages = Object.freeze({
     "board.filtersAria": "按状态筛选",
     "board.loadMore": "加载更多",
     "board.latest": "回到最新",
+    "board.recycled": "已回收更早的 {count} 条",
+    "board.reloadLatest": "重新加载",
     "board.latestAria": "滚动回最新任务",
     "board.loading": "加载中…",
     "board.loadFailed": "加载失败",
@@ -7195,8 +7203,11 @@ function renderMarkdownInto(doc, host, source) {
   }
 
   const LANE_ROW_HEIGHT = 28;
-  const LANE_ROW_BUFFER = 10;
+  const LANE_ROW_BUFFER = 4;
+  const LANE_MAX_ROWS = 20;
   const LANE_VIEWPORT_FALLBACK = 480;
+  const LANE_DATA_LIMIT = 5000;
+  const LANE_PAGE_SIZE = 200;
 
   function createLaneState(lane) {
     const column = element(doc, "section", "hive-lane hive-lane-" + lane);
@@ -7215,6 +7226,13 @@ function renderMarkdownInto(doc, host, source) {
     headActions.appendChild(latest);
     head.appendChild(headActions);
     column.appendChild(head);
+    const recycle = element(doc, "div", "hive-lane-recycle is-hidden");
+    const recycleText = element(doc, "span", "hive-lane-recycle-text", "");
+    const recycleButton = element(doc, "button", "hive-btn hive-btn-ghost hive-lane-recycle-reload", translate("board.reloadLatest"));
+    setAttr(recycleButton, "type", "button");
+    recycle.appendChild(recycleText);
+    recycle.appendChild(recycleButton);
+    column.appendChild(recycle);
 
     const list = element(doc, "div", "hive-lane-cards");
     const inner = element(doc, "div", "hive-lane-virtual");
@@ -7239,6 +7257,10 @@ function renderMarkdownInto(doc, host, source) {
     state.more = more;
     state.pageError = pageError;
     state.loadingRow = loadingRow;
+    state.recycle = recycle;
+    state.recycleText = recycleText;
+    state.recycleButton = recycleButton;
+    state.recycled = 0;
     state.loadingPage = false;
     state.pageFailure = "";
     more.addEventListener("click", () => {
@@ -7246,6 +7268,9 @@ function renderMarkdownInto(doc, host, source) {
     });
     topMore.addEventListener("click", () => {
       void loadLanePage(state.lane, state);
+    });
+    recycleButton.addEventListener("click", () => {
+      void reloadLaneLatest(state.lane, state);
     });
     latest.addEventListener("click", () => {
       state.list.scrollTop = 0;
@@ -7265,7 +7290,8 @@ function renderMarkdownInto(doc, host, source) {
         : LANE_VIEWPORT_FALLBACK;
     const scrollTop = Number(state.list.scrollTop) || 0;
     const start = Math.max(0, Math.floor(scrollTop / row) - LANE_ROW_BUFFER);
-    const end = Math.min(total, Math.ceil((scrollTop + viewport) / row) + LANE_ROW_BUFFER);
+    let end = Math.min(total, Math.ceil((scrollTop + viewport) / row) + LANE_ROW_BUFFER);
+    if (end - start > LANE_MAX_ROWS) end = start + LANE_MAX_ROWS;
     const height = total === 0 ? 0 : total * row - 2;
     setStyle(state.inner, "height", String(height) + "px");
 
@@ -7427,9 +7453,18 @@ function renderMarkdownInto(doc, host, source) {
         merged.push(task);
         added += 1;
       }
+      let kept = merged;
+      const laneRows = merged.filter((task) => (task && (task.state || "pending")) === lane);
+      let dropped = 0;
+      if (laneRows.length > LANE_DATA_LIMIT) {
+        const dropIds = new Set(laneRows.slice(LANE_DATA_LIMIT).map((task) => String(task && task.id)));
+        dropped = dropIds.size;
+        kept = merged.filter((task) => !dropIds.has(String(task && task.id)));
+      }
+      state.recycled += dropped;
       const lanePages = { ...(isRecord(lastSnapshot.lanePages) ? lastSnapshot.lanePages : {}) };
       lanePages[lane] = { total, cursor, hasMore };
-      setSnapshot({ ...lastSnapshot, tasks: merged, lanePages });
+      setSnapshot({ ...lastSnapshot, tasks: kept, lanePages });
     } catch (error) {
       state.pageFailure = pageErrorMessage(error);
       reportError(error);
@@ -7440,6 +7475,45 @@ function renderMarkdownInto(doc, host, source) {
       if (!destroyed && added > 0) {
         list.scrollTop = beforeTop;
       }
+    }
+  }
+
+  async function reloadLaneLatest(lane, state) {
+    if (destroyed || state.loadingPage || !fetchImpl || !lastSnapshot) return;
+    state.loadingPage = true;
+    state.pageFailure = "";
+    state.more.disabled = true;
+    state.more.textContent = translate("board.loading");
+    state.topMore.disabled = true;
+    state.topMore.textContent = translate("board.loading");
+    state.loadingRow.className = "hive-lane-loading";
+    state.pageError.className = "hive-lane-page-error is-hidden";
+    state.list.scrollTop = 0;
+    try {
+      const response = await fetchImpl(taskPageUrl(lane, 0), {
+        cache: "no-store",
+        headers: { accept: "application/json" },
+      });
+      if (!response || response.ok === false) throw new Error("tasks page failed with status " + (response ? response.status : "none"));
+      const payload = await response.json();
+      const items = Array.isArray(payload && payload.items) ? payload.items : [];
+      const total = asCount(payload && payload.total, items.length);
+      const cursor = asCount(payload && payload.cursor, items.length);
+      const hasMore = payload && payload.hasMore === true ? true : cursor < total;
+      const others = (Array.isArray(lastSnapshot.tasks) ? lastSnapshot.tasks : [])
+        .filter((task) => (task && (task.state || "pending")) !== lane);
+      const lanePages = { ...(isRecord(lastSnapshot.lanePages) ? lastSnapshot.lanePages : {}) };
+      lanePages[lane] = { total, cursor, hasMore };
+      state.recycled = 0;
+      setSnapshot({ ...lastSnapshot, tasks: [...others, ...items], lanePages });
+      state.list.scrollTop = 0;
+    } catch (error) {
+      state.pageFailure = pageErrorMessage(error);
+      reportError(error);
+    } finally {
+      state.loadingPage = false;
+      state.loadingRow.className = "hive-lane-loading is-hidden";
+      if (!destroyed && lastModel) renderLanes(lastModel);
     }
   }
 
@@ -7471,6 +7545,10 @@ function renderMarkdownInto(doc, host, source) {
       state.count.textContent = total > loaded ? loaded + " / " + total : String(loaded);
       const hasMore = Boolean(pageInfo && pageInfo.hasMore);
       state.more.className = "hive-btn hive-btn-ghost hive-lane-more" + (hasMore ? "" : " is-hidden");
+      state.recycle.className = "hive-lane-recycle" + (state.recycled > 0 ? "" : " is-hidden");
+      state.recycleText.textContent = state.recycled > 0
+        ? translate("board.recycled").replace("{count}", String(state.recycled)) + " · "
+        : "";
       state.loadingRow.className = "hive-lane-loading" + (state.loadingPage ? "" : " is-hidden");
       state.topMore.className = "hive-btn hive-btn-ghost hive-lane-more-top" + (hasMore ? "" : " is-hidden");
       state.topMore.disabled = state.loadingPage === true;
@@ -7586,6 +7664,7 @@ function renderMarkdownInto(doc, host, source) {
   // --- data flow -----------------------------------------------------------
 
   function resetRepoState() {
+    for (const state of laneRenderState.values()) state.recycled = 0;
     resetLaneScroll();
     initRequestSeq += 1;
     initBusy = false;

@@ -1293,3 +1293,8 @@ dialog.hive-dialog .hive-dialog-body { flex: 1 1 auto; min-height: 0; overflow: 
 .hive-lane-more-top, .hive-lane-latest { padding: 1px 5px; font-size: 10px; font-weight: 600; letter-spacing: 0; line-height: 1.4; text-transform: none; }
 .hive-lane-more-top.is-hidden, .hive-lane-latest.is-hidden { display: none; }
 
+.hive-lane-recycle { display: flex; flex: 0 0 auto; align-items: center; gap: 4px; padding: 4px 7px; border-bottom: 1px solid var(--hive-line-2); background: var(--hive-bg-layer-2); color: var(--hive-fg-soft); font-size: 10px; line-height: 1.4; }
+.hive-lane-recycle.is-hidden { display: none; }
+.hive-lane-recycle-text { min-width: 0; overflow-wrap: anywhere; }
+.hive-lane-recycle-reload { flex: 0 0 auto; padding: 1px 5px; font-size: 10px; }
+
