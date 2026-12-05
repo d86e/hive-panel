@@ -1,5 +1,22 @@
 # Changelog
 
+## [1.0.13] - 2026-12-05
+
+### Added
+
+- Shared experience (lessons) gets its own flattened section in the task dialog instead
+  of living inside the last-run block, and the dependency section is named distinctly.
+
+### Changed
+
+- Execution cards are state-aware: the running/done/failed states drive the row, and the
+  dialog itself scrolls (no nested scroll container inside it).
+
+### Tests
+
+- The full panel suite passes, covering the flattened experience section, the renamed
+  dependency section and the state-aware execution view.
+
 ## [1.0.12] - 2026-12-05
 
 ### Changed
