@@ -1,5 +1,17 @@
 # Changelog
 
+## [1.0.19] - 2026-12-05
+
+### Fixed
+
+- Event role names are shown verbatim again: a worker role is displayed exactly as
+  the board stores it instead of being rewritten; only the two built-ins are
+  localised (queen -> 女王, supervisor -> 监督器).
+
+### Tests
+
+- All panel tests pass, including verbatim role rendering and the built-in
+  localisation.
 ## [1.0.18] - 2026-12-05
 
 ### Changed
