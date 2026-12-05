@@ -1932,7 +1932,7 @@ dialog.hive-dialog {
 dialog.hive-dialog .hive-dialog-head,
 dialog.hive-dialog .hive-dialog-foot { flex: 0 0 auto; }
 dialog.hive-dialog .hive-dialog-body { flex: 1 1 auto; min-height: 0; overflow: auto; }
-.hive-card-run-output { max-height: 20lh; overflow: auto; }
+.hive-card-run-output { overflow: visible; overflow-wrap: anywhere; word-break: break-word; }
 .hive-card-actions { flex-wrap: wrap; justify-content: flex-end; }
 /* Virtual lanes: fixed 26px cards, 2px gaps, 28px stride. */
 .hive-lane-cards {
@@ -1996,7 +1996,7 @@ dialog.hive-dialog .hive-dialog-body { flex: 1 1 auto; min-height: 0; overflow: 
 .hive-markdown .hive-md-list { margin: 0 0 8px; padding-left: 20px; }
 .hive-markdown .hive-md-list li { margin: 2px 0; }
 .hive-markdown .hive-md-code-inline { padding: 1px 4px; border: 1px solid var(--hive-line-2); border-radius: var(--hive-radius-sm); background: var(--hive-bg-layer-1); color: var(--hive-fg); font-family: var(--hive-mono); font-size: 11px; }
-.hive-markdown .hive-md-code-block { max-width: 100%; margin: 8px 0; padding: 10px; overflow-x: auto; border: 1px solid var(--hive-line); border-radius: var(--hive-radius-md); background: var(--hive-bg-layer-1); color: var(--hive-fg); font-family: var(--hive-mono); font-size: 11px; line-height: 1.55; white-space: pre; scrollbar-color: var(--hive-line) transparent; scrollbar-width: thin; }
+.hive-markdown .hive-md-code-block { max-width: 100%; margin: 8px 0; padding: 10px; overflow-x: auto; overflow-y: hidden; border: 1px solid var(--hive-line); border-radius: var(--hive-radius-md); background: var(--hive-bg-layer-1); color: var(--hive-fg); font-family: var(--hive-mono); font-size: 11px; line-height: 1.55; white-space: pre; scrollbar-color: var(--hive-line) transparent; scrollbar-width: thin; }
 .hive-markdown .hive-md-code-block code { padding: 0; border: 0; background: transparent; color: inherit; font: inherit; white-space: pre; }
 .hive-markdown .hive-md-quote { margin: 8px 0; padding: 2px 0 2px 10px; border-left: 2px solid var(--hive-line); color: var(--hive-fg-soft); }
 .hive-markdown .hive-md-link { color: var(--hive-accent); text-decoration: underline; text-underline-offset: 2px; }
@@ -2061,8 +2061,12 @@ dialog.hive-dialog .hive-dialog-body { flex: 1 1 auto; min-height: 0; overflow: 
 .hive-card-run { display: block; margin: 0 0 12px; padding: 0; border: 0; border-radius: 0; background: transparent; overflow: visible; }
 .hive-section-meta { margin: 0 0 6px; padding: 0; overflow-wrap: anywhere; color: var(--hive-fg-soft); font-family: var(--hive-mono); font-size: 11px; line-height: 1.5; }
 .hive-card-run-empty { margin: 0; }
-.hive-card-run-output { max-height: 20lh; margin: 0; padding: 0; overflow: auto; border: 0; background: transparent; font-family: var(--hive-mono); font-size: 12px; line-height: 1.5; }
+.hive-card-run-output { margin: 0; padding: 0; overflow: visible; border: 0; background: transparent; font-family: var(--hive-mono); font-size: 12px; line-height: 1.5; overflow-wrap: anywhere; word-break: break-word; }
 .hive-card-run-foot { display: flex; justify-content: flex-end; gap: 8px; padding: 0; border: 0; }
+.hive-run-files { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin: 0 0 8px; min-width: 0; }
+.hive-run-field-label { flex: 0 0 auto; color: var(--hive-fg-faint); font-size: 11px; font-weight: 600; line-height: 1.5; }
+.hive-run-failure { margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--hive-line-2); }
+.hive-run-failure-text { margin-top: 2px; color: var(--hive-fg-soft); font-size: 12px; line-height: 1.5; overflow-wrap: anywhere; white-space: pre-wrap; }
 `;
 
 const LANE_LABEL_KEYS = Object.freeze({
@@ -2156,6 +2160,19 @@ export const messages = Object.freeze({
     "drawer.removeClaimed": "A claimed task must be released or reopened before it can be deleted.",
     "drawer.rawJson": "raw json",
     "drawer.lastRun": "Last run",
+    "drawer.runningTitle": "Running",
+    "drawer.resultTitle": "Execution result",
+    "drawer.claimedWaiting": "Claimed; waiting for the first heartbeat",
+    "drawer.agent": "Agent {agent}",
+    "drawer.startedAt": "Started {time}",
+    "drawer.elapsed": "Elapsed {duration}",
+    "drawer.lastHeartbeat": "Last heartbeat {time}",
+    "drawer.status": "Status {status}",
+    "drawer.duration": "Duration {duration}",
+    "drawer.commit": "Commit {commit}",
+    "drawer.files": "Files",
+    "drawer.failureReason": "Failure reason",
+    "drawer.outputTail": "Output tail",
     "drawer.noOutput": "(no output)",
     "drawer.scopeTitle": "Work scope",
     "drawer.dependenciesTitle": "Dependency relationships",
@@ -2440,6 +2457,19 @@ export const messages = Object.freeze({
     "drawer.removeClaimed": "已认领的任务必须先释放或重开才能删除。",
     "drawer.rawJson": "原始 JSON",
     "drawer.lastRun": "最近一次执行",
+    "drawer.runningTitle": "正在执行",
+    "drawer.resultTitle": "执行结果",
+    "drawer.claimedWaiting": "已认领，等待首次心跳",
+    "drawer.agent": "智能体 {agent}",
+    "drawer.startedAt": "开始 {time}",
+    "drawer.elapsed": "已运行 {duration}",
+    "drawer.lastHeartbeat": "最后心跳 {time}",
+    "drawer.status": "状态 {status}",
+    "drawer.duration": "耗时 {duration}",
+    "drawer.commit": "提交 {commit}",
+    "drawer.files": "涉及文件",
+    "drawer.failureReason": "失败原因",
+    "drawer.outputTail": "输出尾部",
     "drawer.noOutput": "（无输出）",
     "drawer.scopeTitle": "工作范围",
     "drawer.dependenciesTitle": "依赖关系",
@@ -2742,6 +2772,8 @@ function normalizeLastRun(value) {
     endedAt: asString(value.endedAt),
     status,
     commit: asString(value.commit),
+    lastHeartbeat: asString(value.lastHeartbeat || value.heartbeat || value.lastOutputAt || value.updatedAt),
+    reason: asString(value.reason || value.failureReason || value.error),
     exitCode: typeof value.exitCode === "number" && Number.isFinite(value.exitCode) ? value.exitCode : null,
     // Hive-runner records the worker activation's Session id; a host that can
     // navigate can open that conversation, an older record simply has none.
@@ -5835,9 +5867,12 @@ function renderMarkdownInto(doc, host, source) {
     return { section, content, title, head };
   }
 
-  function buildRunSection(run, actionHost) {
+  function buildRunSection(card, lane, actionHost) {
+    if (lane === "pending") return null;
+    const claimed = lane === "claimed";
+    const run = card.lastRun;
     const part = createSection({
-      title: translate("drawer.lastRun"),
+      title: claimed ? translate("drawer.runningTitle") : translate("drawer.resultTitle"),
       className: "hive-card-run",
     });
     const section = part.section;
@@ -5847,74 +5882,130 @@ function renderMarkdownInto(doc, host, source) {
       else if (actionHost && typeof actionHost.appendChild === "function") actionHost.appendChild(node);
       else section.appendChild(node);
     };
+
     if (!run) {
-      content.appendChild(element(doc, "div", "hive-note hive-card-run-empty", translate("drawer.noRuns")));
-      return section;
-    }
-    const started = formatRunStamp(run.startedAt);
-    const ended = formatRunStamp(run.endedAt);
-    const metaParts = [run.status, run.agent];
-    if (started || ended) metaParts.push(started + (ended ? " → " + ended : ""));
-    if (run.commit) metaParts.push(shortCommit(run.commit));
-    const metaPartsText = metaParts.filter(Boolean).join(" · ");
-    const meta = element(doc, "div", "hive-section-meta", metaPartsText);
-    setAttr(meta, "title", metaPartsText);
-    content.appendChild(meta);
-    // Consensus announcements: the other agents that announced the same paths. Invalid
-    // entries are dropped by normalizeLastRun, duplicates collapse to one name,
-    // and no overlapping writer means no row at all.
-    const writers = [];
-    for (const overlap of run.overlaps) {
-      const agent = asString(overlap.agent);
-      if (agent !== "" && !writers.includes(agent)) writers.push(agent);
-    }
-    if (writers.length > 0) {
-      const overlapsLabel = translate("drawer.runOverlaps");
-      // The zh dictionary copy uses the full-width colon elsewhere in the panel.
-      const separator = /[\u4e00-\u9fff]/.test(overlapsLabel) ? "：" : ": ";
       content.appendChild(
-        element(doc, "div", "hive-section-meta", overlapsLabel + separator + writers.join(", ")),
+        element(
+          doc,
+          "div",
+          "hive-note hive-card-run-empty",
+          claimed ? translate("drawer.claimedWaiting") : translate("drawer.noRuns"),
+        ),
       );
+      if (claimed) return section;
     }
-    const output = element(doc, "div", "hive-card-run-output hive-markdown");
-    const outputText = asString(run.output);
-    if (outputText.trim() === "") {
-      output.appendChild(element(doc, "div", "hive-markdown-empty", translate("drawer.noOutput")));
-    } else {
-      renderMarkdownInto(doc, output, outputText);
-    }
-    content.appendChild(output);
-    const foot = element(doc, "div", "hive-card-run-foot");
-    const copy = element(doc, "button", "hive-btn hive-btn-ghost hive-card-run-copy", translate("drawer.copyOutput"));
-    setAttr(copy, "type", "button");
-    setAttr(copy, "title", translate("drawer.copyOutput"));
-    setAttr(copy, "aria-label", translate("drawer.copyOutput"));
-    copy.addEventListener("click", () => {
-      copyToClipboard(doc, run.output);
-    });
-    if (Array.isArray(actionHost) || actionHost) addAction(copy);
-    else foot.appendChild(copy);
-    // Only render the jump-to-chat control when both halves exist: a recorded
-    // worker Session and a host navigation callback. The status does not matter:
-    // a running card exposes its Session as soon as the worker starts, and the
-    // button must be there while the card is still in progress. No disabled stub.
-    const canOpenChat = asString(run.sessionId) !== "" && typeof openSession === "function";
-    if (canOpenChat) {
-      const chat = element(doc, "button", "hive-btn hive-btn-ghost hive-card-run-open", translate("drawer.openChat"));
-      setAttr(chat, "type", "button");
-      setAttr(chat, "title", translate("drawer.openChat"));
-      setAttr(chat, "aria-label", translate("drawer.openChat"));
-      chat.addEventListener("click", () => {
-        try {
-          openSession(run.sessionId);
-        } catch (error) {
-          reportError(error);
+
+    if (run) {
+      const appendMeta = (text) => {
+        if (!text) return;
+        const meta = element(doc, "div", "hive-section-meta", text);
+        setAttr(meta, "title", text);
+        content.appendChild(meta);
+      };
+      if (claimed) {
+        const started = formatRunStamp(run.startedAt);
+        const heartbeat = formatRunStamp(run.lastHeartbeat);
+        const elapsed = durationBetween(run.startedAt, null);
+        appendMeta(
+          [
+            run.agent ? translate("drawer.agent").replace("{agent}", run.agent) : "",
+            started ? translate("drawer.startedAt").replace("{time}", started) : "",
+            elapsed ? translate("drawer.elapsed").replace("{duration}", elapsed) : "",
+            translate("drawer.lastHeartbeat").replace("{time}", heartbeat || "—"),
+          ]
+            .filter(Boolean)
+            .join(" · "),
+        );
+        if (Array.isArray(card.scope) && card.scope.length > 0) {
+          const files = element(doc, "div", "hive-run-files");
+          files.appendChild(element(doc, "span", "hive-run-field-label", translate("drawer.files")));
+          for (const scope of card.scope) {
+            const path = element(doc, "code", "hive-scope-path", asString(scope));
+            setAttr(path, "title", asString(scope));
+            files.appendChild(path);
+          }
+          content.appendChild(files);
         }
-      });
-      if (Array.isArray(actionHost) || actionHost) addAction(chat);
-      else foot.appendChild(chat);
+      } else {
+        const duration = durationBetween(run.startedAt, run.endedAt);
+        appendMeta(
+          [
+            translate("drawer.status").replace("{status}", laneLabel(run.status || lane)),
+            duration ? translate("drawer.duration").replace("{duration}", duration) : "",
+            run.commit ? translate("drawer.commit").replace("{commit}", shortCommit(run.commit)) : "",
+          ]
+            .filter(Boolean)
+            .join(" · "),
+        );
+      }
+
+      // Consensus announcements: the other agents that announced the same paths.
+      const writers = [];
+      for (const overlap of run.overlaps) {
+        const agent = asString(overlap.agent);
+        if (agent !== "" && !writers.includes(agent)) writers.push(agent);
+      }
+      if (writers.length > 0) {
+        const overlapsLabel = translate("drawer.runOverlaps");
+        const separator = /[\u4e00-\u9fff]/.test(overlapsLabel) ? "：" : ": ";
+        appendMeta(overlapsLabel + separator + writers.join(", "));
+      }
+
+      const outputText = asString(run.output);
+      if (claimed) {
+        content.appendChild(
+          element(doc, "div", "hive-run-field-label", translate("drawer.outputTail")),
+        );
+      }
+      const output = element(doc, "div", "hive-card-run-output hive-markdown");
+      const shownOutput = claimed ? outputText.split("\n").slice(-30).join("\n") : outputText;
+      if (shownOutput.trim() === "") {
+        output.appendChild(element(doc, "div", "hive-markdown-empty", translate("drawer.noOutput")));
+      } else {
+        renderMarkdownInto(doc, output, shownOutput);
+      }
+      content.appendChild(output);
+
+      if (lane === "failed") {
+        const reason = asString(run.reason) || asString(card.reason);
+        if (reason) {
+          const failure = element(doc, "div", "hive-run-failure");
+          failure.appendChild(element(doc, "div", "hive-run-field-label", translate("drawer.failureReason")));
+          failure.appendChild(element(doc, "div", "hive-run-failure-text", reason));
+          content.appendChild(failure);
+        }
+      }
+
+      const foot = element(doc, "div", "hive-card-run-foot");
+      if (outputText.trim() !== "") {
+        const copy = element(doc, "button", "hive-btn hive-btn-ghost hive-card-run-copy", translate("drawer.copyOutput"));
+        setAttr(copy, "type", "button");
+        setAttr(copy, "title", translate("drawer.copyOutput"));
+        setAttr(copy, "aria-label", translate("drawer.copyOutput"));
+        copy.addEventListener("click", () => {
+          copyToClipboard(doc, run.output);
+        });
+        if (Array.isArray(actionHost) || actionHost) addAction(copy);
+        else foot.appendChild(copy);
+      }
+      const canOpenChat = asString(run.sessionId) !== "" && typeof openSession === "function";
+      if (canOpenChat) {
+        const chat = element(doc, "button", "hive-btn hive-btn-ghost hive-card-run-open", translate("drawer.openChat"));
+        setAttr(chat, "type", "button");
+        setAttr(chat, "title", translate("drawer.openChat"));
+        setAttr(chat, "aria-label", translate("drawer.openChat"));
+        chat.addEventListener("click", () => {
+          try {
+            openSession(run.sessionId);
+          } catch (error) {
+            reportError(error);
+          }
+        });
+        if (Array.isArray(actionHost) || actionHost) addAction(chat);
+        else foot.appendChild(chat);
+      }
+      if (!actionHost && foot.children.length > 0) section.appendChild(foot);
     }
-    if (!actionHost) section.appendChild(foot);
     return section;
   }
 
@@ -6122,7 +6213,8 @@ function renderMarkdownInto(doc, host, source) {
     renderDependencies(card, body);
     renderExperience(card, body);
     const runActions = [];
-    body.appendChild(buildRunSection(card.lastRun, runActions));
+    const runSection = buildRunSection(card, lane, runActions);
+    if (runSection) body.appendChild(runSection);
     dialog.appendChild(body);
 
     const actions = actionsForState(lane, lastModel ? lastModel.writable : false);
@@ -6749,6 +6841,19 @@ function renderMarkdownInto(doc, host, source) {
   function durationLabel(count, singularKey, pluralKey) {
     const key = count === 1 ? singularKey : pluralKey;
     return translate(key).replace("{count}", String(count));
+  }
+
+  function durationBetween(start, end) {
+    const from = parseDate(start);
+    if (!from) return "";
+    const to = parseDate(end) || new Date();
+    const seconds = Math.max(0, Math.floor((to.getTime() - from.getTime()) / 1000));
+    if (seconds < 60) return translate("stats.duration.justNow");
+    const minutes = Math.floor(seconds / 60);
+    if (minutes < 60) return durationLabel(minutes, "stats.duration.minute", "stats.duration.minutes");
+    const hours = Math.floor(minutes / 60);
+    if (hours < 24) return durationLabel(hours, "stats.duration.hour", "stats.duration.hours");
+    return durationLabel(Math.floor(hours / 24), "stats.duration.day", "stats.duration.days");
   }
 
   function elapsedLabel(createdAt) {

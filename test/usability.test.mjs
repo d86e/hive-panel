@@ -1740,11 +1740,8 @@ test("card details open in a centered modal and close with Esc, mask or focus re
     assert.ok(subline.includes(expected), "card subline is missing " + expected);
   }
   assert.equal(subline.includes("/tmp/hive-usability"), false, "the subline never repeats the repo path");
-  const runSection = byClass(harness.root, "hive-card-run")[0];
-  assert.ok(runSection, "the card modal shows the last-run section");
+  assert.equal(byClass(harness.root, "hive-card-run").length, 0, "pending cards do not render an execution section");
   assert.equal(byClass(harness.root, "hive-card-json").length, 0, "the raw JSON block is gone");
-  assert.ok(collectText(runSection).includes("Last run"), "the last-run heading is rendered");
-  assert.ok(collectText(runSection).includes("No runs yet"), "a card without a record shows the empty line");
   const actionButtons = buttons(dialog).filter((button) => button.className.includes("hive-btn"));
   assert.ok(actionButtons.some((button) => button.textContent === "claim"));
   assert.ok(actionButtons.some((button) => button.className.includes("hive-btn-danger")));
@@ -1783,6 +1780,7 @@ test("a card with a last run shows status, agent, times, short commit and the ou
     },
   };
   const snapshot = createSnapshot();
+  snapshot.tasks[0].state = "done";
   snapshot.tasks[0].lastRun = {
     cardId: "t-1",
     agent: "dsh",
@@ -1799,14 +1797,17 @@ test("a card with a last run shows status, agent, times, short commit and the ou
   });
   await settle();
 
-  byClass(harness.root, "hive-card")[0].dispatch("click");
+  byClass(harness.root, "hive-card")
+    .find((card) => collectText(card).includes("First task"))
+    .dispatch("click");
   await settle();
   const section = byClass(harness.root, "hive-card-run")[0];
   assert.ok(section, "the last-run section renders");
   const text = collectText(section);
-  for (const expected of ["Last run", "done", "dsh", "2026-12-04", "abcdef1", "line one", "line two"]) {
-    assert.ok(text.includes(expected), "last-run section is missing " + expected);
+  for (const expected of ["Execution result", "done", "abcdef1", "line one", "line two"]) {
+    assert.ok(text.includes(expected), "execution section is missing " + expected);
   }
+  assert.equal(text.includes("Last run"), false);
   assert.equal(text.includes("abcdef1234567890"), false, "the commit is shortened");
   assert.equal(text.includes("No runs yet"), false, "a recorded run hides the empty line");
   assert.equal(byClass(section, "hive-card-run-output")[0].textContent, "line one\nline two");
@@ -1824,6 +1825,7 @@ test("a recorded worker Session opens the agent chat through the host callback",
   const harness = createHarness();
   const opened = [];
   const snapshot = createSnapshot();
+  snapshot.tasks[0].state = "done";
   snapshot.tasks[0].lastRun = {
     cardId: "t-1",
     agent: "dsh",
@@ -1843,7 +1845,9 @@ test("a recorded worker Session opens the agent chat through the host callback",
   });
   await settle();
 
-  byClass(harness.root, "hive-card")[0].dispatch("click");
+  byClass(harness.root, "hive-card")
+    .find((card) => collectText(card).includes("First task"))
+    .dispatch("click");
   await settle();
   const section = byClass(harness.root, "hive-card-run")[0];
   const chat = buttonByText(harness.root, "Open agent chat");
@@ -1862,6 +1866,7 @@ test("the Open agent chat button is absent when the host callback or the Session
   // A host without the navigation callback: the record alone is not enough.
   const withoutHost = createHarness();
   const sessionSnapshot = createSnapshot();
+  sessionSnapshot.tasks[0].state = "done";
   sessionSnapshot.tasks[0].lastRun = {
     cardId: "t-1",
     agent: "dsh",
@@ -1874,7 +1879,9 @@ test("the Open agent chat button is absent when the host callback or the Session
     intervalMs: 60000,
   });
   await settle();
-  byClass(withoutHost.root, "hive-card")[0].dispatch("click");
+  byClass(withoutHost.root, "hive-card")
+    .find((card) => collectText(card).includes("First task"))
+    .dispatch("click");
   await settle();
   assert.equal(
     buttonByText(byClass(withoutHost.root, "hive-card-run")[0], "Open agent chat"),
@@ -1886,6 +1893,7 @@ test("the Open agent chat button is absent when the host callback or the Session
   // A callback without a recorded Session: there is no conversation to open.
   const withoutSession = createHarness();
   const plainSnapshot = createSnapshot();
+  plainSnapshot.tasks[0].state = "done";
   plainSnapshot.tasks[0].lastRun = {
     cardId: "t-1",
     agent: "dsh",
@@ -1901,7 +1909,9 @@ test("the Open agent chat button is absent when the host callback or the Session
     },
   });
   await settle();
-  byClass(withoutSession.root, "hive-card")[0].dispatch("click");
+  byClass(withoutSession.root, "hive-card")
+    .find((card) => collectText(card).includes("First task"))
+    .dispatch("click");
   await settle();
   const section = byClass(withoutSession.root, "hive-card-run")[0];
   assert.equal(buttonByText(withoutSession.root, "Open agent chat"), undefined, "a record without a Session id gets no chat button");
@@ -1913,6 +1923,7 @@ test("a running card with a worker Session shows the Open agent chat button", as
   const harness = createHarness();
   const opened = [];
   const snapshot = createSnapshot();
+  snapshot.tasks[0].state = "claimed";
   snapshot.tasks[0].lastRun = {
     cardId: "t-1",
     agent: "dsh",
@@ -1931,10 +1942,12 @@ test("a running card with a worker Session shows the Open agent chat button", as
   });
   await settle();
 
-  byClass(harness.root, "hive-card")[0].dispatch("click");
+  byClass(harness.root, "hive-card")
+    .find((card) => collectText(card).includes("First task"))
+    .dispatch("click");
   await settle();
   const section = byClass(harness.root, "hive-card-run")[0];
-  assert.ok(collectText(section).includes("running"), "the record is rendered as in progress");
+  assert.ok(collectText(section).includes("Running"), "the record is rendered as in progress");
   const chat = buttonByText(harness.root, "Open agent chat");
   assert.ok(chat, "a running record with a Session id and a host callback shows the chat button");
   chat.dispatch("click");
@@ -1945,6 +1958,7 @@ test("a running card with a worker Session shows the Open agent chat button", as
 test("a last run with overlapping writers shows one Also writing row", async () => {
   const harness = createHarness();
   const snapshot = createSnapshot();
+  snapshot.tasks[0].state = "done";
   snapshot.tasks[0].lastRun = {
     cardId: "t-1",
     agent: "dsh",
@@ -1963,7 +1977,9 @@ test("a last run with overlapping writers shows one Also writing row", async () 
   });
   await settle();
 
-  byClass(harness.root, "hive-card")[0].dispatch("click");
+  byClass(harness.root, "hive-card")
+    .find((card) => collectText(card).includes("First task"))
+    .dispatch("click");
   await settle();
   const section = byClass(harness.root, "hive-card-run")[0];
   assert.ok(section, "the last-run section renders");
@@ -1974,13 +1990,16 @@ test("a last run with overlapping writers shows one Also writing row", async () 
 
   const quiet = createHarness();
   const quietSnapshot = createSnapshot();
+  quietSnapshot.tasks[0].state = "done";
   quietSnapshot.tasks[0].lastRun = { cardId: "t-1", agent: "dsh", status: "done", output: "" };
   const second = mount(quiet.root, {
     fetch: snapshotFetch(quietSnapshot, async () => response({ ok: true, stdout: "", stderr: "" })),
     intervalMs: 60000,
   });
   await settle();
-  byClass(quiet.root, "hive-card")[0].dispatch("click");
+  byClass(quiet.root, "hive-card")
+    .find((card) => collectText(card).includes("First task"))
+    .dispatch("click");
   await settle();
   const quietSection = byClass(quiet.root, "hive-card-run")[0];
   assert.equal(collectText(quietSection).includes("Also writing"), false, "no overlapping writer means no row");
@@ -1991,13 +2010,16 @@ test("shared experience sits beside the run and folds after three summaries", as
   async function openExperience(experience) {
     const harness = createHarness();
     const snapshot = createSnapshot();
+    snapshot.tasks[0].state = "done";
     snapshot.tasks[0].experience = experience;
     const panel = mount(harness.root, {
       fetch: snapshotFetch(snapshot, async () => response({ ok: true, stdout: "", stderr: "" })),
       intervalMs: 60000,
     });
     await settle();
-    byClass(harness.root, "hive-card")[0].dispatch("click");
+    byClass(harness.root, "hive-card")
+      .find((card) => collectText(card).includes("First task"))
+      .dispatch("click");
     await settle();
     return { panel, root: harness.root };
   }
@@ -2242,9 +2264,10 @@ test("all dialogs share one close button", async () => {
   panel.destroy();
 });
 
-test("long run output scrolls inside the body and keeps run actions in the fixed footer", async () => {
+test("run output grows with the dialog scroll and long lines wrap", async () => {
   const harness = createHarness();
   const snapshot = createSnapshot();
+  snapshot.tasks[0].state = "done";
   snapshot.tasks[0].lastRun = {
     cardId: "t-1",
     agent: "dsh",
@@ -2256,7 +2279,9 @@ test("long run output scrolls inside the body and keeps run actions in the fixed
     intervalMs: 60000,
   });
   await settle();
-  byClass(harness.root, "hive-card")[0].dispatch("click");
+  byClass(harness.root, "hive-card")
+    .find((card) => collectText(card).includes("First task"))
+    .dispatch("click");
   await settle();
 
   const dialog = byClass(harness.root, "hive-card-dialog")[0];
@@ -2269,11 +2294,17 @@ test("long run output scrolls inside the body and keeps run actions in the fixed
   assert.ok(byClass(body, "hive-card-run-output")[0], "the output stays inside the scrolling body");
   assert.equal(footer.children.some((child) => child.className.includes("hive-card-run-copy")), true);
   assert.ok(byClass(dialog, "hive-card-run-output")[0].className.includes("hive-card-run-output"));
+  assert.ok(collectText(output).includes("line 120"), "all output lines are in the DOM");
 
   const style = harness.doc.querySelector("style[data-hive-panel-overlays]");
   assert.ok(style.textContent.includes(".hive-card-run-output"));
-  assert.ok(style.textContent.includes("max-height: 20lh"));
-  assert.ok(style.textContent.includes("overflow: auto"));
+  assert.equal(style.textContent.includes("max-height: 20lh"), false, "the output has no nested vertical cap");
+  assert.equal(style.textContent.includes(".hive-card-run-output { max-height"), false);
+  assert.ok(style.textContent.includes("overflow-wrap: anywhere"));
+  assert.ok(style.textContent.includes("word-break: break-word"));
+  assert.ok(style.textContent.includes(".hive-md-code-block"));
+  assert.ok(style.textContent.includes("overflow-x: auto"));
+  assert.match(style.textContent, /dialog\.hive-dialog \.hive-dialog-body \{[^}]*overflow: auto/);
   panel.destroy();
 });
 
@@ -2652,6 +2683,7 @@ test("supervisor health prefers the top-level tick over a stale repo check", asy
 test("last-run markdown renders safe readable blocks", async () => {
   const harness = createHarness();
   const snapshot = createSnapshot();
+  snapshot.tasks[0].state = "done";
   snapshot.tasks[0].lastRun = {
     cardId: "t-1",
     agent: "dsh",
@@ -2680,7 +2712,9 @@ test("last-run markdown renders safe readable blocks", async () => {
     intervalMs: 60000,
   });
   await settle();
-  byClass(harness.root, "hive-card")[0].dispatch("click");
+  byClass(harness.root, "hive-card")
+    .find((card) => collectText(card).includes("First task"))
+    .dispatch("click");
   await settle();
   const markdown = byClass(harness.root, "hive-markdown")[0];
   const tags = (root, tag) => {
@@ -2716,13 +2750,16 @@ test("last-run markdown renders safe readable blocks", async () => {
 
   const empty = createHarness();
   const emptySnapshot = createSnapshot();
+  emptySnapshot.tasks[0].state = "done";
   emptySnapshot.tasks[0].lastRun = { cardId: "t-1", agent: "dsh", status: "done", output: "" };
   const emptyPanel = mount(empty.root, {
     fetch: snapshotFetch(emptySnapshot, async () => response({ ok: true, stdout: "", stderr: "" })),
     intervalMs: 60000,
   });
   await settle();
-  byClass(empty.root, "hive-card")[0].dispatch("click");
+  byClass(empty.root, "hive-card")
+    .find((card) => collectText(card).includes("First task"))
+    .dispatch("click");
   await settle();
   assert.equal(collectText(byClass(empty.root, "hive-markdown")[0]), "(no output)");
   panel.destroy();
@@ -2882,7 +2919,7 @@ test("dialog sections share one heading, hint, surface and fold interaction", as
   const snapshot = createSnapshot();
   snapshot.tasks = [
     { id: "t-0", title: "Root", state: "done", role: "coder", owner: "", scope: [], after: [], reason: "" },
-    { id: "t-1", title: "First task", state: "pending", role: "coder", owner: "", scope: ["src/a.js"], after: ["t-0"], reason: "" },
+    { id: "t-1", title: "First task", state: "done", role: "coder", owner: "", scope: ["src/a.js"], after: ["t-0"], reason: "" },
     { id: "t-2", title: "Second task", state: "claimed", role: "tester", owner: "w1", scope: [], after: ["t-1"], reason: "" },
   ];
   const panel = mount(harness.root, {
@@ -2944,4 +2981,74 @@ test("a one-way dependency has a distinct title and no duplicate row heading", a
   assert.equal(collectText(deps).includes("Required by"), false);
   assert.equal(collectText(deps).includes("Dependencies |"), false);
   panel.destroy();
+});
+
+test("the execution section follows pending, claimed, done and failed state", async () => {
+  async function openWith(tasks, title) {
+    const harness = createHarness();
+    const snapshot = createSnapshot();
+    snapshot.tasks = tasks;
+    const panel = mount(harness.root, {
+      fetch: snapshotFetch(snapshot, async () => response({ ok: true, stdout: "", stderr: "" })),
+      intervalMs: 60000,
+    });
+    await settle();
+    byClass(harness.root, "hive-card").find((card) => collectText(card).includes(title)).dispatch("click");
+    await settle();
+    return { panel, root: harness.root };
+  }
+
+  const pending = await openWith([
+    { id: "t-1", title: "Pending task", state: "pending", role: "coder", owner: "", scope: [], after: [], reason: "" },
+  ], "Pending task");
+  assert.equal(byClass(pending.root, "hive-card-run").length, 0);
+  pending.panel.destroy();
+
+  const claimed = await openWith([
+    { id: "t-1", title: "Claimed task", state: "claimed", role: "coder", owner: "w1", scope: [], after: [], reason: "" },
+  ], "Claimed task");
+  let section = byClass(claimed.root, "hive-card-run")[0];
+  assert.ok(section);
+  assert.equal(byClass(section, "hive-section-title")[0].textContent, "Running");
+  assert.ok(collectText(section).includes("Claimed; waiting for the first heartbeat"));
+  claimed.panel.destroy();
+
+  const done = await openWith([
+    {
+      id: "t-1",
+      title: "Done task",
+      state: "done",
+      role: "coder",
+      owner: "",
+      scope: [],
+      after: [],
+      reason: "",
+      lastRun: { agent: "dsh", status: "done", startedAt: "2026-12-04T01:00:00.000Z", endedAt: "2026-12-04T01:05:00.000Z", commit: "abcdef1234567890", output: "finished" },
+    },
+  ], "Done task");
+  section = byClass(done.root, "hive-card-run")[0];
+  assert.equal(byClass(section, "hive-section-title")[0].textContent, "Execution result");
+  assert.ok(collectText(section).includes("Status done"));
+  assert.ok(collectText(section).includes("Commit abcdef1"));
+  assert.ok(collectText(section).includes("finished"));
+  done.panel.destroy();
+
+  const failed = await openWith([
+    {
+      id: "t-1",
+      title: "Failed task",
+      state: "failed",
+      role: "coder",
+      owner: "",
+      scope: [],
+      after: [],
+      reason: "tests failed",
+      lastRun: { agent: "dsh", status: "failed", output: "boom" },
+    },
+  ], "Failed task");
+  section = byClass(failed.root, "hive-card-run")[0];
+  assert.equal(byClass(section, "hive-section-title")[0].textContent, "Execution result");
+  assert.ok(collectText(section).includes("Failure reason"));
+  assert.ok(collectText(section).includes("tests failed"));
+  failed.panel.destroy();
 });

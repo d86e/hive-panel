@@ -1094,7 +1094,7 @@ dialog.hive-dialog {
 dialog.hive-dialog .hive-dialog-head,
 dialog.hive-dialog .hive-dialog-foot { flex: 0 0 auto; }
 dialog.hive-dialog .hive-dialog-body { flex: 1 1 auto; min-height: 0; overflow: auto; }
-.hive-card-run-output { max-height: 20lh; overflow: auto; }
+.hive-card-run-output { overflow: visible; overflow-wrap: anywhere; word-break: break-word; }
 .hive-card-actions { flex-wrap: wrap; justify-content: flex-end; }
 
 /* Virtual lanes: fixed 26px cards, 2px gaps, 28px stride. */
@@ -1163,7 +1163,7 @@ dialog.hive-dialog .hive-dialog-body { flex: 1 1 auto; min-height: 0; overflow: 
 .hive-markdown .hive-md-list { margin: 0 0 8px; padding-left: 20px; }
 .hive-markdown .hive-md-list li { margin: 2px 0; }
 .hive-markdown .hive-md-code-inline { padding: 1px 4px; border: 1px solid var(--hive-line-2); border-radius: var(--hive-radius-sm); background: var(--hive-bg-layer-1); color: var(--hive-fg); font-family: var(--hive-mono); font-size: 11px; }
-.hive-markdown .hive-md-code-block { max-width: 100%; margin: 8px 0; padding: 10px; overflow-x: auto; border: 1px solid var(--hive-line); border-radius: var(--hive-radius-md); background: var(--hive-bg-layer-1); color: var(--hive-fg); font-family: var(--hive-mono); font-size: 11px; line-height: 1.55; white-space: pre; scrollbar-color: var(--hive-line) transparent; scrollbar-width: thin; }
+.hive-markdown .hive-md-code-block { max-width: 100%; margin: 8px 0; padding: 10px; overflow-x: auto; overflow-y: hidden; border: 1px solid var(--hive-line); border-radius: var(--hive-radius-md); background: var(--hive-bg-layer-1); color: var(--hive-fg); font-family: var(--hive-mono); font-size: 11px; line-height: 1.55; white-space: pre; scrollbar-color: var(--hive-line) transparent; scrollbar-width: thin; }
 .hive-markdown .hive-md-code-block code { padding: 0; border: 0; background: transparent; color: inherit; font: inherit; white-space: pre; }
 .hive-markdown .hive-md-quote { margin: 8px 0; padding: 2px 0 2px 10px; border-left: 2px solid var(--hive-line); color: var(--hive-fg-soft); }
 .hive-markdown .hive-md-link { color: var(--hive-accent); text-decoration: underline; text-underline-offset: 2px; }
@@ -1234,6 +1234,11 @@ dialog.hive-dialog .hive-dialog-body { flex: 1 1 auto; min-height: 0; overflow: 
 .hive-card-run { display: block; margin: 0 0 12px; padding: 0; border: 0; border-radius: 0; background: transparent; overflow: visible; }
 .hive-section-meta { margin: 0 0 6px; padding: 0; overflow-wrap: anywhere; color: var(--hive-fg-soft); font-family: var(--hive-mono); font-size: 11px; line-height: 1.5; }
 .hive-card-run-empty { margin: 0; }
-.hive-card-run-output { max-height: 20lh; margin: 0; padding: 0; overflow: auto; border: 0; background: transparent; font-family: var(--hive-mono); font-size: 12px; line-height: 1.5; }
+.hive-card-run-output { margin: 0; padding: 0; overflow: visible; border: 0; background: transparent; font-family: var(--hive-mono); font-size: 12px; line-height: 1.5; overflow-wrap: anywhere; word-break: break-word; }
 .hive-card-run-foot { display: flex; justify-content: flex-end; gap: 8px; padding: 0; border: 0; }
+
+.hive-run-files { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin: 0 0 8px; min-width: 0; }
+.hive-run-field-label { flex: 0 0 auto; color: var(--hive-fg-faint); font-size: 11px; font-weight: 600; line-height: 1.5; }
+.hive-run-failure { margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--hive-line-2); }
+.hive-run-failure-text { margin-top: 2px; color: var(--hive-fg-soft); font-size: 12px; line-height: 1.5; overflow-wrap: anywhere; white-space: pre-wrap; }
 

@@ -229,8 +229,12 @@ test("a locale subscription re-renders the whole panel and its drawer", async ()
   const locale = createLocale();
   const doc = createDocument();
   const root = doc.createElement("div");
+  const snapshot = {
+    ...SNAPSHOT,
+    tasks: SNAPSHOT.tasks.map((task) => (task.id === "t-1" ? { ...task, state: "done" } : task)),
+  };
   const panel = mount(root, {
-    fetch: okFetch(SNAPSHOT),
+    fetch: okFetch(snapshot),
     intervalMs: 60000,
     t: locale.t,
     subscribeLocale: locale.subscribeLocale,
@@ -249,12 +253,12 @@ test("a locale subscription re-renders the whole panel and its drawer", async ()
   assert.ok(card, "a card should render");
   assert.equal(typeof card.listeners.get("click")?.[0], "function");
   card.listeners.get("click")[0]();
-  assert.ok(collectText(root).includes("最近一次执行"), "drawer copy switches to zh");
+  assert.ok(collectText(root).includes("执行结果"), "drawer copy switches to zh");
   assert.ok(collectText(root).includes("还没有执行记录"), "a card without a run shows the zh empty line");
 
   locale.set("en");
   const back = collectText(root);
-  assert.ok(back.includes("Last run"), "open drawer follows the locale back to en");
+  assert.ok(back.includes("Execution result"), "open drawer follows the locale back to en");
   assert.ok(back.includes("No runs yet"), "a card without a run shows the en empty line");
   const close = findClass(root, "hive-dialog-close");
   assert.ok(close, "card modal has a close button");
@@ -291,7 +295,7 @@ test("the last-run overlaps and lessons rows follow the locale", async () => {
       {
         id: "t-1",
         title: "First card",
-        state: "pending",
+        state: "done",
         role: "coder",
         experience: {
           read: { count: 2, items: [{ scope: "docs/a.md", text: "Use A" }] },
