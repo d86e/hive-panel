@@ -3434,3 +3434,65 @@ test("a task detail dialog is a single reused instance", async () => {
   assert.equal(byClass(harness.root, "hive-card-dialog").length, 0, "closing removes the node");
   panel.destroy();
 });
+
+function wheelEvent(deltaY, deltaMode = 0) {
+  const event = { deltaY, deltaMode, defaultPrevented: false };
+  event.preventDefault = () => { event.defaultPrevented = true; };
+  return event;
+}
+
+test("lane and event wheels only consume scrolling they can perform", async () => {
+  const harness = createHarness();
+  const panel = mount(harness.root, {
+    fetch: snapshotFetch(createSnapshot(), async () => response({ ok: true, stdout: "", stderr: "" })),
+    intervalMs: 60000,
+  });
+  await settle();
+  const lane = byClass(harness.root, "hive-lane-pending")[0];
+  const list = byClass(lane, "hive-lane-cards")[0];
+  list.clientHeight = 200;
+  list.scrollHeight = 1000;
+  list.scrollTop = 100;
+  let event = wheelEvent(100);
+  list.dispatch("wheel", event);
+  assert.equal(event.defaultPrevented, true);
+  assert.equal(list.scrollTop, 200, "an overflowing list scrolls itself");
+
+  list.scrollTop = 800;
+  event = wheelEvent(100);
+  list.dispatch("wheel", event);
+  assert.equal(event.defaultPrevented, false, "the bottom edge lets the wheel bubble to the window");
+  assert.equal(list.scrollTop, 800);
+
+  list.scrollTop = 0;
+  event = wheelEvent(-100);
+  list.dispatch("wheel", event);
+  assert.equal(event.defaultPrevented, false, "the top edge lets the wheel bubble to the window");
+
+  list.clientHeight = 1000;
+  list.scrollHeight = 1000;
+  event = wheelEvent(100);
+  list.dispatch("wheel", event);
+  assert.equal(event.defaultPrevented, false, "a list without a scrollbar never consumes the wheel");
+
+  const claimedList = byClass(byClass(harness.root, "hive-lane-claimed")[0], "hive-lane-cards")[0];
+  claimedList.clientHeight = 200;
+  claimedList.scrollHeight = 1000;
+  claimedList.scrollTop = 0;
+  event = wheelEvent(-100);
+  claimedList.dispatch("wheel", event);
+  assert.equal(event.defaultPrevented, false, "other lanes keep the same edge behavior");
+
+  const events = byClass(harness.root, "hive-event-list")[0];
+  events.clientHeight = 100;
+  events.scrollHeight = 500;
+  events.scrollTop = 100;
+  event = wheelEvent(80);
+  events.dispatch("wheel", event);
+  assert.equal(event.defaultPrevented, true, "the event list scrolls itself");
+  events.scrollTop = 400;
+  event = wheelEvent(80);
+  events.dispatch("wheel", event);
+  assert.equal(event.defaultPrevented, false, "the event list also bubbles at its edge");
+  panel.destroy();
+});

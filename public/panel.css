@@ -1251,7 +1251,7 @@ dialog.hive-dialog .hive-dialog-body { flex: 1 1 auto; min-height: 0; overflow: 
 .hive-lanes { flex: 1 1 auto; align-items: stretch; min-height: 0; }
 .hive-lane { display: flex; flex-direction: column; min-height: 0; overflow: hidden; }
 .hive-lane-head { flex: 0 0 auto; }
-.hive-lane-cards { flex: 1 1 auto; min-height: 0; max-height: none; overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; }
+.hive-lane-cards { flex: 1 1 auto; min-height: 0; max-height: none; overflow-x: hidden; overflow-y: auto; }
 .hive-skeleton { flex: 1 1 auto; min-height: 0; }
 @media (max-width: 920px) {
   .hive-viewport { height: auto; min-height: 100dvh; overflow: auto; }

@@ -2078,7 +2078,7 @@ dialog.hive-dialog .hive-dialog-body { flex: 1 1 auto; min-height: 0; overflow: 
 .hive-lanes { flex: 1 1 auto; align-items: stretch; min-height: 0; }
 .hive-lane { display: flex; flex-direction: column; min-height: 0; overflow: hidden; }
 .hive-lane-head { flex: 0 0 auto; }
-.hive-lane-cards { flex: 1 1 auto; min-height: 0; max-height: none; overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; }
+.hive-lane-cards { flex: 1 1 auto; min-height: 0; max-height: none; overflow-x: hidden; overflow-y: auto; }
 .hive-skeleton { flex: 1 1 auto; min-height: 0; }
 @media (max-width: 920px) {
   .hive-viewport { height: auto; min-height: 100dvh; overflow: auto; }
@@ -4245,6 +4245,7 @@ export function mount(root, options = {}) {
     eventsExpanded = !eventsExpanded;
     if (lastModel) renderEvents(lastModel);
   });
+  bindScrollWheel(eventsList);
 
   frame.appendChild(bar);
   frame.appendChild(freezeSlot);
@@ -7233,6 +7234,25 @@ function renderMarkdownInto(doc, host, source) {
   const LANE_DATA_LIMIT = 5000;
   const LANE_PAGE_SIZE = 200;
 
+  function bindScrollWheel(node, afterScroll) {
+    if (!node || typeof node.addEventListener !== "function") return;
+    node.addEventListener("wheel", (event) => {
+      if (!event) return;
+      const rawDelta = Number(event.deltaY) || 0;
+      if (rawDelta === 0) return;
+      const delta = event.deltaMode === 1 ? rawDelta * 16 : event.deltaMode === 2 ? rawDelta * (Number(node.clientHeight) || 400) : rawDelta;
+      const max = (Number(node.scrollHeight) || 0) - (Number(node.clientHeight) || 0);
+      if (max <= 1) return;
+      const top = Number(node.scrollTop) || 0;
+      const atTop = top <= 0;
+      const atBottom = top >= max - 1;
+      if ((delta < 0 && atTop) || (delta > 0 && atBottom)) return;
+      if (typeof event.preventDefault === "function") event.preventDefault();
+      node.scrollTop = Math.max(0, Math.min(max, top + delta));
+      if (typeof afterScroll === "function") afterScroll();
+    }, { passive: false });
+  }
+
   function createLaneState(lane) {
     const column = element(doc, "section", "hive-lane hive-lane-" + lane);
     const head = element(doc, "div", "hive-lane-head");
@@ -7268,6 +7288,10 @@ function renderMarkdownInto(doc, host, source) {
     const loadingRow = element(doc, "div", "hive-lane-loading is-hidden", translate("board.loading"));
     list.appendChild(loadingRow);
     list.addEventListener("scroll", () => {
+      renderLaneVirtual(state);
+      maybeLoadNextPage(state);
+    });
+    bindScrollWheel(list, () => {
       renderLaneVirtual(state);
       maybeLoadNextPage(state);
     });
