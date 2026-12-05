@@ -1,5 +1,17 @@
 # Changelog
 
+## [1.0.20] - 2026-12-05
+
+### Fixed
+
+- An expanded event row stays in the normal document flow: the detail no longer
+  disappears or overlaps the next row, rows keep a variable height, and the scroll
+  position is preserved when the list refreshes.
+
+### Tests
+
+- All panel tests pass, including expanded-row flow, variable heights and the
+  preserved scroll anchor.
 ## [1.0.19] - 2026-12-05
 
 ### Fixed
