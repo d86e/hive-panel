@@ -1,5 +1,11 @@
 # Changelog
 
+## [1.0.28] - 2026-12-06
+
+### Tests
+
+- Added the settings regression: editing a role limit never autosaves and only the
+  explicit save submits the changed rows.
 ## [1.0.27] - 2026-12-06
 
 ### Fixed
