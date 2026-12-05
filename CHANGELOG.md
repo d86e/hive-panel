@@ -13,6 +13,10 @@
 
 - 89 tests pass, including the long-task heartbeat and the scope meta.
 
+### Published
+
+- npm: `@d86e/hive-panel@1.0.7` on 2026-12-05.
+
 ## [1.0.6] - 2026-12-05
 
 ### Changed
