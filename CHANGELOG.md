@@ -12,6 +12,10 @@
 
 - 122 tests pass, including the viewport-sized window, the bottom-of-list reach and
   the recompute-on-data-change path.
+### Published
+
+- npm: `@d86e/hive-panel@1.0.23` on 2026-12-05.
+
 ## [1.0.22] - 2026-12-05
 
 ### Added
