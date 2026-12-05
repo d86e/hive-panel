@@ -1,5 +1,17 @@
 # Changelog
 
+## [1.0.18] - 2026-12-05
+
+### Changed
+
+- The events drawer is a taller fixed-height strip (400px / 45vh) so at least twelve
+  rows stay visible, and a refresh preserves the scroll anchor and expanded rows
+  instead of jumping to the top.
+
+### Tests
+
+- 118 tests pass; the event-strip CSS assertion parses the stylesheet instead of
+  matching one exact formatting string.
 ## [1.0.17] - 2026-12-05
 
 ### Changed
