@@ -11,6 +11,10 @@
 
 - 90 tests pass, including the prefix stripping and the full-title detail.
 
+### Published
+
+- npm: `@d86e/hive-panel@1.0.8` on 2026-12-05.
+
 ## [1.0.7] - 2026-12-05
 
 ### Fixed
