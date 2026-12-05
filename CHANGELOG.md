@@ -1,5 +1,16 @@
 # Changelog
 
+## [1.0.21] - 2026-12-05
+
+### Changed
+
+- Event details render as human fields (kind, task, actor, time and the relevant
+  payload entries) instead of a raw JSON block; unknown payload keys still appear as
+  labelled rows.
+
+### Tests
+
+- All panel tests pass, including the human event-detail fields.
 ## [1.0.20] - 2026-12-05
 
 ### Fixed
