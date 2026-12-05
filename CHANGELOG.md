@@ -1,5 +1,21 @@
 # Changelog
 
+## [1.0.26] - 2026-12-06
+
+### Added
+
+- The panel reports a queen exit (`queen.exited`) so the board announces when queen
+  mode is switched off.
+
+### Fixed
+
+- Removed the duplicate supervisor pause action next to the status text: the single
+  toggle is the only control, so the host emits no extra button definitions.
+
+### Tests
+
+- 138 tests pass, including the queen-exit announcement and the single-toggle
+  assertion.
 ## [1.0.25] - 2026-12-06
 
 ### Fixed
