@@ -2297,13 +2297,6 @@ export const messages = Object.freeze({
     "events.details": "Details",
     "events.actor.queen": "Queen",
     "events.actor.supervisor": "Supervisor",
-    "events.role.coder": "Coder agent",
-    "events.role.tester": "Tester agent",
-    "events.role.reviewer": "Reviewer agent",
-    "events.role.architect": "Architect agent",
-    "events.role.worker": "Executor agent",
-    "events.role.service": "Service agent",
-    "events.actor.role": "Agent",
     "events.unknown": "Other event: {kind}",
     "events.say.task_add": "created task \"{title}\"",
     "events.say.task_claim": "claimed task \"{title}\"",
@@ -2646,13 +2639,6 @@ export const messages = Object.freeze({
     "events.details": "详情",
     "events.actor.queen": "女王",
     "events.actor.supervisor": "监督器",
-    "events.role.coder": "编码智能体",
-    "events.role.tester": "测试智能体",
-    "events.role.reviewer": "评审智能体",
-    "events.role.architect": "架构智能体",
-    "events.role.worker": "执行智能体",
-    "events.role.service": "服务智能体",
-    "events.actor.role": "智能体",
     "events.unknown": "其它事件：{kind}",
     "events.say.task_add": "创建了任务《{title}》",
     "events.say.task_claim": "认领了任务《{title}》",
@@ -7894,25 +7880,13 @@ function renderMarkdownInto(doc, host, source) {
     return task && task.title ? task.title : id;
   }
 
-  function eventRoleName(role) {
-    const name = asString(role);
-    const key = "events.role." + name;
-    const translated = translate(key);
-    if (translated !== key) return translated;
-    return translate("events.actor.role");
-  }
-
   function eventActor(event) {
     const actor = asString(event.actor || (event.raw && event.raw.actor));
     if (!actor) return "—";
     if (actor === "queen") return translate("events.actor.queen");
     if (actor === "supervisor") return translate("events.actor.supervisor");
-    if (actor === "worker") return eventRoleName("worker");
     const worker = /^worker:(.+)$/.exec(actor);
-    if (worker) return eventRoleName(worker[1]);
-    if (["coder", "tester", "reviewer", "architect", "service"].includes(actor)) {
-      return eventRoleName(actor);
-    }
+    if (worker) return worker[1];
     return actor;
   }
 

@@ -3741,10 +3741,10 @@ test("events are rendered as human sentences with collapsed raw details", async 
   panel.destroy();
 });
 
-test("event actors and roles are localised without internal names", async () => {
+test("event actors render roles verbatim and translate system components", async () => {
   function actorsSnapshot() {
     const snapshot = createSnapshot();
-    const actors = ["queen", "supervisor", "worker:coder", "worker:tester", "worker:reviewer", "worker:architect", "worker", "service", "worker:qa", "dsh"];
+    const actors = ["queen", "supervisor", "worker:coder", "worker:custom-role", "dsh", "worker"];
     snapshot.events = actors.map((actor, index) => ({
       ts: new Date(Date.UTC(2026, 11, 4, 6, index)).toISOString(),
       kind: "task_add",
@@ -3771,26 +3771,17 @@ test("event actors and roles are localised without internal names", async () => 
   const zh = await sentencesFor((key) => messages.zh[key] ?? key);
   assert.ok(zh.some((text) => text.includes("· 女王 ·")));
   assert.ok(zh.some((text) => text.includes("· 监督器 ·")));
-  assert.ok(zh.some((text) => text.includes("· 编码智能体 ·")));
-  assert.ok(zh.some((text) => text.includes("· 测试智能体 ·")));
-  assert.ok(zh.some((text) => text.includes("· 评审智能体 ·")));
-  assert.ok(zh.some((text) => text.includes("· 架构智能体 ·")));
-  assert.ok(zh.some((text) => text.includes("· 执行智能体 ·")));
-  assert.ok(zh.some((text) => text.includes("· 服务智能体 ·")));
-  assert.ok(zh.some((text) => text.includes("· 智能体 ·")));
+  assert.ok(zh.some((text) => text.includes("· coder ·")));
+  assert.ok(zh.some((text) => text.includes("· custom-role ·")));
+  assert.ok(zh.some((text) => text.includes("· worker ·")));
   assert.ok(zh.some((text) => text.includes("· dsh ·")));
-  assert.ok(zh.every((text) => !text.includes("worker") && !text.includes("supervisor")));
+  assert.ok(zh.every((text) => !text.includes("智能体")));
 
   const en = await sentencesFor(null);
   assert.ok(en.some((text) => text.includes("· Queen ·")));
   assert.ok(en.some((text) => text.includes("· Supervisor ·")));
-  assert.ok(en.some((text) => text.includes("· Coder agent ·")));
-  assert.ok(en.some((text) => text.includes("· Tester agent ·")));
-  assert.ok(en.some((text) => text.includes("· Reviewer agent ·")));
-  assert.ok(en.some((text) => text.includes("· Architect agent ·")));
-  assert.ok(en.some((text) => text.includes("· Executor agent ·")));
-  assert.ok(en.some((text) => text.includes("· Service agent ·")));
-  assert.ok(en.some((text) => text.includes("· Agent ·")));
+  assert.ok(en.some((text) => text.includes("· coder ·")));
+  assert.ok(en.some((text) => text.includes("· custom-role ·")));
   assert.ok(en.some((text) => text.includes("· dsh ·")));
 });
 
