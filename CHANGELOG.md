@@ -10,6 +10,10 @@
 ### Tests
 
 - The full panel suite passes, including the absence of the reinitialise entry.
+### Published
+
+- npm: `@d86e/hive-panel@1.0.16` on 2026-12-05.
+
 ## [1.0.15] - 2026-12-05
 
 ### Changed
