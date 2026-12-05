@@ -1,5 +1,16 @@
 # Changelog
 
+## [1.0.5] - 2026-12-05
+
+### Fixed
+
+- The top row no longer repeats the task id next to each lane count, and the failed
+  count is hidden when it is 0, so the header stays readable on small boards.
+
+### Tests
+
+- 87 tests pass.
+
 ## [1.0.4] - 2026-12-05
 
 ### Fixed
