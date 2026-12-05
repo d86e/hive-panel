@@ -3416,7 +3416,7 @@ test("a task detail dialog is a single reused instance", async () => {
   dialogs = byClass(harness.root, "hive-card-dialog");
   assert.equal(dialogs.length, 1, "snapshot refresh does not create a second dialog");
   assert.equal(dialogs[0], dialog, "snapshot refresh reuses the dialog node");
-  assert.equal(byClass(dialogs[0], "hive-dialog-title")[0].textContent, "Updated title");
+  assert.equal(byClass(dialogs[0], "hive-dialog-title")[0].textContent, "First task", "fixed tasks are not re-rendered by polling");
   assert.equal(byClass(harness.root, "is-entering").length, 1, "the enter animation class is not replayed");
 
   byClass(dialog, "hive-dialog-close")[0].dispatch("click");
@@ -3638,3 +3638,57 @@ test("the first data frame uses the real lane viewport and does not repaint", as
   panel.destroy();
 });
 
+
+test("task detail opens once, never polls, and refreshes on demand", async () => {
+  const harness = createHarness();
+  const snapshot = createSnapshot();
+  const task = snapshot.tasks[0];
+  task.state = "claimed";
+  task.lastRun = {
+    cardId: "t-1",
+    agent: "dsh",
+    status: "running",
+    startedAt: new Date(Date.now() - 60_000).toISOString(),
+    lastHeartbeat: new Date().toISOString(),
+    output: "old output",
+  };
+  let detailCalls = 0;
+  const panel = mount(harness.root, {
+    fetch: async (url) => {
+      const textUrl = String(url);
+      if (textUrl.endsWith("/snapshot")) return response(snapshot);
+      if (textUrl.includes("/api/hive-runner")) throw new Error("no supervisor");
+      if (textUrl.startsWith("/api/tasks/")) {
+        detailCalls += 1;
+        return response({ ok: true, task });
+      }
+      throw new Error("unexpected url: " + textUrl);
+    },
+    intervalMs: 60000,
+  });
+  await settle();
+  byClass(harness.root, "hive-card").find((card) => collectText(card).includes("First task")).dispatch("click");
+  await settle();
+  assert.equal(detailCalls, 1, "opening the dialog fetches the task once");
+  assert.equal(harness.intervals.some((entry) => entry.delay === 3000), false, "the detail dialog never starts a poll timer");
+  const dialog = byClass(harness.root, "hive-card-dialog")[0];
+  const refresh = byClass(dialog, "hive-dialog-refresh")[0];
+  assert.ok(refresh, "the drawer has an on-demand refresh control");
+  const body = byClass(dialog, "hive-card-body")[0];
+  body.clientHeight = 300;
+  body.scrollHeight = 1000;
+  body.scrollTop = 200;
+  task.lastRun.output = "refreshed output";
+  refresh.dispatch("click");
+  await settle();
+  assert.equal(detailCalls, 2, "the refresh control requests the detail on demand");
+  const refreshedBody = byClass(dialog, "hive-card-body")[0];
+  assert.ok(collectText(refreshedBody).includes("refreshed output"));
+  assert.equal(refreshedBody.scrollTop, 200, "manual refresh preserves the scroll position");
+
+  byClass(dialog, "hive-dialog-close")[0].dispatch("click");
+  byClass(harness.root, "hive-card").find((card) => collectText(card).includes("First task")).dispatch("click");
+  await settle();
+  assert.equal(detailCalls, 3, "reopening fetches the latest task again");
+  panel.destroy();
+});
