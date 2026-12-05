@@ -11,6 +11,10 @@
   marker file, or a ref, as initialised; the behaviour is covered by
   `test/initialised.test.mjs` for the snapshot function and the HTTP endpoint.
 
+### Published
+
+- npm: `@d86e/hive-panel@1.0.1` on 2026-12-05.
+
 ## [1.0.0] - 2026-12-04
 
 ### Stable
