@@ -96,7 +96,9 @@ test("event reading is a byte-cursor append, not a full reread", async () => {
     const polled = await f.cache.newEvents({ after: 2, limit: 10 });
     assert.deepEqual(polled.items.map((event) => event.kind), ["c"]);
     assert.equal(polled.total, 3);
-    assert.equal(polled.cursor, 3);
+    assert.match(String(polled.cursor), /^2:[0-9a-f]{16}$/, "the poll cursor is the latest event key, not a line count");
+    const afterKey = await f.cache.newEvents({ after: polled.cursor, limit: 10 });
+    assert.deepEqual(afterKey.items, [], "the key cursor does not replay the latest event");
     assert.equal(f.listCalls(), 1, "event append does not rerun the task CLI");
   } finally {
     fs.rmSync(f.repo, { recursive: true, force: true });

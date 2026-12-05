@@ -2282,6 +2282,8 @@ export const messages = Object.freeze({
     "events.actor.legacy": "Agent",
     "events.recycled": "Recycled {count} older events",
     "events.loadFailed": "Could not load events",
+    "events.missed": "Event stream gap",
+    "events.missedReloaded": "Reloaded the latest events.",
     "events.pageFailed": "Older events failed to load",
     "events.retry": "Retry",
     "events.details": "Details",
@@ -2651,6 +2653,8 @@ export const messages = Object.freeze({
     "events.actor.legacy": "智能体",
     "events.recycled": "已回收更早的 {count} 条",
     "events.loadFailed": "事件加载失败",
+    "events.missed": "事件流存在缺口",
+    "events.missedReloaded": "已重新加载最新事件。",
     "events.pageFailed": "更早的事件加载失败",
     "events.retry": "重试",
     "events.details": "详情",
@@ -3182,6 +3186,7 @@ function normalizeEvents(events) {
     kind: asString(event.kind),
     task: asString(event.task),
     actor: asString(event.actor),
+    key: asString(event.key),
     raw: event,
   }));
 }
@@ -3296,6 +3301,7 @@ export function renderModel(snapshot) {
               prompt: typeof entry.prompt === "string" ? entry.prompt : null,
               promptExists: entry.promptExists === true,
               limit: typeof entry.limit === "number" && Number.isFinite(entry.limit) ? entry.limit : null,
+              source: normalizeLimitSource(entry.source || entry.limitSource || entry.limit_source),
             }))
             .filter((entry) => entry.name)
         : [],
@@ -3309,7 +3315,7 @@ export function renderModel(snapshot) {
     const rows = lanes[state];
     const raw = rawLanePages && isRecord(rawLanePages[state]) ? rawLanePages[state] : null;
     const total = raw ? asCount(raw.total, rows.length) : rows.length;
-    const cursor = raw ? asCount(raw.cursor, rows.length) : rows.length;
+    const cursor = raw && raw.cursor !== undefined && raw.cursor !== null ? String(raw.cursor) : "";
     lanePages[state] = {
       loaded: rows.length,
       total,
@@ -3358,13 +3364,21 @@ function supervisorNumber(value) {
   return null;
 }
 
+function normalizeLimitSource(value) {
+  const text = asString(value).trim().toLowerCase();
+  if (text === "limits" || text === "limits.json") return "limits";
+  if (text === "config") return "config";
+  if (text === "default") return "default";
+  return null;
+}
+
 function normalizeSupervisorRoles(source) {
   if (!isRecord(source)) return [];
   const rows = new Map();
   const ensure = (role) => {
     const name = asString(role).trim();
     if (!name) return null;
-    if (!rows.has(name)) rows.set(name, { role: name, limit: null, live: null, inFlight: null, queued: null });
+    if (!rows.has(name)) rows.set(name, { role: name, limit: null, live: null, inFlight: null, queued: null, source: null });
     return rows.get(name);
   };
   const setLimit = (role, value) => {
@@ -3386,6 +3400,8 @@ function normalizeSupervisorRoles(source) {
     const role = asString(raw.role || raw.name || raw.key || raw.id || fallbackRole);
     const row = ensure(role);
     if (!row) return;
+    const declaredSource = normalizeLimitSource(raw.source || raw.limitSource || raw.limit_source);
+    if (declaredSource !== null) row.source = declaredSource;
     for (const field of ["limit", "max", "concurrency", "concurrencyLimit", "maxConcurrency", "max_concurrency", "concurrency_limit", "maxInFlight", "max_in_flight", "cap", "capacity", "value", "n"]) {
       if (supervisorNumber(raw[field]) !== null) {
         row.limit = supervisorNumber(raw[field]);
@@ -4472,17 +4488,32 @@ export function mount(root, options = {}) {
     }).length;
     pruneCount.textContent = translate("events.pruneCount").replace("{count}", String(count)).replace("{time}", new Date(time).toLocaleString());
   });
-  pruneConfirm.addEventListener("click", () => {
+  pruneConfirm.addEventListener("click", async () => {
     const time = pruneBefore();
     if (time === null) return;
-    const count = eventState.items.filter((event) => {
+    const before = new Date(time).toISOString();
+    let count = eventState.items.filter((event) => {
       const ts = Date.parse(event.ts);
       return Number.isFinite(ts) && ts < time;
     }).length;
+    if (fetchImpl) {
+      try {
+        const url = eventsUrl + (eventsUrl.includes("?") ? "&" : "?") + "before=" + encodeURIComponent(before);
+        const response = await fetchImpl(url, { cache: "no-store", headers: { accept: "application/json" } });
+        if (response && response.ok !== false) {
+          const payload = await response.json();
+          const serverCount = asCount(payload && payload.count, -1);
+          if (serverCount >= 0) count = serverCount;
+        }
+      } catch {
+        // The loaded count remains a safe fallback when the count route is unavailable.
+      }
+    }
+    if (destroyed) return;
     const message = translate("events.pruneConfirm").replace("{count}", String(count)).replace("{time}", new Date(time).toLocaleString());
     if (!confirmImpl || !confirmImpl(message)) return;
     eventsPrune.className = "hive-event-prune is-hidden";
-    void runBatch("events-prune", { before: new Date(time).toISOString() });
+    void runBatch("events-prune", { before });
   });
   eventsHead.appendChild(eventsMenu);
   const eventsList = element(doc, "div", "hive-scroll hive-event-list");
@@ -5078,6 +5109,8 @@ export function mount(root, options = {}) {
         const entry = ensure(name);
         entry.inFlight = supervisorNumber(role.inFlight);
         entry.queued = supervisorNumber(role.queued);
+        const supervisorSource = normalizeLimitSource(role.source || role.limitSource || role.limit_source);
+        if (supervisorSource !== null) entry.supervisorSource = supervisorSource;
         const limit = supervisorNumber(role.limit);
         if (limit !== null) entry.limit = limit;
       }
@@ -5090,6 +5123,8 @@ export function mount(root, options = {}) {
       const entry = ensure(name);
       if (modelRole.adapter) entry.adapter = modelRole.adapter;
       if (modelRole.model) entry.model = modelRole.model;
+      const modelSource = normalizeLimitSource(modelRole.source || modelRole.limitSource || modelRole.limit_source);
+      if (modelSource !== null) entry.modelSource = modelSource;
       const limit = supervisorNumber(modelRole.limit);
       if (limit !== null) {
         entry.limit = limit;
@@ -5130,9 +5165,9 @@ export function mount(root, options = {}) {
         entry.source = "limits";
       } else if (supervisorLimit !== null) {
         entry.limit = supervisorLimit;
-        entry.source = "config";
+        entry.source = entry.supervisorSource || "config";
       } else if (entry.modelLimit) {
-        entry.source = "limits";
+        entry.source = entry.modelSource || "limits";
       } else {
         entry.source = "default";
       }
@@ -6321,7 +6356,7 @@ function renderMarkdownInto(doc, host, source) {
     const byId = new Map();
     for (const task of tasks) if (task && task.id) byId.set(task.id, task);
     const dependsOn = (Array.isArray(card.after) ? card.after : [])
-      .map((id) => byId.get(id))
+      .map((id) => byId.get(id) || { id, title: id, state: "unknown", missing: true })
       .filter(Boolean);
     const requiredBy = tasks.filter(
       (task) =>
@@ -7334,8 +7369,9 @@ function renderMarkdownInto(doc, host, source) {
     const contentType = response && response.headers && typeof response.headers.get === "function"
       ? String(response.headers.get("content-type") || "")
       : "";
+    const hasText = Boolean(response && typeof response.text === "function");
     let text = "";
-    if (response && typeof response.text === "function") {
+    if (hasText) {
       try {
         text = await response.text();
       } catch {
@@ -7352,7 +7388,11 @@ function renderMarkdownInto(doc, host, source) {
         return { status, text, invalid: true };
       }
     }
-    if (response && typeof response.json === "function") {
+    if (hasText && status >= 200 && status < 300) {
+      // 204/205 and empty 2xx bodies have no result list: success, never replay a delete.
+      return { status, data: { ok: true, results: [] } };
+    }
+    if (!hasText && response && typeof response.json === "function") {
       try {
         return { status, data: await response.json() };
       } catch {
@@ -7821,7 +7861,6 @@ function renderMarkdownInto(doc, host, source) {
       if (!next.has(key) && entry.node.parentNode) entry.node.parentNode.removeChild(entry.node);
     }
     state.visible = next;
-    state.count.textContent = String(total);
   }
 
   function taskPageUrl(state, cursor) {
@@ -7885,8 +7924,8 @@ function renderMarkdownInto(doc, host, source) {
           : null;
       if (!items) throw new Error("tasks page returned no items");
       const total = asCount(payload && payload.total, page.total);
-      const cursor = asCount(payload && payload.cursor, page.cursor + items.length);
-      const hasMore = payload && payload.hasMore === true ? true : cursor < total;
+      const cursor = payload && payload.cursor !== undefined && payload.cursor !== null ? String(payload.cursor) : "";
+      const hasMore = Boolean(payload && payload.hasMore === true);
       if (!lastSnapshot) throw new Error("the board is not ready");
       const existing = Array.isArray(lastSnapshot.tasks) ? lastSnapshot.tasks : [];
       const seen = new Set(existing.map((task) => String(task && task.id)));
@@ -7944,8 +7983,8 @@ function renderMarkdownInto(doc, host, source) {
       const payload = await response.json();
       const items = Array.isArray(payload && payload.items) ? payload.items : [];
       const total = asCount(payload && payload.total, items.length);
-      const cursor = asCount(payload && payload.cursor, items.length);
-      const hasMore = payload && payload.hasMore === true ? true : cursor < total;
+      const cursor = payload && payload.cursor !== undefined && payload.cursor !== null ? String(payload.cursor) : "";
+      const hasMore = Boolean(payload && payload.hasMore === true);
       const others = (Array.isArray(lastSnapshot.tasks) ? lastSnapshot.tasks : [])
         .filter((task) => (task && (task.state || "pending")) !== lane);
       const lanePages = { ...(isRecord(lastSnapshot.lanePages) ? lastSnapshot.lanePages : {}) };
@@ -8477,6 +8516,8 @@ function renderMarkdownInto(doc, host, source) {
 
   function eventKey(event) {
     const raw = event.raw || {};
+    if (event.key) return String(event.key);
+    if (raw.key) return String(raw.key);
     const ref = raw.task || event.task || "";
     return JSON.stringify([String(event.ts || ""), String(event.kind || ""), String(event.actor || raw.actor || ""), String(ref)]);
   }
@@ -8650,7 +8691,15 @@ function renderMarkdownInto(doc, host, source) {
         eventState.recycled = 0;
         eventsList.scrollTop = 0;
       } else if (items.length > 0) {
-        eventState.items = eventState.items.concat(items);
+        const known = new Set(eventState.items.map((event) => eventKey(event)));
+        const fresh = [];
+        for (const item of items) {
+          const key = eventKey(item);
+          if (known.has(key)) continue;
+          known.add(key);
+          fresh.push(item);
+        }
+        eventState.items = eventState.items.concat(fresh);
         if (eventState.items.length > 5000) {
           const dropped = eventState.items.length - 5000;
           eventState.items = eventState.items.slice(0, 5000);
@@ -8883,7 +8932,7 @@ function renderMarkdownInto(doc, host, source) {
       const payload = await response.json();
       const items = Array.isArray(payload && payload.items) ? payload.items : [];
       const total = asCount(payload && payload.total, items.length);
-      const cursor = asCount(payload && payload.cursor, items.length);
+      const cursor = payload && payload.cursor !== undefined && payload.cursor !== null ? String(payload.cursor) : "";
       taskSlices[lane] = items;
       taskSlicePages[lane] = { total, cursor, hasMore: Boolean(payload && payload.hasMore) };
       state.initialLoading = false;
@@ -8909,7 +8958,7 @@ function renderMarkdownInto(doc, host, source) {
       eventState.items = items;
       eventState.total = asCount(payload && payload.total, items.length);
       eventState.cursor = asCount(payload && payload.cursor, items.length);
-      eventState.pollCursor = statusData ? asCount(statusData.eventTotal, eventState.total) : eventState.total;
+      eventState.pollCursor = items.length > 0 ? eventKey(items[0]) : "";
       eventState.filter = "";
       eventState.recycled = 0;
       eventState.paged = false;
@@ -9059,15 +9108,20 @@ function renderMarkdownInto(doc, host, source) {
   async function pollEventsIncremental() {
     if (!fetchImpl || !initialDataLoaded || eventState.filter) return;
     if (!isNodeVisible(eventsDrawer)) return;
-    const after = Math.max(0, Math.floor(Number(eventState.pollCursor) || 0));
+    const after = eventState.pollCursor === undefined || eventState.pollCursor === null ? "" : String(eventState.pollCursor);
     try {
       const url = eventsUrl + (eventsUrl.includes("?") ? "&" : "?") +
-        "after=" + encodeURIComponent(String(after)) + "&limit=50";
+        "after=" + encodeURIComponent(after) + "&limit=50";
       const response = await fetchImpl(url, { cache: "no-store", headers: { accept: "application/json" } });
       if (!response || response.ok === false) return;
       const payload = await response.json();
+      if (payload && payload.dropped === true) {
+        await loadInitialEvents();
+        if (!destroyed) showToast("error", translate("events.missed"), translate("events.missedReloaded"));
+        return;
+      }
       const items = normalizeEvents(Array.isArray(payload && payload.items) ? payload.items : []);
-      const nextCursor = asCount(payload && payload.cursor, after);
+      const nextCursor = payload && payload.cursor !== undefined && payload.cursor !== null ? String(payload.cursor) : after;
       const total = asCount(payload && payload.total, eventState.total);
       eventState.pollCursor = nextCursor;
       eventState.total = Math.max(total, eventState.items.length);
@@ -9232,7 +9286,20 @@ function renderMarkdownInto(doc, host, source) {
     }
   }
 
+  function renderActionPlaceholders() {
+    clearNode(actionsNode);
+    for (const action of toolbarActions(true, "free")) {
+      const button = element(doc, "button", "hive-btn hive-action-placeholder", translate(action.labelKey));
+      setAttr(button, "type", "button");
+      setAttr(button, "title", translate(action.helpKey));
+      setAttr(button, "disabled", "disabled");
+      button.disabled = true;
+      actionsNode.appendChild(button);
+    }
+  }
+
   function primeInitialUI() {
+    renderActionPlaceholders();
     for (const lane of LANE_ORDER) {
       if (laneRenderState.has(lane)) continue;
       const state = createLaneState(lane);

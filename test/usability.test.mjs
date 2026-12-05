@@ -2609,10 +2609,17 @@ test("last-run markdown renders safe readable blocks", async () => {
 
 test("first paint shows real chrome with list skeletons until data arrives", async () => {
   const harness = createHarness();
+  let fetchSawCompleteChrome = false;
   const panel = mount(harness.root, {
-    fetch: () => new Promise(() => {}),
+    fetch: () => {
+      fetchSawCompleteChrome = byClass(harness.root, "hive-lane").length === 4
+        && byClass(harness.root, "hive-events-drawer").length === 1
+        && byClass(harness.root, "hive-actions")[0].children.length > 0;
+      return new Promise(() => {});
+    },
     intervalMs: 60000,
   });
+  assert.equal(fetchSawCompleteChrome, true, "the first fetch runs only after the complete shell exists");
   assert.equal(byClass(harness.root, "hive-lane").length, 4, "the real lanes exist immediately");
   assert.equal(byClass(harness.root, "hive-lane-head").length, 4);
   assert.equal(byClass(harness.root, "hive-events-drawer").length, 1);
@@ -2626,6 +2633,9 @@ test("first paint shows real chrome with list skeletons until data arrives", asy
   assert.ok(collectText(byClass(harness.root, "hive-stats")[0]).includes("—"), "topbar counts are placeholders");
   assert.ok(collectText(byClass(harness.root, "hive-events-count")[0]).includes("—"));
   assert.equal(byClass(harness.root, "hive-loading")[0].className.includes("is-hidden"), true);
+  assert.ok(byClass(harness.root, "hive-actions")[0].children.length >= 3, "toolbar buttons exist before data");
+  assert.ok(byClass(harness.root, "hive-events-menu-button").length > 0, "event controls exist before data");
+  assert.ok(byClass(harness.root, "hive-lane-menu-button").length === 4, "lane controls exist before data");
 
   panel.setSnapshot(createSnapshot());
   assert.equal(byClass(harness.root, "hive-card").length, 2);
@@ -2974,6 +2984,16 @@ test("a paginated lane caps the first page and appends pages", async () => {
   pendingLane = byClass(harness.root, "hive-lane-pending")[0];
   assert.ok(collectText(byClass(pendingLane, "hive-count")[0]).includes("400 / 50000"));
   assert.equal(pageCalls, 1);
+
+  const laneList = byClass(harness.root, "hive-lane-cards")[0];
+  laneList.clientHeight = 480;
+  laneList.scrollHeight = 6000;
+  laneList.scrollTop = 280;
+  laneList.dispatch("scroll");
+  assert.ok(
+    collectText(byClass(harness.root, "hive-lane-pending")[0]).includes("400 / 50000"),
+    "scrolling the virtual window keeps the loaded / total count",
+  );
 
   const firstCard = byClass(harness.root, "hive-card")[0];
   firstCard.dispatch("click");
@@ -3495,6 +3515,29 @@ test("task detail is a static one-shot snapshot", async () => {
   panel.destroy();
 });
 
+test("a dependency outside the loaded page renders its id placeholder", async () => {
+  const harness = createHarness();
+  const snapshot = createSnapshot();
+  snapshot.tasks[0].after = ["missing-dep"];
+  const panel = mount(harness.root, {
+    fetch: async (url) => {
+      const textUrl = String(url);
+      if (textUrl.endsWith("/snapshot")) return response(snapshot);
+      if (textUrl.includes("/api/hive-runner")) throw new Error("no supervisor");
+      if (textUrl.startsWith("/api/tasks/")) return response({ ok: true, task: snapshot.tasks[0] });
+      throw new Error("unexpected url: " + textUrl);
+    },
+    intervalMs: 60000,
+  });
+  await settle();
+  byClass(harness.root, "hive-card").find((card) => collectText(card).includes("First task")).dispatch("click");
+  await settle();
+  const dialog = byClass(harness.root, "hive-card-dialog")[0];
+  assert.ok(collectText(dialog).includes("Dependency relationships"), "the dependency section is not silently dropped");
+  assert.ok(collectText(dialog).includes("missing-dep"), "an unloaded dependency keeps its id");
+  panel.destroy();
+});
+
 test("events are rendered as human sentences with collapsed raw details", async () => {
   const harness = createHarness();
   const snapshot = createSnapshot();
@@ -3822,7 +3865,11 @@ test("settings merge task roles and show effective limit sources", async () => {
     error: null,
   };
   let status = {
-    repos: [{ repo: "/repo/a", state: "running", roles: [{ role: "coder", limit: 3, inFlight: 0, queued: 0 }, { role: "reviewer", limit: 2, inFlight: 0, queued: 0 }] }],
+    repos: [{ repo: "/repo/a", state: "running", roles: [
+      { role: "coder", limit: 3, inFlight: 0, queued: 0, source: "limits.json" },
+      { role: "reviewer", limit: 2, inFlight: 0, queued: 0, source: "config" },
+      { role: "tester", limit: 5, inFlight: 0, queued: 0, source: "default" },
+    ] }],
   };
   let limitsBody = null;
   const panel = mount(harness.root, {
@@ -3854,6 +3901,8 @@ test("settings merge task roles and show effective limit sources", async () => {
   assert.equal(collectText(byClass(rowFor("coder"), "hive-limits-source")[0]), "limits.json");
   assert.equal(collectText(byClass(rowFor("reviewer"), "hive-limits-source")[0]), "Config");
   assert.equal(byClass(rowFor("reviewer"), "hive-limits-input")[0].value, "2");
+  assert.equal(collectText(byClass(rowFor("tester"), "hive-limits-source")[0]), "Default", "the supervisor's declared source wins over guessing");
+  assert.equal(byClass(rowFor("tester"), "hive-limits-input")[0].value, "5");
 
   workerInput.value = "20";
   buttonByText(dialog, "Save limits").dispatch("click");
@@ -4069,6 +4118,56 @@ test("polling pauses while hidden and merges new events incrementally", async ()
   panel.destroy();
 });
 
+test("a dropped incremental event cursor reloads the tail and warns", async () => {
+  const harness = createHarness();
+  let eventPageCalls = 0;
+  let afterCalls = 0;
+  const status = {
+    at: "2026-12-04T02:00:00.000Z",
+    repo: "/tmp/hive-drop",
+    initialised: true,
+    writable: true,
+    mode: "free",
+    partial: true,
+    board: [],
+    tasks: [],
+    events: [],
+    eventTotal: 2,
+    eventKinds: [],
+    stats: { total: 0, byState: {}, byRole: {}, oldestPending: null },
+    lanePages: { pending: { total: 0, cursor: 0, hasMore: false }, claimed: { total: 0, cursor: 0, hasMore: false }, done: { total: 0, cursor: 0, hasMore: false }, failed: { total: 0, cursor: 0, hasMore: false } },
+  };
+  const events = [
+    { ts: "2026-12-04T06:00:00.000Z", kind: "task_add", actor: "dsh", task: "t-1", key: "1:bbbbbbbbbbbbbbbb" },
+    { ts: "2026-12-04T05:00:00.000Z", kind: "task_add", actor: "dsh", task: "t-1", key: "0:aaaaaaaaaaaaaaaa" },
+  ];
+  const fetch = async (url) => {
+    const textUrl = String(url);
+    if (textUrl.endsWith("/api/status")) return response(status);
+    if (textUrl.includes("/api/tasks?")) return response({ ok: true, items: [], total: 0, cursor: "", hasMore: false });
+    if (textUrl.includes("/api/events?") && textUrl.includes("after=")) {
+      afterCalls += 1;
+      return response({ ok: true, dropped: true, items: [], total: 6000, cursor: "5999:cccccccccccccccc" });
+    }
+    if (textUrl.includes("/api/events?")) {
+      eventPageCalls += 1;
+      return response({ ok: true, items: events, total: 2, cursor: 2 });
+    }
+    if (textUrl.includes("/api/hive-runner")) throw new Error("no supervisor");
+    throw new Error("unexpected url: " + textUrl);
+  };
+  const panel = mount(harness.root, { fetch, intervalMs: 3000 });
+  await settle();
+  assert.equal(eventPageCalls, 1);
+  const poll = harness.intervals.find((entry) => entry.delay === 3000);
+  poll.handler();
+  await settle();
+  assert.equal(afterCalls, 1);
+  assert.equal(eventPageCalls, 2, "a dropped cursor forces a tail reload");
+  assert.ok(collectText(byClass(harness.root, "hive-toast")[0]).includes("Event stream gap"));
+  panel.destroy();
+});
+
 test("lane counts are inline and batch selection deletes selected tasks", async () => {
   const harness = createHarness();
   const snapshot = createSnapshot();
@@ -4141,6 +4240,7 @@ test("event menu deletes selected events and prunes before a confirmed time", as
       if (body.op === "event-prune") return response({ ok: true, results: [{ key: "before", ok: true, deleted: 1 }] });
       return response({ ok: true, results: body.keys.map((key) => ({ key, ok: true })) });
     }
+    if (textUrl.includes("/api/events?") && textUrl.includes("before=")) return response({ ok: true, count: 7 });
     if (textUrl.includes("/api/events?")) return response({ ok: true, items: snapshot.events, total: 3, cursor: 3 });
     if (textUrl.includes("/api/hive-runner")) throw new Error("no supervisor");
     throw new Error("unexpected url: " + textUrl);
@@ -4174,7 +4274,7 @@ test("event menu deletes selected events and prunes before a confirmed time", as
   await settle();
   assert.equal(batchBodies[1].op, "events-prune");
   assert.ok(batchBodies[1].before);
-  assert.ok(confirmation.includes("Delete 1 events"));
+  assert.ok(confirmation.includes("Delete 7 events"), "the confirmation count comes from the server, not only loaded rows");
   panel.destroy();
 });
 
@@ -4342,6 +4442,38 @@ test("batch falls back to per-item actions when the batch route is missing", asy
   panel.destroy();
 });
 
+test("an empty 204 batch response never replays task deletes", async () => {
+  const harness = createHarness();
+  const snapshot = createSnapshot();
+  let removeCalls = 0;
+  const fetch = async (url) => {
+    const textUrl = String(url);
+    if (textUrl.endsWith("/snapshot")) return response(snapshot);
+    if (textUrl === "/api/action") {
+      return { ok: true, status: 204, headers: { get: () => "" }, text: async () => "", json: async () => { throw new SyntaxError("no body"); } };
+    }
+    if (textUrl.includes("/api/actions/remove")) {
+      removeCalls += 1;
+      return response({ ok: true, stdout: "", stderr: "" });
+    }
+    if (textUrl.includes("/api/tasks?")) return response({ ok: true, items: [], total: 0, cursor: "", hasMore: false });
+    if (textUrl.includes("/api/hive-runner")) throw new Error("no supervisor");
+    throw new Error("unexpected url: " + textUrl);
+  };
+  const panel = mount(harness.root, { fetch, intervalMs: 60000, confirm: () => true });
+  await settle();
+  byClass(byClass(harness.root, "hive-lane-pending")[0], "hive-lane-menu-button")[0].dispatch("click");
+  let menu = byClass(harness.root, "hive-lane-menu").find((node) => !node.className.includes("is-hidden"));
+  buttonByText(menu, "Select all").dispatch("click");
+  byClass(byClass(harness.root, "hive-lane-pending")[0], "hive-lane-menu-button")[0].dispatch("click");
+  menu = byClass(harness.root, "hive-lane-menu").find((node) => !node.className.includes("is-hidden"));
+  buttonByText(menu, "Delete selected").dispatch("click");
+  await settle();
+  assert.equal(removeCalls, 0, "a successful empty batch response is not replayed as per-task deletes");
+  assert.ok(collectText(byClass(harness.root, "hive-toast")[0]).includes("0"));
+  panel.destroy();
+});
+
 test("a non-JSON action response reports an unavailable API instead of crashing", async () => {
   const harness = createHarness();
   const snapshot = createSnapshot();
@@ -4429,6 +4561,40 @@ test("event pagination failures keep loaded rows and retry at the bottom", async
   list.dispatch("scroll");
   await settle();
   assert.equal(pageCalls, 2, "no-more data does not trigger another request");
+  panel.destroy();
+});
+
+test("event pagination dedupes rows by stable key", async () => {
+  const harness = createHarness();
+  const snapshot = createSnapshot();
+  const rows = [
+    { ts: "2026-12-04T04:00:00.000Z", kind: "task_add", actor: "dsh", task: "t-1", key: "2:aaaaaaaaaaaaaaaa" },
+    { ts: "2026-12-04T03:00:00.000Z", kind: "task_add", actor: "dsh", task: "t-1", key: "1:bbbbbbbbbbbbbbbb" },
+  ];
+  snapshot.events = rows;
+  snapshot.eventTotal = 3;
+  snapshot.eventKinds = [];
+  const more = [
+    { ts: "2026-12-04T03:00:00.000Z", kind: "task_add", actor: "dsh", task: "t-1", key: "1:bbbbbbbbbbbbbbbb" },
+    { ts: "2026-12-04T02:00:00.000Z", kind: "task_add", actor: "dsh", task: "t-1", key: "0:cccccccccccccccc" },
+  ];
+  const fetch = async (url) => {
+    const textUrl = String(url);
+    if (textUrl.endsWith("/snapshot")) return response(snapshot);
+    if (textUrl.includes("/api/events?") && textUrl.includes("cursor=2")) return response({ ok: true, items: more, total: 2, cursor: 2, hasMore: false });
+    if (textUrl.includes("/api/events?")) return response({ ok: true, items: rows, total: 3, cursor: 2, hasMore: true });
+    if (textUrl.includes("/api/hive-runner")) throw new Error("no supervisor");
+    throw new Error("unexpected url: " + textUrl);
+  };
+  const panel = mount(harness.root, { fetch, intervalMs: 60000 });
+  await settle();
+  const list = byClass(harness.root, "hive-event-list")[0];
+  list.clientHeight = 200;
+  list.scrollHeight = 800;
+  list.scrollTop = 600;
+  list.dispatch("scroll");
+  await settle();
+  assert.equal(byClass(harness.root, "hive-event").length, 3, "a repeated page row is not rendered twice");
   panel.destroy();
 });
 

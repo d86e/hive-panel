@@ -1,7 +1,8 @@
 import fs from "node:fs";
 import path from "node:path";
 import { execFile } from "node:child_process";
-import { isInitialised } from "./data.js";
+import { encodeTaskCursor, decodeTaskCursor, isTaskAfterCursor, isInitialised } from "./data.js";
+import { eventLineKey, parseEventLineKey } from "./event-store.js";
 
 export const SNAPSHOT_TTL_MS = 2_000;
 export const EVENT_TAIL_MAX = 5_000;
@@ -43,15 +44,18 @@ function lanePage(rows, stats, state, cursor, limit) {
   const lane = rows.filter((task) => (task.state || "pending") === state);
   lane.sort(compareTasks);
   const total = Number(stats?.byState?.[state]);
-  const offset = Math.max(0, Math.floor(Number(cursor) || 0));
+  const totalRows = Number.isFinite(total) && total >= 0 ? total : lane.length;
+  const parsed = decodeTaskCursor(cursor);
+  const remaining = parsed && parsed.legacyOffset !== undefined
+    ? lane.slice(parsed.legacyOffset)
+    : lane.filter((task) => isTaskAfterCursor(task, parsed));
   const size = Math.max(1, Math.min(LANE_PAGE_LIMIT, Math.floor(Number(limit) || LANE_PAGE_LIMIT)));
-  const items = lane.slice(offset, offset + size);
-  const next = offset + items.length;
+  const items = remaining.slice(0, size);
   return {
     items,
-    total: Number.isFinite(total) && total >= 0 ? total : lane.length,
-    cursor: next,
-    hasMore: next < (Number.isFinite(total) && total >= 0 ? total : lane.length),
+    total: totalRows,
+    cursor: items.length > 0 ? encodeTaskCursor(items[items.length - 1]) : "",
+    hasMore: remaining.length > items.length,
     state,
   };
 }
@@ -74,7 +78,7 @@ export class SnapshotCache {
     this.building = null;
     this.lastBuildAt = 0;
     this.metrics = { builds: 0, versionChecks: 0, eventBytesRead: 0, eventLinesParsed: 0, cliCalls: 0 };
-    this.events = { offset: 0, size: 0, mtimeMs: null, tail: [], total: 0, kinds: new Map() };
+    this.events = { offset: 0, size: 0, mtimeMs: null, tail: [], total: 0, lineIndex: 0, kinds: new Map() };
   }
 
   eventsPath() { return path.join(this.repo, ".hive", "events.jsonl"); }
@@ -97,13 +101,13 @@ export class SnapshotCache {
     let stat = null;
     try { stat = this.statSync(file); } catch { stat = null; }
     if (stat === null) {
-      this.events = { offset: 0, size: 0, mtimeMs: null, tail: [], total: 0, kinds: new Map() };
+      this.events = { offset: 0, size: 0, mtimeMs: null, tail: [], total: 0, lineIndex: 0, kinds: new Map() };
       return;
     }
     const size = Number(stat.size) || 0;
     if (size < this.events.offset || (this.events.mtimeMs !== null && stat.mtimeMs < this.events.mtimeMs)) {
       // Truncated/rewritten log: restart the byte cursor.
-      this.events = { offset: 0, size: 0, mtimeMs: null, tail: [], total: 0, kinds: new Map() };
+      this.events = { offset: 0, size: 0, mtimeMs: null, tail: [], total: 0, lineIndex: 0, kinds: new Map() };
     }
     if (size === this.events.offset && stat.mtimeMs === this.events.mtimeMs) return;
     let bytes = "";
@@ -122,10 +126,14 @@ export class SnapshotCache {
     const lines = bytes.split("\n");
     lines.pop(); // an incomplete trailing line is left for the next read
     for (const line of lines) {
+      if (line === "") continue;
+      const lineIndex = this.events.lineIndex;
+      this.events.lineIndex += 1;
       if (!line.trim()) continue;
       this.metrics.eventLinesParsed += 1;
       const event = parseJson(line, null);
       if (event === null || typeof event !== "object") continue;
+      event.key = eventLineKey(lineIndex, line);
       this.events.total += 1;
       const kind = String(event.kind || "");
       if (kind) this.events.kinds.set(kind, (this.events.kinds.get(kind) || 0) + 1);
@@ -226,7 +234,10 @@ export class SnapshotCache {
     const total = data.eventTotal;
     const tailCount = Math.min(EVENT_TAIL_MAX, total);
     const firstIndex = total - tailCount;
-    const start = Math.max(0, Math.min(total, Math.floor(Number(after) || 0)));
+    const parsedKey = parseEventLineKey(after);
+    const start = parsedKey !== null
+      ? parsedKey.index + 1
+      : Math.max(0, Math.min(total, Math.floor(Number(after) || 0)));
     const wanted = String(kind || "");
     const fresh = [];
     for (let index = Math.max(start, firstIndex); index < total; index += 1) {
@@ -235,16 +246,35 @@ export class SnapshotCache {
     }
     const size = Math.max(1, Math.min(200, Math.floor(Number(limit) || 50)));
     const items = fresh.slice(Math.max(0, fresh.length - size)).reverse();
-    return { items, total, cursor: total, hasMore: fresh.length > size, kind: wanted, dropped: start < firstIndex };
+    const latest = data.events[0];
+    const cursor = latest && latest.key ? latest.key : String(after || "");
+    return {
+      items,
+      total,
+      cursor,
+      hasMore: fresh.length > size,
+      kind: wanted,
+      dropped: parsedKey !== null ? parsedKey.index < firstIndex : start < firstIndex,
+    };
   }
-  async tasksPage({ state = "", cursor = 0, limit = LANE_PAGE_LIMIT } = {}) {
+  async tasksPage({ state = "", cursor = "", limit = LANE_PAGE_LIMIT } = {}) {
     const data = await this.snapshot();
     const all = Array.isArray(data.allTasks) ? data.allTasks : data.tasks;
     if (!state) {
-      const offset = Math.max(0, Number(cursor) || 0);
+      const sorted = [...all].sort(compareTasks);
+      const parsed = decodeTaskCursor(cursor);
+      const remaining = parsed && parsed.legacyOffset !== undefined
+        ? sorted.slice(parsed.legacyOffset)
+        : sorted.filter((task) => isTaskAfterCursor(task, parsed));
       const size = Math.max(1, Math.min(LANE_PAGE_LIMIT, Number(limit) || LANE_PAGE_LIMIT));
-      const items = [...all].sort(compareTasks).slice(offset, offset + size);
-      return { items, total: all.length, cursor: offset + items.length, hasMore: offset + items.length < all.length, state: "" };
+      const items = remaining.slice(0, size);
+      return {
+        items,
+        total: sorted.length,
+        cursor: items.length > 0 ? encodeTaskCursor(items[items.length - 1]) : "",
+        hasMore: remaining.length > items.length,
+        state: "",
+      };
     }
     return lanePage(all, data.stats, String(state), cursor, limit);
   }

@@ -5,6 +5,7 @@ import os from "node:os";
 import path from "node:path";
 import test from "node:test";
 import { findTaskById, readEventKinds, readEventPage, snapshot, snapshotTasksPage } from "../src/data.js";
+import { countEventsBefore, deleteEvents } from "../src/event-store.js";
 import { initialisedRepo } from "./helpers.mjs";
 
 function fixture() {
@@ -231,14 +232,161 @@ test("snapshot pages each lane and serves later pages and one task by id", async
   assert.equal(data.lanePages.pending.hasMore, true);
   assert.equal(data.tasks[0].id, "t-500", "the page is newest first");
 
-  const next = snapshotTasksPage(dir, { state: "pending", cursor: 200, limit: 200 }, env);
+  const cursor = data.lanePages.pending.cursor;
+  assert.match(String(cursor), /^[A-Za-z0-9_-]+$/, "a lane cursor is an opaque stable token");
+  const next = snapshotTasksPage(dir, { state: "pending", cursor, limit: 200 }, env);
   assert.equal(next.items.length, 200);
   assert.equal(next.items[0].id, "t-300");
   assert.equal(next.total, 500);
   assert.equal(next.hasMore, true);
+  assert.equal(next.items.some((task) => task.id === data.lanePages.pending.items.at(-1).id), false, "pages do not overlap");
 
   const deep = findTaskById(dir, "t-1", env);
   assert.equal(deep.title, "Task 1");
+});
+
+test("task pagination keeps a stable cursor when newer tasks arrive", () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "hp-cursor-"));
+  initialisedRepo(dir);
+  fs.mkdirSync(path.join(dir, ".hive"), { recursive: true });
+  const file = path.join(dir, "tasks.json");
+  const writeTasks = (tasks) => fs.writeFileSync(file, JSON.stringify(tasks));
+  const task = (id, time) => ({ id, title: id, state: "pending", role: "coder", stateChangedAt: time });
+  writeTasks([task("c", "2026-12-04T02:00:03.000Z"), task("b", "2026-12-04T02:00:02.000Z"), task("a", "2026-12-04T02:00:01.000Z")]);
+  const shim = path.join(dir, "tasks.sh");
+  fs.writeFileSync(shim, "#!/bin/sh\nif [ \"$1\" = \"list\" ]; then cat \"" + file + "\"; exit 0; fi\necho '{}'\n");
+  fs.chmodSync(shim, 0o755);
+  const hive = path.join(dir, "hive.sh");
+  fs.writeFileSync(hive, "#!/bin/sh\necho '[]'\n");
+  fs.chmodSync(hive, 0o755);
+  const env = { ...process.env, HIVE_TASKS_BIN: shim, HIVE_BIN: hive };
+  try {
+    const first = snapshotTasksPage(dir, { state: "pending", limit: 2 }, env);
+    assert.deepEqual(first.items.map((entry) => entry.id), ["c", "b"]);
+    writeTasks([task("d", "2026-12-04T02:00:04.000Z"), task("c", "2026-12-04T02:00:03.000Z"), task("b", "2026-12-04T02:00:02.000Z"), task("a", "2026-12-04T02:00:01.000Z")]);
+    const second = snapshotTasksPage(dir, { state: "pending", cursor: first.cursor, limit: 2 }, env);
+    assert.deepEqual(second.items.map((entry) => entry.id), ["a"], "the inserted newest task does not shift the next page or skip the oldest");
+    assert.equal(second.total, 4);
+    assert.equal(second.hasMore, false);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("incremental event polling accepts the last event key", async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "hp-after-key-"));
+  initialisedRepo(dir);
+  fs.mkdirSync(path.join(dir, ".hive"), { recursive: true });
+  const file = path.join(dir, ".hive", "events.jsonl");
+  const event = (kind) => JSON.stringify({ ts: "2026-12-04T02:00:00.000Z", kind, actor: "dsh", task: "t-1" });
+  fs.writeFileSync(file, event("a") + "\n" + event("b") + "\n");
+  const { createServer } = await import("../src/server.js");
+  const server = createServer({ repo: dir, publicDir: path.resolve(import.meta.dirname, "..", "public"), env: process.env });
+  await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+  const port = server.address().port;
+  try {
+    const initial = await (await fetch("http://127.0.0.1:" + port + "/api/events?cursor=0&limit=10")).json();
+    const lastKey = initial.items[0].key;
+    assert.match(lastKey, /^1:[0-9a-f]{16}$/);
+    fs.appendFileSync(file, event("c") + "\n");
+    const polled = await (await fetch("http://127.0.0.1:" + port + "/api/events?after=" + encodeURIComponent(lastKey) + "&limit=10")).json();
+    assert.deepEqual(polled.items.map((entry) => entry.kind), ["c"]);
+    assert.match(polled.cursor, /^2:[0-9a-f]{16}$/);
+    assert.equal(polled.dropped, false);
+  } finally {
+    server.close();
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("the write server keeps batch events alive and rejects malformed task ids", async () => {
+  const { dir, env } = fixture();
+  fs.writeFileSync(path.join(dir, ".hive", "events.jsonl"), JSON.stringify({ ts: "2026-12-04T02:00:00.000Z", kind: "task_add", actor: "dsh", task: "a-1" }) + "\n");
+  const key = readEventPage(dir, { limit: 10 }).items[0].key;
+  const { createServer } = await import("../src/server.js");
+  const server = createServer({
+    repo: dir,
+    publicDir: path.resolve(import.meta.dirname, "..", "public"),
+    env,
+    writable: true,
+  });
+  await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+  const port = server.address().port;
+  try {
+    const count = await fetch("http://127.0.0.1:" + port + "/api/events?before=" + encodeURIComponent("2026-12-05T00:00:00.000Z"));
+    assert.equal(count.status, 200);
+    assert.equal((await count.json()).count, 1);
+
+    const deleted = await fetch("http://127.0.0.1:" + port + "/api/action", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ op: "events-delete", keys: [key] }),
+    });
+    assert.equal(deleted.status, 200);
+    assert.deepEqual(await deleted.json(), { ok: true, results: [{ key, ok: true, error: "" }] });
+    assert.equal(fs.readFileSync(path.join(dir, ".hive", "events.jsonl"), "utf8"), "");
+
+    fs.writeFileSync(path.join(dir, ".hive", "events.jsonl"), JSON.stringify({ ts: "2026-12-04T02:00:00.000Z", kind: "task_add", actor: "dsh", task: "a-1" }) + "\n");
+    const pruned = await fetch("http://127.0.0.1:" + port + "/api/action", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ op: "events-prune", before: "2026-12-05T00:00:00.000Z" }),
+    });
+    assert.equal(pruned.status, 200);
+    assert.deepEqual((await pruned.json()).results, [{ key: "before", ok: true, error: "", deleted: 1 }]);
+
+    const malformed = await fetch("http://127.0.0.1:" + port + "/api/tasks/%E0%A4%A");
+    assert.equal(malformed.status, 400);
+    assert.match((await malformed.json()).error, /invalid task id/);
+    const health = await fetch("http://127.0.0.1:" + port + "/api/health");
+    assert.equal(health.status, 200, "the server survives malformed input and event batch writes");
+  } finally {
+    server.close();
+  }
+});
+
+test("an action exception becomes a 500 JSON response and does not kill the server", async () => {
+  const { dir, env } = fixture();
+  const file = path.join(dir, ".hive", "events.jsonl");
+  fs.writeFileSync(file, JSON.stringify({ ts: "2026-12-04T02:00:00.000Z", kind: "task_add", actor: "dsh", task: "a-1" }) + "\n");
+  const key = readEventPage(dir, { limit: 10 }).items[0].key;
+  const { createServer } = await import("../src/server.js");
+  const server = createServer({ repo: dir, publicDir: path.resolve(import.meta.dirname, "..", "public"), env, writable: true });
+  await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+  const port = server.address().port;
+  try {
+    fs.chmodSync(file, 0o444);
+    const failed = await fetch("http://127.0.0.1:" + port + "/api/action", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ op: "events-delete", keys: [key] }),
+    });
+    assert.equal(failed.status, 500);
+    assert.deepEqual(await failed.json(), { ok: false, error: "internal server error" });
+    const health = await fetch("http://127.0.0.1:" + port + "/api/health");
+    assert.equal(health.status, 200, "the global handler keeps the server alive");
+  } finally {
+    try { fs.chmodSync(file, 0o644); } catch {}
+    server.close();
+  }
+});
+
+test("event batch deletion targets one identical row by line key", () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "hp-event-keys-"));
+  fs.mkdirSync(path.join(dir, ".hive"), { recursive: true });
+  const line = JSON.stringify({ ts: "2026-12-04T02:00:00.000Z", kind: "task_add", actor: "dsh", task: "t-1" });
+  fs.writeFileSync(path.join(dir, ".hive", "events.jsonl"), line + "\n" + line + "\n");
+  try {
+    const rows = readEventPage(dir, { limit: 10 }).items;
+    assert.equal(rows.length, 2);
+    assert.notEqual(rows[0].key, rows[1].key, "identical event objects still have distinct line keys");
+    const result = deleteEvents(dir, [rows[1].key]);
+    assert.deepEqual(result, [{ key: rows[1].key, ok: true, error: "" }]);
+    assert.equal((fs.readFileSync(path.join(dir, ".hive", "events.jsonl"), "utf8").match(/task_add/g) || []).length, 1, "only the selected row is deleted");
+    assert.equal(countEventsBefore(dir, "2026-12-05T00:00:00.000Z").count, 1);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
 });
 
 test("snapshot pages events and exposes total and kinds", () => {

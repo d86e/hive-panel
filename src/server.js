@@ -5,6 +5,7 @@ import { execFile } from "node:child_process";
 import { isInitialised, status } from "./data.js";
 import { createSnapshotCache } from "./cache.js";
 import { listActions, runAction } from "./actions.js";
+import { deleteEvents, pruneEventsBefore, countEventsBefore } from "./event-store.js";
 
 const MIME = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8", ".svg": "image/svg+xml" };
 
@@ -31,6 +32,7 @@ export function createServer({ repo, publicDir, env = process.env, writable = fa
   const tasks = env.HIVE_TASKS_BIN || "hive-tasks";
   const snapshotCache = createSnapshotCache({ repo, env });
   const server = http.createServer(async (request, response) => {
+    try {
     const url = new URL(request.url, "http://localhost");
 
     if (url.pathname === "/api/health") {
@@ -87,6 +89,12 @@ export function createServer({ repo, publicDir, env = process.env, writable = fa
       return response.end(JSON.stringify(page));
     }
 
+    if (request.method === "GET" && url.pathname === "/api/events" && url.searchParams.get("before") !== null) {
+      const counted = countEventsBefore(repo, url.searchParams.get("before") || "");
+      response.writeHead(200, { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" });
+      return response.end(JSON.stringify(counted));
+    }
+
     if (request.method === "GET" && url.pathname === "/api/events") {
       const page = await snapshotCache.eventsPage({
         cursor: url.searchParams.get("cursor") || "0",
@@ -108,7 +116,13 @@ export function createServer({ repo, publicDir, env = process.env, writable = fa
     }
 
     if (request.method === "GET" && url.pathname.startsWith("/api/tasks/")) {
-      const id = decodeURIComponent(url.pathname.slice("/api/tasks/".length));
+      let id;
+      try {
+        id = decodeURIComponent(url.pathname.slice("/api/tasks/".length));
+      } catch {
+        response.writeHead(400, { "content-type": "application/json; charset=utf-8" });
+        return response.end(JSON.stringify({ ok: false, error: "invalid task id encoding" }));
+      }
       const cached = await snapshotCache.snapshot();
       const allTasks = Array.isArray(cached.allTasks) ? cached.allTasks : cached.tasks;
       const task = allTasks.find((entry) => String(entry.id) === String(id)) ?? null;
@@ -173,6 +187,14 @@ export function createServer({ repo, publicDir, env = process.env, writable = fa
     }
     response.writeHead(200, { "content-type": MIME[path.extname(file)] || "application/octet-stream", "cache-control": "no-store" });
     fs.createReadStream(file).pipe(response);
+    } catch (error) {
+      if (response.headersSent) {
+        response.destroy();
+        return;
+      }
+      response.writeHead(500, { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" });
+      response.end(JSON.stringify({ ok: false, error: "internal server error" }));
+    }
   });
 
   return server;

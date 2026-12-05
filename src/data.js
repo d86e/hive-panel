@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
+import { eventLineKey } from "./event-store.js";
 
 function run(file, args, cwd) {
   const result = spawnSync(file, args, { cwd, encoding: "utf8", maxBuffer: 16 * 1024 * 1024 });
@@ -24,8 +25,12 @@ export const EVENT_PAGE_LIMIT = 80;
 export function readEventRows(repo) {
   const file = path.join(repo, ".hive", "events.jsonl");
   if (!fs.existsSync(file)) return [];
-  return fs.readFileSync(file, "utf8").split("\n").filter(Boolean).map((line) => {
-    try { return JSON.parse(line); } catch { return null; }
+  return fs.readFileSync(file, "utf8").split("\n").filter(Boolean).map((line, index) => {
+    try {
+      const event = JSON.parse(line);
+      event.key = eventLineKey(index, line);
+      return event;
+    } catch { return null; }
   }).filter(Boolean).reverse();
 }
 
@@ -125,6 +130,38 @@ function laneTotal(stats, state, rows) {
   return Number.isFinite(value) && value >= 0 ? value : rows.length;
 }
 
+/** Stable pagination cursor: sort timestamp plus task id, base64url encoded. */
+export function encodeTaskCursor(task) {
+  const time = taskSortTime(task);
+  return Buffer.from(JSON.stringify([Number.isFinite(time) ? time : null, String(task && task.id || "")]), "utf8").toString("base64url");
+}
+
+/** Decode a cursor; numeric values are accepted for backwards compatibility. */
+export function decodeTaskCursor(value) {
+  const text = String(value === undefined || value === null ? "" : value).trim();
+  if (text === "" || text === "0") return null;
+  if (/^\d+$/.test(text)) return { legacyOffset: Number(text) };
+  try {
+    const parsed = JSON.parse(Buffer.from(text, "base64url").toString("utf8"));
+    if (!Array.isArray(parsed) || parsed.length !== 2) return null;
+    const time = parsed[0] === null ? null : Number(parsed[0]);
+    if (time !== null && !Number.isFinite(time)) return null;
+    return { time, id: String(parsed[1] ?? "") };
+  } catch { return null; }
+}
+
+/** True when the task sorts after the cursor in newest-first order. */
+export function isTaskAfterCursor(task, cursor) {
+  if (!cursor || cursor.legacyOffset !== undefined) return true;
+  const time = taskSortTime(task);
+  const id = String(task && task.id || "");
+  if (cursor.time === null) return !Number.isFinite(time) && id.localeCompare(cursor.id) < 0;
+  if (!Number.isFinite(time)) return true;
+  if (time < cursor.time) return true;
+  if (time > cursor.time) return false;
+  return id.localeCompare(cursor.id) < 0;
+}
+
 export function paginateTasks(tasks, stats, limit = TASK_PAGE_LIMIT) {
   const size = Number.isFinite(limit) && limit > 0 ? Math.min(200, Math.floor(limit)) : TASK_PAGE_LIMIT;
   const lanePages = {};
@@ -137,23 +174,31 @@ export function paginateTasks(tasks, stats, limit = TASK_PAGE_LIMIT) {
     lanePages[state] = {
       items,
       total,
-      cursor: items.length,
+      cursor: items.length > 0 ? encodeTaskCursor(items[items.length - 1]) : "",
       hasMore: items.length < total,
     };
   }
   return lanePages;
 }
 
-export function snapshotTasksPage(repo, { state = "", cursor = 0, limit = TASK_PAGE_LIMIT } = {}, env = process.env) {
+export function snapshotTasksPage(repo, { state = "", cursor = "", limit = TASK_PAGE_LIMIT } = {}, env = process.env) {
   let rows = readTasks(repo, env);
   if (state) rows = rows.filter((task) => (task.state || "pending") === state);
   rows.sort(compareTasksNewestFirst);
   const total = rows.length;
-  const offset = Math.max(0, Math.floor(Number(cursor) || 0));
+  const parsed = decodeTaskCursor(cursor);
+  const remaining = parsed && parsed.legacyOffset !== undefined
+    ? rows.slice(parsed.legacyOffset)
+    : rows.filter((task) => isTaskAfterCursor(task, parsed));
   const size = Math.max(1, Math.min(200, Math.floor(Number(limit) || TASK_PAGE_LIMIT)));
-  const items = rows.slice(offset, offset + size);
-  const next = offset + items.length;
-  return { items, total, cursor: next, hasMore: next < total, state: String(state || "") };
+  const items = remaining.slice(0, size);
+  return {
+    items,
+    total,
+    cursor: items.length > 0 ? encodeTaskCursor(items[items.length - 1]) : "",
+    hasMore: remaining.length > items.length,
+    state: String(state || ""),
+  };
 }
 
 export function findTaskById(repo, id, env = process.env) {
