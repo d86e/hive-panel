@@ -28,10 +28,29 @@ export function readEvents(repo, limit = 80) {
   }).filter(Boolean).reverse();
 }
 
-/** True once Hive has written anything under refs/hive/v1 (the ref itself or a sub-ref). */
+/**
+ * Files `hive init` writes before any git ref exists. Either one is enough to
+ * call the repository initialised: the refs under refs/hive/v1 only appear on
+ * the first board/mode/task write, which can be much later.
+ */
+export const INIT_MARKERS = [
+  path.join(".hive", "roles.yaml"),
+  path.join(".hive", "config.json"),
+];
+
+/**
+ * True once `hive init` has written its `.hive/` marker files, or git has a ref
+ * under refs/hive/v1 (the ref itself or a sub-ref such as refs/hive/v1/mode).
+ * Checking only the refs kept a just-initialised repository (and the page) on
+ * the "Initialise Hive" pane until something else wrote a ref.
+ *
+ * @param {string} repo - repository root.
+ * @returns {boolean} whether the repository counts as Hive-initialised.
+ */
 export function isInitialised(repo) {
   const result = run("git", ["for-each-ref", "--format=%(refname)", "refs/hive/v1"], repo);
-  return result.code === 0 && result.stdout.trim() !== "";
+  if (result.code === 0 && result.stdout.trim() !== "") return true;
+  return INIT_MARKERS.some((marker) => fs.existsSync(path.join(repo, marker)));
 }
 
 export function snapshot(repo, env = process.env) {

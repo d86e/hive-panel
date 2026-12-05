@@ -5,7 +5,7 @@ import os from "node:os";
 import path from "node:path";
 import test from "node:test";
 import { createServer } from "../src/server.js";
-import { snapshot } from "../src/data.js";
+import { INIT_MARKERS, snapshot } from "../src/data.js";
 import { git, writeHiveRef } from "./helpers.mjs";
 
 const publicDir = path.resolve(import.meta.dirname, "..", "public");
@@ -14,6 +14,12 @@ const bin = path.resolve(import.meta.dirname, "..", "bin", "hive-panel.js");
 function fixtureRepo() {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "hp-init-"));
   git(dir, ["init", "-q"]);
+  return dir;
+}
+
+function marker(dir, name = "roles.yaml") {
+  fs.mkdirSync(path.join(dir, ".hive"), { recursive: true });
+  fs.writeFileSync(path.join(dir, ".hive", name), name === "roles.yaml" ? "roles: {}\n" : "{}\n");
   return dir;
 }
 
@@ -44,10 +50,11 @@ function close(server) {
   return new Promise((resolve) => server.close(resolve));
 }
 
-test("a snapshot reports initialised: false until refs/hive/v1 exists", () => {
+test("a snapshot stays uninitialised until hive init markers or refs/hive/v1 exist", () => {
   const dir = fixtureRepo();
   const env = shims(dir);
 
+  assert.deepEqual(INIT_MARKERS, [".hive/roles.yaml", ".hive/config.json"]);
   const before = snapshot(dir, env);
   assert.equal(before.initialised, false);
   assert.deepEqual(before.board, []);
@@ -59,11 +66,28 @@ test("a snapshot reports initialised: false until refs/hive/v1 exists", () => {
   const notARepo = snapshot(plain, env);
   assert.equal(notARepo.initialised, false);
 
-  writeHiveRef(dir);
-  const after = snapshot(dir, env);
-  assert.equal(after.initialised, true);
-  assert.equal(after.tasks.length, 1);
-  assert.equal(after.stats.total, 1);
+  // hive init writes .hive/roles.yaml and no refs yet: that alone is initialised.
+  marker(dir);
+  const afterInit = snapshot(dir, env);
+  assert.equal(afterInit.initialised, true);
+  assert.equal(afterInit.tasks.length, 1);
+  assert.equal(afterInit.stats.total, 1);
+
+  // .hive/config.json is the other marker (hive versions that write it).
+  const configDir = marker(fixtureRepo(), "config.json");
+  assert.equal(snapshot(configDir, env).initialised, true);
+
+  // A marker works even outside git: the page only reads the directory.
+  const plainMarker = marker(fs.mkdtempSync(path.join(os.tmpdir(), "hp-plain-marker-")));
+  assert.equal(snapshot(plainMarker, env).initialised, true);
+
+  // The refs path still works for repositories that wrote a ref first.
+  const refsDir = fixtureRepo();
+  writeHiveRef(refsDir);
+  const afterRef = snapshot(refsDir, env);
+  assert.equal(afterRef.initialised, true);
+  assert.equal(afterRef.tasks.length, 1);
+  assert.equal(afterRef.stats.total, 1);
 });
 
 test("the snapshot endpoint answers 200 for a repo that Hive has not initialised", async () => {
@@ -86,10 +110,15 @@ test("the snapshot endpoint answers 200 for a repo that Hive has not initialised
     assert.equal(data.stats, null);
     assert.equal(data.writable, false);
 
-    writeHiveRef(dir);
+    // hive init finished: .hive/roles.yaml landed, no git ref exists yet.
+    marker(dir);
     const initialised = await fetch("http://127.0.0.1:" + port + "/api/snapshot");
     const next = await initialised.json();
     assert.equal(next.initialised, true);
+
+    writeHiveRef(dir);
+    const afterRef = await (await fetch("http://127.0.0.1:" + port + "/api/snapshot")).json();
+    assert.equal(afterRef.initialised, true);
   } finally {
     await close(server);
   }

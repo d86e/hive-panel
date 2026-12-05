@@ -72,7 +72,7 @@ N 条经验」的经验读取行），还有该状态可用的动作。宿主能
 
 ## 仓库还没初始化时
 
-`GET /api/snapshot` 永远返回 `200`。`initialised` 在 git 里出现 `refs/hive/v1` 下的 ref（ref 本身，或像 `refs/hive/v1/mode` 这样的子 ref）之后变成 `true`。在它是 `false` 时，服务不去跑 Hive CLI：`board` 和 `tasks` 是 `[]`、`stats` 是 `null`，页面显示「初始化 Hive」面板。这样启动器可以从「还没初始化」一直观察到就绪，而不用把中间状态当成错误。
+`GET /api/snapshot` 永远返回 `200`。`initialised` 在下列任一条件成立时为 `true`：`hive init` 已经写出标记文件（`.hive/roles.yaml` 或 `.hive/config.json`），或 git 里出现 `refs/hive/v1` 下的 ref（ref 本身，或像 `refs/hive/v1/mode` 这样的子 ref）。`hive init` 本身不写 ref，所以初始化完成后立即靠标记文件把页面切到就绪。在它是 `false` 时，服务不去跑 Hive CLI：`board` 和 `tasks` 是 `[]`、`stats` 是 `null`，页面显示「初始化 Hive」面板。这样启动器可以从「还没初始化」一直观察到就绪，而不用把中间状态当成错误。
 
 ## 写模式
 

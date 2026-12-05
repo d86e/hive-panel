@@ -38,10 +38,18 @@ GET /api/snapshot
 
 A missing CLI yields an empty array or null; the page degrades, it never fails.
 
-`initialised` is true once git has a ref under `refs/hive/v1` (the ref itself or a
-sub-ref such as `refs/hive/v1/mode`). While it is false the server does not spawn
-the CLIs: `board` and `tasks` are `[]`, `stats` is `null`, and the response is
-still `200` — never `404` — so a launcher can poll until `hive init` lands.
+`initialised` is true when **either** signal is present:
+
+- git has a ref under `refs/hive/v1` (the ref itself or a sub-ref such as
+  `refs/hive/v1/mode`), or
+- `hive init` has written its marker file: `.hive/roles.yaml` or `.hive/config.json`.
+
+`hive init` writes only `.hive/` files and git hooks — refs appear on the first
+board/mode/task write — so the markers are checked as well; otherwise a freshly
+initialised repository stayed "uninitialised" until something else wrote a ref.
+While `initialised` is false the server does not spawn the CLIs: `board` and
+`tasks` are `[]`, `stats` is `null`, and the response is still `200` — never
+`404` — so a launcher can poll until `hive init` lands.
 
 ## 3. Health
 

@@ -88,11 +88,14 @@ hidden. One process serves one repository.
 ## When the repository is not initialised
 
 `GET /api/snapshot` always answers `200`. Its `initialised` field turns `true`
-once git has a ref under `refs/hive/v1` (the ref itself or a sub-ref such as
-`refs/hive/v1/mode`). While it is `false` the server does not run the Hive
-CLIs: `board` and `tasks` are `[]`, `stats` is `null` and the page shows the
-"Initialise Hive" pane. That lets a launcher watch a repository from "not
-initialised" to ready without treating it as an error.
+when either `hive init` has written its marker file (`.hive/roles.yaml` or
+`.hive/config.json`) or git has a ref under `refs/hive/v1` (the ref itself or a
+sub-ref such as `refs/hive/v1/mode`). `hive init` itself writes no refs, so the
+marker files are what flip the page right after initialising. While it is
+`false` the server does not run the Hive CLIs: `board` and `tasks` are `[]`,
+`stats` is `null` and the page shows the "Initialise Hive" pane. That lets a
+launcher watch a repository from "not initialised" to ready without treating it
+as an error.
 
 ## Write mode
 

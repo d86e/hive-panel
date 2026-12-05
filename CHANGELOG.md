@@ -1,5 +1,16 @@
 # Changelog
 
+## [Unreleased]
+
+### Fixed
+
+- `initialised` no longer depends only on `refs/hive/v1`: `hive init` writes
+  `.hive/roles.yaml` (or `.hive/config.json` in some versions) and no git refs, so a
+  freshly initialised repository and the page stayed on the "Initialise Hive" pane
+  until the first board/mode/task write created a ref. The snapshot now treats either
+  marker file, or a ref, as initialised; the behaviour is covered by
+  `test/initialised.test.mjs` for the snapshot function and the HTTP endpoint.
+
 ## [1.0.0] - 2026-12-04
 
 ### Stable
