@@ -2329,6 +2329,12 @@ export const messages = Object.freeze({
     "supervisor.runningCount": "running {count}",
     "supervisor.idle": "idle",
     "supervisor.backoff": "backoff",
+    "supervisor.pause": "Pause",
+    "supervisor.resume": "Resume",
+    "supervisor.pauseAria": "Pause the supervisor for {repo}",
+    "supervisor.resumeAria": "Resume the supervisor for {repo}",
+    "supervisor.pauseFailed": "Could not pause the supervisor",
+    "supervisor.resumeFailed": "Could not resume the supervisor",
     "supervisor.paused": "Paused",
     "supervisor.normal": "Normal",
     "supervisor.unresponsive": "Unresponsive",
@@ -2700,6 +2706,12 @@ export const messages = Object.freeze({
     "supervisor.runningCount": "运行中 {count}",
     "supervisor.idle": "空闲",
     "supervisor.backoff": "退避",
+    "supervisor.pause": "暂停",
+    "supervisor.resume": "恢复",
+    "supervisor.pauseAria": "暂停 {repo} 的监督器",
+    "supervisor.resumeAria": "恢复 {repo} 的监督器",
+    "supervisor.pauseFailed": "暂停监督器失败",
+    "supervisor.resumeFailed": "恢复监督器失败",
     "supervisor.paused": "已暂停",
     "supervisor.normal": "正常",
     "supervisor.unresponsive": "未响应",
@@ -3560,7 +3572,9 @@ function normalizeSupervisorStatus(payload) {
     const repo = asString(source.repo || source.path || source.cwd || source.directory || source.root || source.name);
     if (!repo) continue;
     const rawState = asString(source.state || source.status || source.phase || source.mode).toLowerCase();
-    const paused = source.paused === true || source.suspended === true || /paus|stop|suspend/.test(rawState);
+    const pausedBy = asString(source.pausedBy || source.paused_by);
+    const paused = source.paused === true || source.suspended === true || pausedBy !== "";
+    const statePaused = paused || /paus|stop|suspend/.test(rawState);
     const running =
       supervisorCount(source.running) ??
       supervisorCount(source.active) ??
@@ -3586,7 +3600,7 @@ function normalizeSupervisorStatus(payload) {
     );
     const lastCheckAt = asString(source.lastCheckAt || source.last_check_at);
     let state = "idle";
-    if (paused) state = "paused";
+    if (statePaused) state = "paused";
     else if (source.backoff === true || /backoff|back-off|retry|delay|wait/.test(rawState)) state = "backoff";
     else if (/run|active|busy|working/.test(rawState)) state = "running";
     else if (/idle|ready|free/.test(rawState)) state = "idle";
@@ -3595,6 +3609,7 @@ function normalizeSupervisorStatus(payload) {
       repo,
       state,
       paused,
+      pausedBy,
       running,
       queued,
       lastCheckAt,
@@ -4196,6 +4211,7 @@ export function mount(root, options = {}) {
   const queenDismissedFallback = new Set();
   let supervisorData = [];
   let supervisorMeta = { count: 0, last: null };
+  let supervisorBusy = false;
   let supervisorScopeSignature = null;
   let supervisorRequest = null;
   let limitsOverlay = null;
@@ -7217,6 +7233,7 @@ function renderMarkdownInto(doc, host, source) {
   function setSupervisorData(rows) {
     supervisorData = Array.isArray(rows) ? rows : [];
     renderSupervisor();
+    if (lastModel) renderActions(lastModel);
   }
 
 
@@ -7349,9 +7366,55 @@ function renderMarkdownInto(doc, host, source) {
     freezeSlot.appendChild(banner);
   }
 
+  async function toggleSupervisorPause(row, button) {
+    if (destroyed || !fetchImpl || supervisorBusy || !row) return;
+    const resuming = row.paused === true;
+    supervisorBusy = true;
+    if (button) button.disabled = true;
+    try {
+      const response = await fetchImpl(supervisorEndpoint(resuming ? "resume" : "pause"), {
+        method: "POST",
+        headers: { "content-type": "application/json", accept: "application/json" },
+        body: JSON.stringify({ repo: row.repo }),
+      });
+      let payload = null;
+      try {
+        payload = response && typeof response.json === "function" ? await response.json() : null;
+      } catch {
+        payload = null;
+      }
+      const status = response ? Number(response.status) || 0 : 0;
+      if (!response || response.ok === false || (payload && payload.ok === false)) {
+        const error = new Error(resuming ? "supervisor resume failed" : "supervisor pause failed");
+        error.stderr = asString(payload && (payload.stderr || payload.message || payload.error)) || (status ? "HTTP " + String(status) : "");
+        throw error;
+      }
+      if (destroyed) return;
+      row.paused = !resuming;
+      row.pausedBy = resuming ? "" : "manual";
+      renderSupervisor();
+      if (lastModel) renderActions(lastModel);
+      await refreshSupervisor(true);
+      if (!destroyed && lastModel) renderActions(lastModel);
+    } catch (error) {
+      if (!destroyed) {
+        const fallback = translate(resuming ? "supervisor.resumeFailed" : "supervisor.pauseFailed");
+        showToast("error", fallback, actionErrorDetail(error) || fallback);
+      }
+    } finally {
+      supervisorBusy = false;
+      if (!destroyed && button && button.parentNode) button.disabled = false;
+    }
+  }
+
   function renderActions(model) {
     clearNode(actionsNode);
-    for (const action of model.actions) {
+    const supervisorRow = currentSupervisorRow();
+    const supervisorToggle = Boolean(model.writable !== false && supervisorRow && supervisorRow.repo && supervisorRow.unmanaged !== true);
+    const actions = supervisorToggle
+      ? model.actions.filter((action) => action.name !== "mode")
+      : model.actions;
+    for (const action of actions) {
       const variant = action.name === "add" ? " hive-settings-primary" : "";
       const button = element(doc, "button", "hive-btn" + variant, translate(action.labelKey));
       setAttr(button, "type", "button");
@@ -7363,6 +7426,19 @@ function renderMarkdownInto(doc, host, source) {
       if (action.name === "plan" && planDialogNode) planTriggerButton = button;
       actionsNode.appendChild(button);
     }
+    if (!supervisorToggle) return;
+    const paused = supervisorRow.paused === true;
+    const labelKey = paused ? "supervisor.resume" : "supervisor.pause";
+    const ariaKey = paused ? "supervisor.resumeAria" : "supervisor.pauseAria";
+    const button = element(doc, "button", "hive-btn hive-supervisor-toggle", translate(labelKey));
+    setAttr(button, "type", "button");
+    const label = translate(ariaKey).replace("{repo}", supervisorRow.repo);
+    setAttr(button, "title", label);
+    setAttr(button, "aria-label", label);
+    button.addEventListener("click", () => {
+      void toggleSupervisorPause(supervisorRow, button);
+    });
+    actionsNode.appendChild(button);
   }
 
   function selectedCount() {

@@ -780,7 +780,107 @@ test("the supervisor status text has no pause or resume control", async () => {
   assert.equal(buttons(inline).length, 0, "the supervisor status text has no pause/resume control");
   const toggles = buttons(harness.root).filter((button) => /^(pause|resume|暂停|恢复)$/i.test(button.textContent));
   assert.equal(toggles.length, 1, "the page has exactly one pause/resume control");
+  assert.equal(byClass(harness.root, "hive-supervisor-toggle")[0].textContent, "Pause", "a state string alone does not decide pause/resume; the paused field does");
   assert.equal(supervisorActionCalls, 0, "the status text does not trigger supervisor actions");
+  panel.destroy();
+});
+
+test("supervisor auto-pause shows Resume and calls op=resume with the repo", async () => {
+  const harness = createHarness();
+  const snapshot = createSnapshot();
+  snapshot.repo = "/repo/sup";
+  let status = {
+    repos: [{
+      repo: "/repo/sup",
+      state: "backoff",
+      paused: false,
+      pausedBy: "supervisor",
+      running: 0,
+      lastCheckAt: new Date().toISOString(),
+    }],
+  };
+  const calls = [];
+  const fetch = async (url, init = {}) => {
+    const textUrl = String(url);
+    if (textUrl.includes("/api/hive-runner")) {
+      if (textUrl.includes("op=resume")) {
+        calls.push({ url: textUrl, body: JSON.parse(init.body || "{}") });
+        status = {
+          repos: [{ ...status.repos[0], state: "running", paused: false, pausedBy: "", running: 0 }],
+        };
+        return response({ ok: true });
+      }
+      return response(status);
+    }
+    if (textUrl.endsWith("/snapshot")) return response(snapshot);
+    throw new Error("unexpected url: " + textUrl);
+  };
+  const panel = mount(harness.root, { fetch, supervisorUrl: "/api/hive-runner", intervalMs: 60000 });
+  await settle();
+  const toggle = byClass(harness.root, "hive-supervisor-toggle")[0];
+  assert.ok(toggle, "the rightmost control is the supervisor toggle");
+  assert.equal(toggle.textContent, "Resume", "pausedBy=supervisor is paused even when state is backoff");
+  toggle.dispatch("click");
+  await settle();
+  assert.equal(calls.length, 1);
+  assert.ok(calls[0].url.includes("op=resume"));
+  assert.deepEqual(calls[0].body, { repo: "/repo/sup" });
+  const updated = byClass(harness.root, "hive-supervisor-toggle")[0];
+  assert.equal(updated.textContent, "Pause", "a successful resume updates the toggle");
+  panel.destroy();
+});
+
+test("a manual supervisor pause also shows Resume", async () => {
+  const harness = createHarness();
+  const snapshot = createSnapshot();
+  snapshot.repo = "/repo/manual";
+  const status = {
+    repos: [{ repo: "/repo/manual", state: "paused", paused: true, pausedBy: "manual", running: 0, lastCheckAt: new Date().toISOString() }],
+  };
+  const fetch = async (url) => {
+    const textUrl = String(url);
+    if (textUrl.includes("/api/hive-runner")) return response(status);
+    if (textUrl.endsWith("/snapshot")) return response(snapshot);
+    throw new Error("unexpected url: " + textUrl);
+  };
+  const panel = mount(harness.root, { fetch, supervisorUrl: "/api/hive-runner", intervalMs: 60000 });
+  await settle();
+  const toggle = byClass(harness.root, "hive-supervisor-toggle")[0];
+  assert.ok(toggle);
+  assert.equal(toggle.textContent, "Resume", "a manual pause uses the same Resume control");
+  panel.destroy();
+});
+
+test("a failed supervisor resume shows the host reason", async () => {
+  const harness = createHarness();
+  const snapshot = createSnapshot();
+  snapshot.repo = "/repo/sup";
+  const status = {
+    repos: [{
+      repo: "/repo/sup",
+      state: "paused",
+      paused: true,
+      pausedBy: "supervisor",
+      running: 0,
+      lastCheckAt: new Date().toISOString(),
+    }],
+  };
+  const fetch = async (url) => {
+    const textUrl = String(url);
+    if (textUrl.includes("/api/hive-runner")) {
+      if (textUrl.includes("op=resume")) return response({ ok: false, message: "repo is locked" }, 409);
+      return response(status);
+    }
+    if (textUrl.endsWith("/snapshot")) return response(snapshot);
+    throw new Error("unexpected url: " + textUrl);
+  };
+  const panel = mount(harness.root, { fetch, supervisorUrl: "/api/hive-runner", intervalMs: 60000 });
+  await settle();
+  byClass(harness.root, "hive-supervisor-toggle")[0].dispatch("click");
+  await settle();
+  const toast = byClass(harness.root, "hive-toast")[0];
+  assert.ok(toast, "a failed resume surfaces a toast");
+  assert.ok(collectText(toast).includes("repo is locked"), "the host reason is readable");
   panel.destroy();
 });
 
