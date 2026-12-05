@@ -1,5 +1,15 @@
 # Changelog
 
+## [1.0.16] - 2026-12-05
+
+### Reverted
+
+- Removed the manual "reinitialise" entry from the board header: a repository is
+  initialised once (hive init), and the button only invited accidental re-runs.
+
+### Tests
+
+- The full panel suite passes, including the absence of the reinitialise entry.
 ## [1.0.15] - 2026-12-05
 
 ### Changed
