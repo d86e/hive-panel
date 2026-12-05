@@ -1,5 +1,21 @@
 # Changelog
 
+## [1.0.14] - 2026-12-05
+
+### Changed
+
+- Tasks are paged inside independently scrolling lanes: each lane keeps its own scroll
+  position, appending new data never moves it, and the dialog scrolls rather than nesting
+  scroll containers.
+- Each lane caps its data at 5000 records, renders a 20-row virtual window and shows a
+  recycle hint past the limit; task search and task details are served by the backend so
+  large boards stay responsive.
+
+### Tests
+
+- 106 tests pass, including the lane-local scroll, the bounded data and virtual window,
+  the append-without-move behaviour and the server-side search/detail routes.
+
 ## [1.0.13] - 2026-12-05
 
 ### Added
