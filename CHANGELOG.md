@@ -13,6 +13,10 @@
 
 - 85 tests pass, including the zero-workers-with-claims chip and its tooltip copy.
 
+### Published
+
+- npm: `@d86e/hive-panel@1.0.3` on 2026-12-05.
+
 ## [1.0.2] - 2026-12-05
 
 ### Changed
