@@ -16,6 +16,10 @@
 - 106 tests pass, including the lane-local scroll, the bounded data and virtual window,
   the append-without-move behaviour and the server-side search/detail routes.
 
+### Published
+
+- npm: `@d86e/hive-panel@1.0.14` on 2026-12-05.
+
 ## [1.0.13] - 2026-12-05
 
 ### Added
