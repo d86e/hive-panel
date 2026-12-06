@@ -2072,8 +2072,6 @@ dialog.hive-dialog .hive-dialog-body { flex: 1 1 auto; min-height: 0; overflow: 
 .hive-lane-loading { padding: 6px 8px; color: var(--hive-fg-faint); font-size: 11px; line-height: 1.5; text-align: center; }
 .hive-lane-loading.is-hidden { display: none; }
 .hive-lane-head-actions { display: inline-flex; align-items: center; gap: 3px; margin-left: auto; }
-.hive-lane-more-top, .hive-lane-latest { padding: 1px 5px; font-size: 10px; font-weight: 600; letter-spacing: 0; line-height: 1.4; text-transform: none; }
-.hive-lane-more-top.is-hidden, .hive-lane-latest.is-hidden { display: none; }
 .hive-lane-recycle { display: flex; flex: 0 0 auto; align-items: center; gap: 4px; padding: 4px 7px; border-bottom: 1px solid var(--hive-line-2); background: var(--hive-bg-layer-2); color: var(--hive-fg-soft); font-size: 10px; line-height: 1.4; }
 .hive-lane-recycle.is-hidden { display: none; }
 .hive-lane-recycle-text { min-width: 0; overflow-wrap: anywhere; }
@@ -7903,9 +7901,6 @@ function renderMarkdownInto(doc, host, source) {
     const count = element(doc, "span", "hive-count", "0");
     head.appendChild(count);
     const headActions = element(doc, "span", "hive-lane-head-actions");
-    const topMore = element(doc, "button", "hive-btn hive-btn-ghost hive-lane-more-top is-hidden", translate("board.loadMore"));
-    setAttr(topMore, "type", "button");
-    headActions.appendChild(topMore);
     const menuButton = element(doc, "button", "hive-btn hive-btn-ghost hive-lane-menu-button", "…");
     setAttr(menuButton, "type", "button");
     setAttr(menuButton, "title", translate("board.more"));
@@ -8005,6 +8000,15 @@ function renderMarkdownInto(doc, host, source) {
     column.appendChild(paging);
     state.more = more;
     state.pageError = pageError;
+    pageError.addEventListener("click", () => {
+      if (state.pageFailure) void loadLanePage(state.lane, state);
+    });
+    pageError.addEventListener("keydown", (event) => {
+      if (state.pageFailure && (event.key === "Enter" || event.key === " ")) {
+        if (typeof event.preventDefault === "function") event.preventDefault();
+        void loadLanePage(state.lane, state);
+      }
+    });
     state.loadingRow = loadingRow;
     state.recycle = recycle;
     state.recycleText = recycleText;
@@ -8017,13 +8021,9 @@ function renderMarkdownInto(doc, host, source) {
     more.addEventListener("click", () => {
       void loadLanePage(state.lane, state);
     });
-    topMore.addEventListener("click", () => {
-      void loadLanePage(state.lane, state);
-    });
     recycleButton.addEventListener("click", () => {
       void reloadLaneLatest(state.lane, state);
     });
-    state.topMore = topMore;
     observeLaneResize(state);
     return state;
   }
@@ -8131,8 +8131,6 @@ function renderMarkdownInto(doc, host, source) {
     state.pageFailure = "";
     state.more.disabled = true;
     state.more.textContent = translate("board.loading");
-    state.topMore.disabled = true;
-    state.topMore.textContent = translate("board.loading");
     state.loadingRow.className = "hive-lane-loading";
     state.pageError.className = "hive-lane-page-error is-hidden";
     const list = state.list;
@@ -8199,8 +8197,6 @@ function renderMarkdownInto(doc, host, source) {
     state.pageFailure = "";
     state.more.disabled = true;
     state.more.textContent = translate("board.loading");
-    state.topMore.disabled = true;
-    state.topMore.textContent = translate("board.loading");
     state.loadingRow.className = "hive-lane-loading";
     state.pageError.className = "hive-lane-page-error is-hidden";
     state.list.scrollTop = 0;
@@ -8278,25 +8274,28 @@ function renderMarkdownInto(doc, host, source) {
         setAttr(state.retrySelectedButton, "aria-label", retryLabel);
       }
       const hasMore = Boolean(pageInfo && pageInfo.hasMore);
-      state.more.className = "hive-btn hive-btn-ghost hive-lane-more" + (hasMore ? "" : " is-hidden");
+      state.more.className = "hive-btn hive-btn-ghost hive-lane-more" + (hasMore && !state.pageFailure ? "" : " is-hidden");
       state.recycle.className = "hive-lane-recycle" + (state.recycled > 0 ? "" : " is-hidden");
       state.recycleText.textContent = state.recycled > 0
         ? translate("board.recycled").replace("{count}", String(state.recycled)) + " · "
         : "";
       state.loadingRow.className = "hive-lane-loading" + (state.loadingPage && !state.initialLoading ? "" : " is-hidden");
-      state.topMore.className = "hive-btn hive-btn-ghost hive-lane-more-top" + (hasMore ? "" : " is-hidden");
-      state.topMore.disabled = state.loadingPage === true;
-      state.topMore.textContent = state.loadingPage ? translate("board.loading") : translate("board.loadMore");
       state.more.disabled = state.loadingPage === true;
       state.more.textContent = state.loadingPage
         ? translate("board.loading")
-        : state.pageFailure
-          ? translate("board.retry")
-          : translate("board.loadMore");
+        : translate("board.loadMore");
       state.pageError.className = "hive-lane-page-error" + (state.pageFailure ? "" : " is-hidden");
-      state.pageError.textContent = state.pageFailure
-        ? translate("board.loadFailed") + ": " + state.pageFailure
-        : "";
+      if (state.pageFailure) {
+        state.pageError.textContent = translate("board.loadFailed") + " · " + translate("board.retry") + ": " + state.pageFailure;
+        setAttr(state.pageError, "role", "button");
+        setAttr(state.pageError, "tabindex", "0");
+        setAttr(state.pageError, "title", translate("board.retry"));
+      } else {
+        state.pageError.textContent = "";
+        setAttr(state.pageError, "role", "status");
+        setAttr(state.pageError, "tabindex", "-1");
+        setAttr(state.pageError, "title", "");
+      }
       seen.add(lane);
     }
     for (const [lane, state] of laneRenderState) {

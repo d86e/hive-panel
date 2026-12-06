@@ -3152,9 +3152,10 @@ test("lane pagination keeps scroll position and stays inside the list", async ()
   }
 
   const buttonCase = await mountPaged();
-  const topMore = byClass(buttonCase.lane, "hive-lane-more-top")[0];
-  assert.ok(topMore, "the lane header has a load-more entry");
-  topMore.dispatch("click");
+  assert.equal(byClass(buttonCase.lane, "hive-lane-more-top").length, 0, "the lane header has no load-more entry");
+  const bottomMore = byClass(buttonCase.lane, "hive-lane-more")[0];
+  assert.ok(bottomMore, "the load-more control lives at the bottom of the list");
+  bottomMore.dispatch("click");
   await settle();
   assert.equal(buttonCase.pageCalls(), 1);
   assert.equal(buttonCase.list.scrollTop, 50, "appending leaves scrollTop completely unchanged");
@@ -3166,7 +3167,7 @@ test("lane pagination keeps scroll position and stays inside the list", async ()
   buttonCase.panel.destroy();
 
   const bottomCase = await mountPaged({ atBottom: true });
-  byClass(bottomCase.lane, "hive-lane-more-top")[0].dispatch("click");
+  byClass(bottomCase.lane, "hive-lane-more")[0].dispatch("click");
   await settle();
   assert.equal(bottomCase.list.scrollTop, 5400, "even a bottom-sticky list does not move after append");
   bottomCase.panel.destroy();
@@ -3301,7 +3302,7 @@ test("a 50k lane keeps bounded DOM data and recycles old pages", async () => {
   assert.ok(byClass(harness.root, "hive-card").length <= 80, "the DOM stays bounded for 5000 loaded rows");
   const loadedLane = byClass(harness.root, "hive-lane-pending")[0];
   assert.ok(collectText(byClass(loadedLane, "hive-count")[0]).includes("5000 / 50000"));
-  byClass(loadedLane, "hive-lane-more-top")[0].dispatch("click");
+  byClass(loadedLane, "hive-lane-more")[0].dispatch("click");
   await settle();
   assert.equal(pageCalls, 1);
   const afterLane = byClass(harness.root, "hive-lane-pending")[0];
@@ -3361,6 +3362,49 @@ function wheelEvent(deltaY, deltaMode = 0) {
   event.preventDefault = () => { event.defaultPrevented = true; };
   return event;
 }
+
+test("lane pagination failure renders a retry row at the list bottom", async () => {
+  const harness = createHarness();
+  const snapshot = createSnapshot();
+  const firstPage = Array.from({ length: 200 }, (_, index) => ({
+    id: "p-" + String(index + 1),
+    title: "Paged " + String(index + 1),
+    state: "pending",
+    role: "coder",
+  }));
+  snapshot.tasks = firstPage;
+  snapshot.stats = { total: 400, byState: { pending: 400 }, byRole: { coder: 400 }, oldestPending: null };
+  snapshot.lanePages = {
+    pending: { total: 400, cursor: "200", hasMore: true },
+    claimed: { total: 0, cursor: "", hasMore: false },
+    done: { total: 0, cursor: "", hasMore: false },
+    failed: { total: 0, cursor: "", hasMore: false },
+  };
+  const fail = true;
+  const fetch = async (url) => {
+    const textUrl = String(url);
+    if (textUrl.endsWith("/snapshot")) return response(snapshot);
+    if (textUrl.includes("/api/tasks?")) {
+      if (fail) return { ok: false, status: 500, headers: { get: () => "text/plain" }, text: async () => "boom", json: async () => ({}) };
+      return response({ ok: true, items: [], total: 400, cursor: "", hasMore: false });
+    }
+    throw new Error("unexpected url: " + textUrl);
+  };
+  const panel = mount(harness.root, { fetch, intervalMs: 60000 });
+  await settle();
+  const lane = byClass(harness.root, "hive-lane-pending")[0];
+  assert.equal(collectText(byClass(lane, "hive-lane-head")[0]).includes("Load more"), false, "the lane title has no load-more entry");
+  byClass(lane, "hive-lane-more")[0].dispatch("click");
+  await settle();
+  const currentLane = byClass(harness.root, "hive-lane-pending")[0];
+  const paging = byClass(currentLane, "hive-lane-paging")[0];
+  const errorRow = byClass(currentLane, "hive-lane-page-error")[0];
+  assert.ok(errorRow, "a failed page keeps a bottom retry row");
+  assert.equal(errorRow.parentNode, paging, "the retry row is the lane's bottom paging row");
+  assert.ok(collectText(errorRow).includes("Could not load more · Retry"));
+  assert.equal(byClass(currentLane, "hive-lane-more")[0].className.includes("is-hidden"), true);
+  panel.destroy();
+});
 
 test("lane and event wheels only consume scrolling they can perform", async () => {
   const harness = createHarness();
@@ -4699,6 +4743,8 @@ test("event pagination failures keep loaded rows and retry at the bottom", async
   assert.equal(byClass(harness.root, "hive-event-error").length, 0);
   const errorRow = byClass(harness.root, "hive-events-page-error")[0];
   assert.ok(errorRow, "the failed page shows a bottom error row");
+  assert.equal(errorRow.parentNode, list, "the event retry row belongs to the bottom of the event list");
+  assert.equal(collectText(byClass(harness.root, "hive-events-head")[0]).includes("Load more"), false, "the event header has no load-more entry");
   assert.ok(collectText(errorRow).includes("更早的事件加载失败"));
   assert.ok(collectText(errorRow).includes("重试"));
   assert.ok(collectText(errorRow).includes("500"), "the HTTP status is explained");
