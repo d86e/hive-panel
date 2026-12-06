@@ -3009,13 +3009,13 @@ test("lanes fill the panel and only their lists scroll", async () => {
   for (const rule of [
     ".hive-viewport { height: 100%; max-height: 100dvh; min-height: 0; overflow: hidden;",
     ".hive { height: 100%; max-height: 100dvh; min-height: 0; overflow: hidden;",
-    ".hive-main { display: flex; flex: 1 1 auto; flex-direction: column; min-height: 0;",
-    ".hive-board { display: flex; flex: 1 1 auto; flex-direction: column; min-height: 0; overflow: hidden;",
-    ".hive-stage { display: flex; flex: 1 1 0; flex-direction: column; min-height: 0; overflow: hidden;",
-    ".hive-lanes { flex: 1 1 0; align-items: stretch; min-height: 0; overflow: hidden;",
-    ".hive-lane { display: flex; flex: 1 1 auto; flex-direction: column; min-height: 0; max-height: 100%; overflow: hidden;",
+    ".hive-main { display: flex; flex: 1 1 auto; flex-direction: column; height: 100%; min-height: 0;",
+    ".hive-board { display: flex; flex: 1 1 auto; flex-direction: column; height: 100%; min-height: 0; overflow: hidden;",
+    ".hive-stage { display: flex; flex: 1 1 auto; flex-direction: column; height: 100%; min-height: 0; overflow: hidden;",
+    ".hive-lanes { flex: 1 1 auto; align-items: stretch; height: 100%; min-height: 420px; overflow: hidden;",
+    ".hive-lane { display: flex; flex-direction: column; min-height: 420px; max-height: 100%; overflow: hidden;",
     ".hive-lane-head { flex: 0 0 auto;",
-    ".hive-lane-cards { flex: 1 1 0; height: 0; min-height: 0; max-height: 100%; overflow-x: hidden; overflow-y: auto;",
+    ".hive-lane-cards { flex: 1 1 auto; height: auto; min-height: 224px; max-height: 100%; overflow-x: hidden; overflow-y: auto;",
     ".hive-skeleton { flex: 1 1 auto; min-height: 0;",
   ]) {
     assert.ok(style.textContent.includes(rule), "missing lane layout rule " + rule);
@@ -3023,6 +3023,45 @@ test("lanes fill the panel and only their lists scroll", async () => {
   assert.equal(style.textContent.includes("min-height: 640px"), false, "the panel does not force page scrolling");
   assert.ok(style.textContent.includes("flex-direction: column"), "narrow screens stack the lanes");
   assert.ok(style.textContent.includes("min-height: 100dvh"), "stacked narrow layouts may scroll the page");
+  panel.destroy();
+});
+
+test("a collapsed lane viewport never renders fewer than eight rows", async () => {
+  const harness = createHarness();
+  const snapshot = createSnapshot();
+  const tasks = Array.from({ length: 24 }, (_, index) => ({
+    id: "s-" + String(index + 1), title: "Row " + String(index + 1), state: "pending", role: "coder",
+  }));
+  snapshot.tasks = tasks;
+  snapshot.stats = { total: 24, byState: { pending: 24 }, byRole: { coder: 24 }, oldestPending: null };
+  snapshot.lanePages = {
+    pending: { total: 24, cursor: "c-24", hasMore: false },
+    claimed: { total: 0, cursor: "", hasMore: false },
+    done: { total: 0, cursor: "", hasMore: false },
+    failed: { total: 0, cursor: "", hasMore: false },
+  };
+  const panel = mount(harness.root, {
+    fetch: async (url) => {
+      if (String(url).endsWith("/snapshot")) return response(snapshot);
+      throw new Error("unexpected url: " + String(url));
+    },
+    intervalMs: 60000,
+  });
+  await settle();
+  let lane = byClass(harness.root, "hive-lane-pending")[0];
+  assert.ok(byClass(lane, "hive-card").length >= 8, "the first frame renders at least eight rows");
+  let list = byClass(lane, "hive-lane-cards")[0];
+  list.clientHeight = 0;
+  list.getBoundingClientRect = () => ({ height: 0 });
+  list.dispatch("scroll");
+  await settle();
+  lane = byClass(harness.root, "hive-lane-pending")[0];
+  list = byClass(lane, "hive-lane-cards")[0];
+  list.clientHeight = 0;
+  list.getBoundingClientRect = () => ({ height: 0 });
+  list.dispatch("scroll");
+  await settle();
+  assert.ok(byClass(lane, "hive-card").length >= 8, "a zero-height container falls back to eight rows");
   panel.destroy();
 });
 
@@ -3317,7 +3356,7 @@ test("load more requests 50 rows and appends only that page", async () => {
   const style = harness.doc.querySelector("style[data-hive-panel-overlays]");
   const rules = [...style.textContent.matchAll(/\.hive-lane-cards\s*\{([^}]*)\}/g)].map((match) => match[1]);
   assert.ok(rules.some((rule) => /overflow-y:\s*auto/.test(rule)), "the lane list owns its vertical scrollbar");
-  assert.ok(rules.some((rule) => /min-height:\s*0/.test(rule) && /flex:\s*1 1 0/.test(rule)), "the list is a fixed flex viewport, not content height");
+  assert.ok(rules.some((rule) => /min-height:\s*224px/.test(rule) && /flex:\s*1 1 auto/.test(rule)), "the list is a fixed flex viewport, not content height");
   panel.destroy();
 });
 

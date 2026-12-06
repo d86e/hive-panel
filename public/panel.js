@@ -2046,13 +2046,13 @@ dialog.hive-dialog .hive-dialog-body { flex: 1 1 auto; min-height: 0; overflow: 
 /* The panel fills the host; each lane owns its height and scrollbar. */
 .hive-viewport { height: 100%; max-height: 100dvh; min-height: 0; overflow: hidden; }
 .hive { height: 100%; max-height: 100dvh; min-height: 0; overflow: hidden; }
-.hive-main { display: flex; flex: 1 1 auto; flex-direction: column; min-height: 0; }
-.hive-board { display: flex; flex: 1 1 auto; flex-direction: column; min-height: 0; overflow: hidden; }
-.hive-stage { display: flex; flex: 1 1 0; flex-direction: column; min-height: 0; overflow: hidden; }
-.hive-lanes { flex: 1 1 0; align-items: stretch; min-height: 0; overflow: hidden; }
-.hive-lane { display: flex; flex: 1 1 auto; flex-direction: column; min-height: 0; max-height: 100%; overflow: hidden; }
+.hive-main { display: flex; flex: 1 1 auto; flex-direction: column; height: 100%; min-height: 0; }
+.hive-board { display: flex; flex: 1 1 auto; flex-direction: column; height: 100%; min-height: 0; overflow: hidden; }
+.hive-stage { display: flex; flex: 1 1 auto; flex-direction: column; height: 100%; min-height: 0; overflow: hidden; }
+.hive-lanes { flex: 1 1 auto; align-items: stretch; height: 100%; min-height: 420px; overflow: hidden; }
+.hive-lane { display: flex; flex-direction: column; min-height: 420px; max-height: 100%; overflow: hidden; }
 .hive-lane-head { flex: 0 0 auto; }
-.hive-lane-cards { flex: 1 1 0; height: 0; min-height: 0; max-height: 100%; overflow-x: hidden; overflow-y: auto; }
+.hive-lane-cards { flex: 1 1 auto; height: auto; min-height: 224px; max-height: 100%; overflow-x: hidden; overflow-y: auto; }
 .hive-skeleton { flex: 1 1 auto; min-height: 0; }
 @media (max-width: 920px) {
   .hive-viewport { height: auto; min-height: 100dvh; overflow: auto; }
@@ -7870,6 +7870,8 @@ function renderMarkdownInto(doc, host, source) {
   }
 
   const LANE_ROW_HEIGHT = 28;
+  const LANE_MIN_ROWS = 8;
+  const LANE_MIN_VIEWPORT = LANE_ROW_HEIGHT * LANE_MIN_ROWS;
   const LANE_ROW_BUFFER = 4;
   const LANE_VIEWPORT_FALLBACK = 480;
   const LANE_DATA_LIMIT = 5000;
@@ -8037,17 +8039,21 @@ function renderMarkdownInto(doc, host, source) {
   }
 
   function laneViewportHeight(state) {
-    let height = 0;
-    try {
-      if (state.list && typeof state.list.getBoundingClientRect === "function") {
-        const rect = state.list.getBoundingClientRect();
-        if (rect && Number(rect.height) > 0) height = Number(rect.height);
+    let height = state.list ? Number(state.list.clientHeight) || 0 : 0;
+    if (height <= 0) {
+      try {
+        if (state.list && typeof state.list.getBoundingClientRect === "function") {
+          const rect = state.list.getBoundingClientRect();
+          if (rect && Number(rect.height) > 0) height = Number(rect.height);
+        }
+      } catch {
+        // Measurement can fail in a detached tree; fall through to the DOM sizes.
       }
-    } catch {
-      // Measurement can fail in a detached tree; fall through to the DOM sizes.
     }
-    if (height <= 0 && Number(state.list.clientHeight) > 0) height = Number(state.list.clientHeight);
-    return height > 0 ? height : LANE_VIEWPORT_FALLBACK;
+    if (height <= 0) height = LANE_VIEWPORT_FALLBACK;
+    // A collapsed/zero-height flex parent must never shrink the virtual window
+    // below eight rows: the first frame would otherwise render a single row.
+    return Math.max(height, LANE_MIN_VIEWPORT);
   }
 
   function observeLaneResize(state) {
