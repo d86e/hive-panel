@@ -11,6 +11,10 @@
 ### Tests
 
 - 146 tests pass, including the cap-only edit and the cap/runtime display.
+### Published
+
+- npm: `@d86e/hive-panel@1.0.35` on 2026-12-06.
+
 ## [1.0.34] - 2026-12-06
 
 ### Fixed
