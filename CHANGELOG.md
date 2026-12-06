@@ -13,6 +13,10 @@
 
 - All panel tests pass, including the 50-row page, single-page append and fixed
   viewport.
+### Published
+
+- npm: `@d86e/hive-panel@1.0.37` on 2026-12-06.
+
 ## [1.0.36] - 2026-12-06
 
 ### Fixed
