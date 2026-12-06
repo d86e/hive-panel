@@ -4699,6 +4699,64 @@ test("event pagination dedupes rows by stable key", async () => {
   panel.destroy();
 });
 
+test("retry all failed confirms, retries each failed task and reports partial failures", async () => {
+  const harness = createHarness();
+  const snapshot = createSnapshot();
+  const failed = ["f-1", "f-2", "f-3"].map((id, index) => ({ id, title: "Failed " + id, state: "failed", role: "coder" }));
+  snapshot.tasks = failed;
+  snapshot.stats = { total: 3, byState: { failed: 3 }, byRole: { coder: 3 }, oldestPending: null };
+  snapshot.lanePages = {
+    pending: { total: 0, cursor: "", hasMore: false },
+    claimed: { total: 0, cursor: "", hasMore: false },
+    done: { total: 0, cursor: "", hasMore: false },
+    failed: { total: 3, cursor: "", hasMore: false },
+  };
+  const retryBodies = [];
+  let confirmation = "";
+  const fetch = async (url, init = {}) => {
+    const textUrl = String(url);
+    if (textUrl.endsWith("/snapshot")) return response(snapshot);
+    if (textUrl.includes("/api/tasks?")) {
+      const state = /state=(pending|claimed|done|failed)/.exec(textUrl)?.[1] || "";
+      const items = state === "failed" ? failed : [];
+      return response({ ok: true, items, total: items.length, cursor: "", hasMore: false });
+    }
+    if (textUrl.includes("/actions/retry")) {
+      const body = JSON.parse(init.body || "{}");
+      retryBodies.push(body);
+      if (body.id === "f-3") return response({ ok: false, code: 2, stdout: "", stderr: "locked task" }, 400);
+      return response({ ok: true, stdout: "", stderr: "" });
+    }
+    if (textUrl.includes("/actions/")) return response({ ok: true, stdout: "", stderr: "" });
+    if (textUrl.includes("/api/hive-runner")) throw new Error("no supervisor");
+    throw new Error("unexpected url: " + textUrl);
+  };
+  const panel = mount(harness.root, {
+    fetch,
+    confirm: (message) => { confirmation = message; return true; },
+    intervalMs: 60000,
+  });
+  await settle();
+  const pendingLane = byClass(harness.root, "hive-lane-pending")[0];
+  byClass(pendingLane, "hive-lane-menu-button")[0].dispatch("click");
+  let menu = byClass(harness.root, "hive-lane-menu").find((node) => !node.className.includes("is-hidden"));
+  assert.equal(buttonByText(menu, "Retry all failed").disabled, true, "retry-all is disabled for non-failed lanes");
+  const failedLane = byClass(harness.root, "hive-lane-failed")[0];
+  byClass(failedLane, "hive-lane-menu-button")[0].dispatch("click");
+  menu = byClass(harness.root, "hive-lane-menu").find((node) => !node.className.includes("is-hidden"));
+  const retryAll = buttonByText(menu, "Retry all failed");
+  assert.ok(retryAll);
+  assert.equal(retryAll.disabled, false, "retry-all is available for the failed lane");
+  retryAll.dispatch("click");
+  await settle();
+  assert.equal(confirmation, "Retry all 3 failed tasks?");
+  assert.deepEqual(retryBodies.map((body) => body.id), ["f-1", "f-2", "f-3"], "each failed task is retried individually");
+  const toast = byClass(harness.root, "hive-toast")[0];
+  assert.ok(collectText(toast).includes("Retried 2 failed tasks; 1 could not be retried."));
+  assert.ok(collectText(toast).includes("locked task"), "the partial failure reason is shown");
+  panel.destroy();
+});
+
 test("claimed tasks cannot be selected or batch-deleted", async () => {
   const harness = createHarness();
   const snapshot = createSnapshot();

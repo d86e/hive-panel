@@ -2168,6 +2168,11 @@ export const messages = Object.freeze({
     "board.filtersAria": "Filter by state",
     "board.more": "More actions",
     "board.selectTask": "Select task",
+    "retryAll.menu": "Retry all failed",
+    "retryAll.confirm": "Retry all {count} failed tasks?",
+    "retryAll.empty": "No failed tasks to retry.",
+    "retryAll.done": "Retried {count} failed tasks.",
+    "retryAll.partial": "Retried {ok} failed tasks; {fail} could not be retried.",
     "board.selectAll": "Select all",
     "board.clearSelection": "Clear selection",
     "board.deleteSelected": "Delete selected",
@@ -2545,6 +2550,11 @@ export const messages = Object.freeze({
     "board.filtersAria": "按状态筛选",
     "board.more": "更多操作",
     "board.selectTask": "选择任务",
+    "retryAll.menu": "重试全部失败",
+    "retryAll.confirm": "重试全部 {count} 条失败任务？",
+    "retryAll.empty": "没有可重试的失败任务。",
+    "retryAll.done": "已重试 {count} 条失败任务。",
+    "retryAll.partial": "已重试 {ok} 条失败任务；{fail} 条重试失败。",
     "board.selectAll": "全选",
     "board.clearSelection": "清除选择",
     "board.deleteSelected": "删除所选",
@@ -7449,7 +7459,7 @@ function renderMarkdownInto(doc, host, source) {
     for (const state of laneRenderState.values()) {
       if (!state.menu) continue;
       for (const child of state.menu.children || []) {
-        if ("disabled" in child) child.disabled = busy;
+        if ("disabled" in child) child.disabled = busy || child._hiveBaseDisabled === true;
       }
     }
     if (typeof eventSelectAllButton !== "undefined") {
@@ -7527,6 +7537,83 @@ function renderMarkdownInto(doc, host, source) {
       if (task) return String(task.state || "pending");
     }
     return "";
+  }
+
+  let retryAllBusy = false;
+
+  async function failedTasksForRetry() {
+    const loaded = Array.isArray(taskSlices.failed) ? taskSlices.failed.slice() : [];
+    if (!fetchImpl) return loaded;
+    try {
+      const collected = [];
+      const seen = new Set();
+      let cursor = "";
+      for (let page = 0; page < 20; page += 1) {
+        const response = await fetchImpl(taskPageUrl("failed", cursor), {
+          cache: "no-store",
+          headers: { accept: "application/json" },
+        });
+        if (!response || response.ok === false) throw new Error("failed page failed");
+        const payload = await response.json();
+        const items = Array.isArray(payload && payload.items) ? payload.items : [];
+        for (const item of items) {
+          const id = String(item && item.id || "");
+          if (!id || seen.has(id)) continue;
+          seen.add(id);
+          collected.push(item);
+        }
+        if (!payload || payload.hasMore !== true) break;
+        const next = payload.cursor === undefined || payload.cursor === null ? "" : String(payload.cursor);
+        if (!next || next === cursor) break;
+        cursor = next;
+      }
+      return collected.length > 0 ? collected : loaded;
+    } catch {
+      return loaded;
+    }
+  }
+
+  async function retryAllFailed() {
+    if (retryAllBusy || !fetchImpl) return;
+    retryAllBusy = true;
+    try {
+      const tasks = await failedTasksForRetry();
+      if (tasks.length === 0) {
+        showToast("error", translate("retryAll.empty"), "");
+        return;
+      }
+      const message = translate("retryAll.confirm").replace("{count}", String(tasks.length));
+      if (!askConfirm(message)) return;
+      closeLaneMenu();
+      const failures = [];
+      let okCount = 0;
+      for (const task of tasks) {
+        const id = String(task && task.id || "");
+        if (!id) {
+          failures.push({ id: "?", error: translate("retryAll.empty") });
+          continue;
+        }
+        const result = await requestAction("retry", { id });
+        if (result.ok) {
+          okCount += 1;
+        } else {
+          failures.push({ id, error: actionErrorDetail(result.error) || translate("retryAll.empty") });
+        }
+      }
+      if (failures.length > 0) {
+        showToast(
+          "error",
+          translate("retryAll.partial").replace("{ok}", String(okCount)).replace("{fail}", String(failures.length)),
+          failures.map((entry) => entry.id + ": " + entry.error).join("; "),
+        );
+      } else {
+        showToast("success", translate("retryAll.done").replace("{count}", String(okCount)), "");
+      }
+      await loadInitialLane("failed");
+      await loadInitialLane("pending");
+    } finally {
+      retryAllBusy = false;
+    }
   }
 
   function batchSummaryText(okCount, failCount, skipped) {
@@ -7789,9 +7876,11 @@ function renderMarkdownInto(doc, host, source) {
     setAttr(menuButton, "aria-expanded", "false");
     headActions.appendChild(menuButton);
     const menu = element(doc, "div", "hive-menu hive-lane-menu is-hidden");
-    const addMenuAction = (labelKey, handler, danger = false) => {
+    const addMenuAction = (labelKey, handler, danger = false, disabled = false) => {
       const button = element(doc, "button", "hive-menu-item" + (danger ? " is-danger" : ""), translate(labelKey));
       setAttr(button, "type", "button");
+      button.disabled = disabled;
+      button._hiveBaseDisabled = disabled;
       button.addEventListener("click", (event) => {
         if (event && typeof event.stopPropagation === "function") event.stopPropagation();
         closeLaneMenu();
@@ -7825,6 +7914,9 @@ function renderMarkdownInto(doc, host, source) {
       selectedTasks.clear();
       void runBatch("tasks-rm", { ids }, lanes);
     }, true);
+    const retryAllButton = addMenuAction("retryAll.menu", () => {
+      void retryAllFailed();
+    }, false, lane !== "failed");
     menuButton.addEventListener("click", (event) => {
       if (event && typeof event.stopPropagation === "function") event.stopPropagation();
       const open = menu.className.includes("is-hidden");
@@ -7854,7 +7946,7 @@ function renderMarkdownInto(doc, host, source) {
     column.appendChild(list);
     lanesNode.appendChild(column);
 
-    const state = { lane, column, list, inner, count, cards: [], visible: new Map(), initialSkeleton, initialLoading: true, menu, menuButton };
+    const state = { lane, column, list, inner, count, cards: [], visible: new Map(), initialSkeleton, initialLoading: true, menu, menuButton, retryAllButton };
     const loadingRow = element(doc, "div", "hive-lane-loading is-hidden", translate("board.loading"));
     list.appendChild(loadingRow);
     list.addEventListener("scroll", () => {
@@ -8135,6 +8227,11 @@ function renderMarkdownInto(doc, host, source) {
       const loaded = cards.length;
       const total = pageInfo ? pageInfo.total : loaded;
       state.count.textContent = state.initialLoading ? "—" : total > loaded ? loaded + " / " + total : String(loaded);
+      if (state.retryAllButton) {
+        const retryDisabled = lane !== "failed" || total === 0;
+        state.retryAllButton.disabled = retryDisabled;
+        state.retryAllButton._hiveBaseDisabled = retryDisabled;
+      }
       const hasMore = Boolean(pageInfo && pageInfo.hasMore);
       state.more.className = "hive-btn hive-btn-ghost hive-lane-more" + (hasMore ? "" : " is-hidden");
       state.recycle.className = "hive-lane-recycle" + (state.recycled > 0 ? "" : " is-hidden");
