@@ -1333,7 +1333,8 @@ dialog.hive-dialog .hive-dialog-body { flex: 1 1 auto; min-height: 0; overflow: 
 .hive-events-page-retry { padding: 1px 6px; font-size: 10px; }
 
 
-.hive-limits-override {
-  color: var(--hive-warn);
-  overflow-wrap: anywhere;
+.hive-limits-runtime {
+  margin-left: 4px;
+  color: var(--hive-fg-faint);
+  white-space: nowrap;
 }

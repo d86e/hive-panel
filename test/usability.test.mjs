@@ -4001,8 +4001,8 @@ test("settings merge task roles and show effective limit sources", async () => {
   assert.equal(collectText(byClass(rowFor("coder"), "hive-limits-source")[0]), "limits.json");
   assert.equal(collectText(byClass(rowFor("reviewer"), "hive-limits-source")[0]), "Config");
   assert.equal(byClass(rowFor("reviewer"), "hive-limits-input")[0].value, "2");
-  assert.ok(collectText(dialog).includes(messages.en["limits.queenNote"]), "the queen note is always present");
-  assert.equal(byClass(harness.root, "hive-limits-override").length, 0, "no override row without an active override");
+  assert.ok(collectText(dialog).includes(messages.en["limits.description"]), "the settings explain the cap");
+  assert.equal(byClass(harness.root, "hive-limits-runtime").length, 0, "no runtime row without a supervisor runtime");
   assert.equal(collectText(byClass(rowFor("tester"), "hive-limits-source")[0]), "Default", "the supervisor's declared source wins over guessing");
   assert.equal(byClass(rowFor("tester"), "hive-limits-input")[0].value, "5");
 
@@ -4022,7 +4022,7 @@ test("settings merge task roles and show effective limit sources", async () => {
   panel.destroy();
 });
 
-test("settings show the queen note and the active concurrency override", async () => {
+test("settings show the cap and the supervisor runtime without an editor", async () => {
   const harness = createHarness();
   const snapshot = createSnapshot();
   snapshot.repo = "/repo/a";
@@ -4034,17 +4034,8 @@ test("settings show the queen note and the active concurrency override", async (
     repos: [{
       repo: "/repo/a",
       state: "running",
-      roles: [{ role: "worker", limit: 20, inFlight: 1, queued: 0, source: "limits.override" }],
-      limits: {
-        base: { worker: 5 },
-        effective: { worker: 20 },
-        override: {
-          by: "queen",
-          reason: "load spike",
-          since: "2026-12-06T06:30:00.000Z",
-          limits: { worker: 20 },
-        },
-      },
+      roles: [{ role: "worker", limit: 20, runtime: 6, inFlight: 3, queued: 0, source: "limits.json" }],
+      limits: { base: { worker: 20 }, effective: { worker: 20 }, override: null },
     }],
   };
   const panel = mount(harness.root, {
@@ -4067,22 +4058,18 @@ test("settings show the queen note and the active concurrency override", async (
   await settle();
   byClass(harness.root, "hive-settings-trigger")[0].dispatch("click");
   const dialog = byClass(harness.root, "hive-dialog")[0];
-  assert.ok(collectText(dialog).includes(messages.zh["limits.queenNote"]), "the queen note is always present");
-  const override = byClass(dialog, "hive-limits-override")[0];
-  assert.ok(override, "an active override is visible");
-  const text = collectText(override);
-  assert.ok(text.includes("女王临时调整中"));
-  assert.ok(text.includes("worker 20"), "the effective value is shown");
-  assert.match(text, /\d{4}-\d{2}-\d{2}/, "the override time is shown");
-  assert.equal(text.includes("剩余"), false);
-  assert.equal(text.includes("倒计时"), false);
-  assert.equal(text.includes("自动恢复"), false);
-  assert.equal(byClass(dialog, "hive-limits-input")[0].value, "20", "the form shows the effective limit");
+  assert.ok(collectText(dialog).includes("上限"), "the settings copy says this is a cap");
+  assert.equal(byClass(dialog, "hive-limits-input").length, 1, "there is no separate runtime editor");
+  assert.equal(byClass(dialog, "hive-limits-input")[0].value, "20", "the editable value is the cap");
+  const runtime = byClass(dialog, "hive-limits-runtime")[0];
+  assert.ok(runtime, "the supervisor runtime is visible");
+  assert.ok(collectText(runtime).includes("上限 20 · 当前 6"));
+  assert.equal(collectText(dialog).includes("临时调整"), false, "the settings no longer describe temporary overrides");
 
   byClass(dialog, "hive-limits-input")[0].value = "19";
   buttonByText(dialog, "保存").dispatch("click");
   await settle();
-  assert.deepEqual(limitsBody.roleLimits, { worker: 19 }, "saving still sends only base role limits");
+  assert.deepEqual(limitsBody.roleLimits, { worker: 19 }, "saving still sends only the edited cap");
   panel.destroy();
 });
 

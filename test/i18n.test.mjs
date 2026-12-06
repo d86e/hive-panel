@@ -170,7 +170,7 @@ test("en and zh dictionaries carry the same keys", () => {
   assert.equal(messages.en["settings.tabLimits"], "Concurrency limit");
   assert.equal(messages.en["settings.tabRole"], "Add role");
   assert.equal(messages.zh["limits.title"], "智能体的并发上限");
-  assert.equal(messages.zh["limits.description"], "同时干活的智能体数量上限，按角色分别设置；0 表示暂停该角色");
+  assert.equal(messages.zh["limits.description"], "按角色设置并发上限；女王会在这个上限内调度实际运行并发。0 表示暂停该角色。");
   assert.equal(messages.zh["limits.limit"], "并发上限");
   assert.equal(messages.zh["limits.inFlight"], "运行");
   assert.equal(messages.zh["limits.queued"], "等待");

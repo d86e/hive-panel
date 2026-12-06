@@ -1033,10 +1033,6 @@ const PANEL_STYLES = `.hive { position: relative; }
   line-height: 1.5;
 }
 
-.hive-limits-override {
-  color: var(--hive-warn);
-  overflow-wrap: anywhere;
-}
 
 .hive-limits-empty {
   color: var(--hive-fg-faint);
@@ -2359,15 +2355,12 @@ export const messages = Object.freeze({
     "supervisor.scopeBlocked": "{tool} asked for repository {repo}, but this Session only controls {cwd}. The call was rejected.",
     "limits.open": "Settings",
     "limits.openAria": "Open agent concurrency settings",
-    "limits.title": "Agent concurrency",
+    "limits.title": "Agent concurrency cap",
     "limits.aria": "Agent concurrency for this repository",
-    "limits.queenNote": "The Queen temporarily adjusts concurrency for task conflicts and load, then restores your configured values.",
-    "limits.overrideActive": "Temporarily adjusted by the Queen · Effective: {values}",
-    "limits.overrideSince": "Since {time}",
-    "limits.source.override": "Override",
-    "limits.description": "Max agents working at the same time, per role; 0 pauses the role",
+    "limits.description": "Per-role cap on concurrent agents; the Queen schedules actual concurrency within this cap. 0 pauses the role.",
+    "limits.runtime": "Cap {cap} · Current {runtime}",
     "limits.role": "Role",
-    "limits.limit": "Concurrency limit",
+    "limits.limit": "Cap",
     "limits.source": "Source",
     "limits.source.config": "Config",
     "limits.source.limits": "limits.json",
@@ -2748,11 +2741,8 @@ export const messages = Object.freeze({
     "limits.openAria": "打开智能体并发上限设置",
     "limits.title": "智能体的并发上限",
     "limits.aria": "这个仓库的智能体并发上限",
-    "limits.queenNote": "女王会根据任务冲突与负载临时调整并发，之后会改回你设置的值。",
-    "limits.overrideActive": "女王临时调整中 · 当前生效：{values}",
-    "limits.overrideSince": "开始于 {time}",
-    "limits.source.override": "临时调整",
-    "limits.description": "同时干活的智能体数量上限，按角色分别设置；0 表示暂停该角色",
+    "limits.description": "按角色设置并发上限；女王会在这个上限内调度实际运行并发。0 表示暂停该角色。",
+    "limits.runtime": "上限 {cap} · 当前 {runtime}",
     "limits.role": "角色",
     "limits.limit": "并发上限",
     "limits.source": "来源",
@@ -3401,36 +3391,9 @@ function supervisorNumber(value) {
   return null;
 }
 
-function normalizeSupervisorOverride(source) {
-  if (!isRecord(source)) return null;
-  const limitsBlock = isRecord(source.limits) ? source.limits : null;
-  const raw = limitsBlock && isRecord(limitsBlock.override)
-    ? limitsBlock.override
-    : isRecord(source.override) ? source.override : null;
-  if (!raw) return null;
-  const values = {};
-  for (const [role, value] of Object.entries(isRecord(raw.limits) ? raw.limits : {})) {
-    const number = supervisorNumber(value);
-    if (role && number !== null) values[role] = number;
-  }
-  const effective = {};
-  for (const [role, value] of Object.entries(limitsBlock && isRecord(limitsBlock.effective) ? limitsBlock.effective : {})) {
-    const number = supervisorNumber(value);
-    if (role && number !== null) effective[role] = number;
-  }
-  return {
-    by: asString(raw.by || raw.actor),
-    reason: asString(raw.reason),
-    since: asString(raw.since || raw.at || raw.startedAt || raw.started_at),
-    limits: values,
-    effective,
-  };
-}
-
 function normalizeLimitSource(value) {
   const text = asString(value).trim().toLowerCase();
   if (text === "limits" || text === "limits.json") return "limits";
-  if (text === "limits.override" || text === "override") return "override";
   if (text === "config") return "config";
   if (text === "default") return "default";
   return null;
@@ -3442,7 +3405,7 @@ function normalizeSupervisorRoles(source) {
   const ensure = (role) => {
     const name = asString(role).trim();
     if (!name) return null;
-    if (!rows.has(name)) rows.set(name, { role: name, limit: null, live: null, inFlight: null, queued: null, source: null });
+    if (!rows.has(name)) rows.set(name, { role: name, limit: null, runtime: null, live: null, inFlight: null, queued: null, source: null });
     return rows.get(name);
   };
   const setLimit = (role, value) => {
@@ -3466,6 +3429,8 @@ function normalizeSupervisorRoles(source) {
     if (!row) return;
     const declaredSource = normalizeLimitSource(raw.source || raw.limitSource || raw.limit_source);
     if (declaredSource !== null) row.source = declaredSource;
+    const runtime = supervisorNumber(raw.runtime ?? raw.runtimeConcurrency ?? raw.currentConcurrency);
+    if (runtime !== null) row.runtime = runtime;
     for (const field of ["limit", "max", "concurrency", "concurrencyLimit", "maxConcurrency", "max_concurrency", "concurrency_limit", "maxInFlight", "max_in_flight", "cap", "capacity", "value", "n"]) {
       if (supervisorNumber(raw[field]) !== null) {
         row.limit = supervisorNumber(raw[field]);
@@ -3526,6 +3491,11 @@ function normalizeSupervisorRoles(source) {
   }
   if (Array.isArray(source.roles)) for (const raw of source.roles) applyEntry(raw);
   else applyMap(source.roles, "entry");
+  for (const key of ["runtime", "runtimes", "runtimeConcurrency", "currentConcurrency"]) {
+    if (Array.isArray(source[key])) for (const raw of source[key]) applyEntry(raw);
+    else applyMap(source[key], "runtime");
+  }
+  if (structuredLimits && isRecord(structuredLimits.runtime)) applyMap(structuredLimits.runtime, "runtime");
   if (Array.isArray(source.bees)) for (const raw of source.bees) applyEntry(raw);
   else applyMap(source.bees, "entry");
   for (const key of ["roleStats", "roleDetails", "rolesStats", "byRole", "roleCounts"]) {
@@ -3680,7 +3650,6 @@ function normalizeSupervisorStatus(payload) {
       unmanaged: source.unmanaged === true || source.waiting === "no-queen-session",
       waiting: asString(source.waiting),
       queenSessionId: asString(source.queenSessionId),
-      override: normalizeSupervisorOverride(source),
     });
   }
   const result = [...rows.values()].sort((left, right) => left.repo.localeCompare(right.repo));
@@ -5194,7 +5163,7 @@ export function mount(root, options = {}) {
   function roleRowsForCurrentRepo(row) {
     const roles = new Map();
     const ensure = (name) => {
-      if (!roles.has(name)) roles.set(name, { role: name, limit: null, inFlight: null, queued: null, source: "default", adapter: null, model: null, modelLimit: false });
+      if (!roles.has(name)) roles.set(name, { role: name, limit: null, runtime: null, inFlight: null, queued: null, source: "default", adapter: null, model: null, modelLimit: false });
       return roles.get(name);
     };
 
@@ -5210,6 +5179,19 @@ export function mount(root, options = {}) {
         if (supervisorSource !== null) entry.supervisorSource = supervisorSource;
         const limit = supervisorNumber(role.limit);
         if (limit !== null) entry.limit = limit;
+        const runtime = supervisorNumber(role.runtime);
+        if (runtime !== null) entry.runtime = runtime;
+      }
+    }
+
+    const baseLimits = row && isRecord(row.limits) && isRecord(row.limits.base) ? row.limits.base : null;
+    if (baseLimits) {
+      for (const [name, rawLimit] of Object.entries(baseLimits)) {
+        const number = supervisorNumber(rawLimit);
+        if (!name || number === null) continue;
+        const entry = ensure(name);
+        entry.limit = number;
+        entry.supervisorSource = "limits";
       }
     }
 
@@ -5439,21 +5421,6 @@ export function mount(root, options = {}) {
     }
     const limitsSection = element(doc, "section", "hive-settings-section");
     limitsSection.appendChild(element(doc, "div", "hive-limits-description", translate("limits.description")));
-    limitsSection.appendChild(element(doc, "div", "hive-limits-hint hive-limits-queen-note", translate("limits.queenNote")));
-    const supervisorOverride = currentSupervisorRow()?.override;
-    if (supervisorOverride) {
-      const values = Object.keys(supervisorOverride.limits).length > 0
-        ? supervisorOverride.limits
-        : supervisorOverride.effective;
-      const valuesText = Object.entries(values)
-        .sort(([left], [right]) => left.localeCompare(right))
-        .map(([role, value]) => role + " " + String(value))
-        .join(" · ");
-      let overrideLine = translate("limits.overrideActive").replace("{values}", valuesText || "—");
-      const since = formatRunStamp(supervisorOverride.since);
-      if (since) overrideLine += " · " + translate("limits.overrideSince").replace("{time}", since);
-      limitsSection.appendChild(element(doc, "div", "hive-limits-hint hive-limits-override", overrideLine));
-    }
     const rowNodes = [];
     if (!supervisorAvailable) {
       limitsSection.appendChild(element(doc, "div", "hive-settings-note", translate("settings.supervisorUnavailable")));
@@ -5486,8 +5453,21 @@ export function mount(root, options = {}) {
         if (effectiveLimit === null) setAttr(input, "placeholder", "—");
         input.disabled = !writable || !supervisorAvailable;
         roleRow.appendChild(input);
-        const sourceKey = role.source === "limits" ? "limits.source.limits" : role.source === "override" ? "limits.source.override" : role.source === "config" ? "limits.source.config" : "limits.source.default";
-        roleRow.appendChild(element(doc, "span", "hive-limits-cell hive-limits-source", translate(sourceKey)));
+        const sourceKey = role.source === "limits" ? "limits.source.limits" : role.source === "config" ? "limits.source.config" : "limits.source.default";
+        const sourceCell = element(doc, "span", "hive-limits-cell hive-limits-source", translate(sourceKey));
+        if (role.runtime !== null) {
+          sourceCell.appendChild(
+            element(
+              doc,
+              "span",
+              "hive-limits-runtime",
+              " · " + translate("limits.runtime")
+                .replace("{cap}", role.limit === null ? "—" : String(role.limit))
+                .replace("{runtime}", String(role.runtime)),
+            ),
+          );
+        }
+        roleRow.appendChild(sourceCell);
         roleRow.appendChild(element(doc, "span", "hive-limits-cell is-number", limitsNumberText(role.inFlight)));
         roleRow.appendChild(element(doc, "span", "hive-limits-cell is-number", limitsNumberText(role.queued)));
         if (writable) {
