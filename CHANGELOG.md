@@ -11,6 +11,10 @@
 ### Tests
 
 - 150 tests pass, including the collapsed-parent fallback and the 8-row floor.
+### Published
+
+- npm: `@d86e/hive-panel@1.0.38` on 2026-12-06.
+
 ## [1.0.37] - 2026-12-06
 
 ### Changed
