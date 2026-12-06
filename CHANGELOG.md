@@ -1,5 +1,18 @@
 # Changelog
 
+## [1.0.37] - 2026-12-06
+
+### Changed
+
+- Lanes page by 50 rows; "load more" appends exactly one page instead of reloading
+  the lane, and the lane keeps a fixed viewport that scrolls inside.
+- The lane title has no "load more" control; loading/paging states stay at the list
+  bottom.
+
+### Tests
+
+- All panel tests pass, including the 50-row page, single-page append and fixed
+  viewport.
 ## [1.0.36] - 2026-12-06
 
 ### Fixed
