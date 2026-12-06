@@ -1,5 +1,16 @@
 # Changelog
 
+## [1.0.35] - 2026-12-06
+
+### Changed
+
+- Concurrency settings edit only the persisted cap; the row shows the current
+  supervisor runtime next to it ("上限 N · 当前 M"), so lowering the cap and changing
+  the running concurrency are no longer confused.
+
+### Tests
+
+- 146 tests pass, including the cap-only edit and the cap/runtime display.
 ## [1.0.34] - 2026-12-06
 
 ### Fixed
