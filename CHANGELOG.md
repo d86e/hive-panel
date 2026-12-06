@@ -1,5 +1,16 @@
 # Changelog
 
+## [1.0.39] - 2026-12-06
+
+### Fixed
+
+- The events strip no longer covers the lane board: the board and the strip are laid
+  out as vertical flex sections with a 12px bottom gap, verified not to overlap at
+  1440x900.
+
+### Tests
+
+- 151 tests pass, including the 1440x900 layout check.
 ## [1.0.38] - 2026-12-06
 
 ### Fixed
