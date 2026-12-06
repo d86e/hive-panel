@@ -11,6 +11,10 @@
 ### Tests
 
 - 151 tests pass, including the 1440x900 layout check.
+### Published
+
+- npm: `@d86e/hive-panel@1.0.39` on 2026-12-06.
+
 ## [1.0.38] - 2026-12-06
 
 ### Fixed
