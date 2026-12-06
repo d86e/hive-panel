@@ -11,6 +11,10 @@
 ### Tests
 
 - 143 tests pass, including the per-item retry and the partial-failure summary.
+### Published
+
+- npm: `@d86e/hive-panel@1.0.32` on 2026-12-06.
+
 ## [1.0.31] - 2026-12-06
 
 ### Fixed
