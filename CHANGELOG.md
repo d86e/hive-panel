@@ -12,6 +12,10 @@
 
 - All panel tests pass, including the failed-lane-only entry and the mixed-selection
   disabled state.
+### Published
+
+- npm: `@d86e/hive-panel@1.0.34` on 2026-12-06.
+
 ## [1.0.33] - 2026-12-06
 
 ### Changed
