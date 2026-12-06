@@ -2168,12 +2168,12 @@ export const messages = Object.freeze({
     "board.filtersAria": "Filter by state",
     "board.more": "More actions",
     "board.selectTask": "Select task",
+    "retrySelected.mixed": "Only failed tasks can be retried.",
     "retrySelected.menu": "Retry selected",
     "retrySelected.confirm": "Retry {count} selected failed tasks?",
     "retrySelected.empty": "No failed tasks selected.",
     "retrySelected.done": "Retried {count} selected failed tasks.",
     "retrySelected.partial": "Retried {ok} selected failed tasks; {fail} could not be retried.",
-    "retrySelected.skipped": "Skipped {count} non-failed selected tasks.",
     "board.selectAll": "Select all",
     "board.clearSelection": "Clear selection",
     "board.deleteSelected": "Delete selected",
@@ -2551,12 +2551,12 @@ export const messages = Object.freeze({
     "board.filtersAria": "按状态筛选",
     "board.more": "更多操作",
     "board.selectTask": "选择任务",
+    "retrySelected.mixed": "只能重试失败任务",
     "retrySelected.menu": "重试选中",
     "retrySelected.confirm": "重试选中的 {count} 条失败任务？",
     "retrySelected.empty": "没有选中失败任务。",
     "retrySelected.done": "已重试选中的 {count} 条失败任务。",
     "retrySelected.partial": "已重试 {ok} 条选中的失败任务；{fail} 条重试失败。",
-    "retrySelected.skipped": "已跳过 {count} 条非失败选中任务。",
     "board.selectAll": "全选",
     "board.clearSelection": "清除选择",
     "board.deleteSelected": "删除所选",
@@ -7544,12 +7544,19 @@ function renderMarkdownInto(doc, host, source) {
   let retrySelectedBusy = false;
 
   function updateRetrySelectedControls() {
-    const disabled = selectedTasks.size === 0 || retrySelectedBusy;
+    const selected = [...selectedTasks];
+    const allFailed = selected.length > 0 && selected.every((id) => taskStateById(id) === "failed");
+    const disabled = !allFailed || retrySelectedBusy;
+    const label = selected.length > 0 && !allFailed
+      ? translate("retrySelected.mixed")
+      : translate("retrySelected.menu");
     for (const state of laneRenderState.values()) {
       const button = state.retrySelectedButton;
       if (!button) continue;
       button._hiveBaseDisabled = disabled;
       button.disabled = disabled || batchBusy;
+      setAttr(button, "title", label);
+      setAttr(button, "aria-label", label);
     }
   }
 
@@ -7560,18 +7567,10 @@ function renderMarkdownInto(doc, host, source) {
       showToast("error", translate("retrySelected.empty"), "");
       return;
     }
-    const failedIds = [];
-    const skipped = [];
-    for (const id of selected) {
-      if (taskStateById(id) === "failed") failedIds.push(id);
-      else skipped.push(id);
-    }
-    if (failedIds.length === 0) {
-      showToast(
-        "error",
-        translate("retrySelected.empty"),
-        translate("retrySelected.skipped").replace("{count}", String(skipped.length)),
-      );
+    const failedIds = selected.filter((id) => taskStateById(id) === "failed");
+    if (failedIds.length !== selected.length || failedIds.length === 0) {
+      updateRetrySelectedControls();
+      showToast("error", translate("retrySelected.mixed"), "");
       return;
     }
     if (!askConfirm(translate("retrySelected.confirm").replace("{count}", String(failedIds.length)))) return;
@@ -7585,17 +7584,15 @@ function renderMarkdownInto(doc, host, source) {
         if (result.ok) okCount += 1;
         else failures.push({ id, error: actionErrorDetail(result.error) || translate("retrySelected.empty") });
       }
-      const detail = [];
-      if (failures.length > 0) detail.push(failures.map((entry) => entry.id + ": " + entry.error).join("; "));
-      if (skipped.length > 0) detail.push(translate("retrySelected.skipped").replace("{count}", String(skipped.length)));
+      const detail = failures.map((entry) => entry.id + ": " + entry.error).join("; ");
       if (failures.length > 0) {
         showToast(
           "error",
           translate("retrySelected.partial").replace("{ok}", String(okCount)).replace("{fail}", String(failures.length)),
-          detail.join(" · "),
+          detail,
         );
       } else {
-        showToast("success", translate("retrySelected.done").replace("{count}", String(okCount)), detail.join(" · "));
+        showToast("success", translate("retrySelected.done").replace("{count}", String(okCount)), "");
       }
       await loadInitialLane("failed");
       await loadInitialLane("pending");
@@ -7904,9 +7901,11 @@ function renderMarkdownInto(doc, host, source) {
       selectedTasks.clear();
       void runBatch("tasks-rm", { ids }, lanes);
     }, true);
-    const retrySelectedButton = addMenuAction("retrySelected.menu", () => {
-      void retrySelectedTasks();
-    }, false, true);
+    const retrySelectedButton = lane === "failed"
+      ? addMenuAction("retrySelected.menu", () => {
+        void retrySelectedTasks();
+      }, false, true)
+      : null;
     menuButton.addEventListener("click", (event) => {
       if (event && typeof event.stopPropagation === "function") event.stopPropagation();
       const open = menu.className.includes("is-hidden");
@@ -8218,9 +8217,15 @@ function renderMarkdownInto(doc, host, source) {
       const total = pageInfo ? pageInfo.total : loaded;
       state.count.textContent = state.initialLoading ? "—" : total > loaded ? loaded + " / " + total : String(loaded);
       if (state.retrySelectedButton) {
-        const retryDisabled = selectedTasks.size === 0;
+        const selected = [...selectedTasks];
+        const retryDisabled = selected.length === 0 || !selected.every((id) => taskStateById(id) === "failed");
         state.retrySelectedButton.disabled = retryDisabled;
         state.retrySelectedButton._hiveBaseDisabled = retryDisabled;
+        const retryLabel = selected.length > 0 && retryDisabled
+          ? translate("retrySelected.mixed")
+          : translate("retrySelected.menu");
+        setAttr(state.retrySelectedButton, "title", retryLabel);
+        setAttr(state.retrySelectedButton, "aria-label", retryLabel);
       }
       const hasMore = Boolean(pageInfo && pageInfo.hasMore);
       state.more.className = "hive-btn hive-btn-ghost hive-lane-more" + (hasMore ? "" : " is-hidden");

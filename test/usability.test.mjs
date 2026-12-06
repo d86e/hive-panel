@@ -4810,7 +4810,7 @@ test("retry selected honours select all for the failed lane", async () => {
   panel.destroy();
 });
 
-test("retry selected skips non-failed selections and names the skip count", async () => {
+test("retry selected only exists in the failed lane and requires an all-failed selection", async () => {
   const harness = createHarness();
   const snapshot = createSnapshot();
   const pending = { id: "p-1", title: "Pending", state: "pending", role: "coder" };
@@ -4841,18 +4841,25 @@ test("retry selected skips non-failed selections and names the skip count", asyn
   };
   const panel = mount(harness.root, { fetch, confirm: () => true, intervalMs: 60000 });
   await settle();
-  byClass(byClass(harness.root, "hive-lane-pending")[0], "hive-card-check")[0].dispatch("click");
-  byClass(byClass(harness.root, "hive-lane-failed")[0], "hive-card-check")[0].dispatch("click");
+  const pendingLane = byClass(harness.root, "hive-lane-pending")[0];
+  byClass(pendingLane, "hive-lane-menu-button")[0].dispatch("click");
+  let menu = byClass(harness.root, "hive-lane-menu").find((node) => !node.className.includes("is-hidden"));
+  assert.equal(buttonByText(menu, "Retry selected"), undefined, "non-failed lanes do not show retry selected");
+
+  byClass(pendingLane, "hive-card-check")[0].dispatch("click");
   const failedLane = byClass(harness.root, "hive-lane-failed")[0];
+  byClass(failedLane, "hive-card-check")[0].dispatch("click");
   byClass(failedLane, "hive-lane-menu-button")[0].dispatch("click");
-  const menu = byClass(harness.root, "hive-lane-menu").find((node) => !node.className.includes("is-hidden"));
-  buttonByText(menu, "Retry selected").dispatch("click");
-  await settle();
-  assert.deepEqual(retryBodies.map((body) => body.id), ["f-1"], "non-failed selected rows are never retried");
-  const toast = byClass(harness.root, "hive-toast")[0];
-  assert.ok(collectText(toast).includes("Skipped 1 non-failed selected tasks."));
+  menu = byClass(harness.root, "hive-lane-menu").find((node) => !node.className.includes("is-hidden"));
+  const retrySelected = buttonByText(menu, "Retry selected");
+  assert.ok(retrySelected, "the failed lane owns the retry entry");
+  assert.equal(retrySelected.disabled, true, "a mixed selection disables retry selected");
+  assert.equal(retrySelected.attributes.title, "Only failed tasks can be retried.");
+  assert.equal(retryBodies.length, 0);
   panel.destroy();
 });
+
+
 
 
 test("claimed tasks cannot be selected or batch-deleted", async () => {
