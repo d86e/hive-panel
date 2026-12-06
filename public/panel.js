@@ -2046,13 +2046,13 @@ dialog.hive-dialog .hive-dialog-body { flex: 1 1 auto; min-height: 0; overflow: 
 /* The panel fills the host; each lane owns its height and scrollbar. */
 .hive-viewport { height: 100%; max-height: 100dvh; min-height: 0; overflow: hidden; }
 .hive { height: 100%; max-height: 100dvh; min-height: 0; overflow: hidden; }
-.hive-main { display: flex; flex: 1 1 auto; flex-direction: column; height: 100%; min-height: 0; }
+.hive-main { display: flex; flex: 1 1 0; flex-direction: column; min-height: 420px; overflow: hidden; }
 .hive-board { display: flex; flex: 1 1 auto; flex-direction: column; height: 100%; min-height: 0; overflow: hidden; }
 .hive-stage { display: flex; flex: 1 1 auto; flex-direction: column; height: 100%; min-height: 0; overflow: hidden; }
 .hive-lanes { flex: 1 1 auto; align-items: stretch; height: 100%; min-height: 420px; overflow: hidden; }
 .hive-lane { display: flex; flex-direction: column; min-height: 420px; max-height: 100%; overflow: hidden; }
 .hive-lane-head { flex: 0 0 auto; }
-.hive-lane-cards { flex: 1 1 auto; height: auto; min-height: 224px; max-height: 100%; overflow-x: hidden; overflow-y: auto; }
+.hive-lane-cards { flex: 1 1 auto; height: auto; min-height: 224px; max-height: 100%; padding: 7px 7px 12px; overflow-x: hidden; overflow-y: auto; }
 .hive-skeleton { flex: 1 1 auto; min-height: 0; }
 @media (max-width: 920px) {
   .hive-viewport { height: auto; min-height: 100dvh; overflow: auto; }

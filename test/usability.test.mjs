@@ -3009,13 +3009,13 @@ test("lanes fill the panel and only their lists scroll", async () => {
   for (const rule of [
     ".hive-viewport { height: 100%; max-height: 100dvh; min-height: 0; overflow: hidden;",
     ".hive { height: 100%; max-height: 100dvh; min-height: 0; overflow: hidden;",
-    ".hive-main { display: flex; flex: 1 1 auto; flex-direction: column; height: 100%; min-height: 0;",
+    ".hive-main { display: flex; flex: 1 1 0; flex-direction: column; min-height: 420px; overflow: hidden;",
     ".hive-board { display: flex; flex: 1 1 auto; flex-direction: column; height: 100%; min-height: 0; overflow: hidden;",
     ".hive-stage { display: flex; flex: 1 1 auto; flex-direction: column; height: 100%; min-height: 0; overflow: hidden;",
     ".hive-lanes { flex: 1 1 auto; align-items: stretch; height: 100%; min-height: 420px; overflow: hidden;",
     ".hive-lane { display: flex; flex-direction: column; min-height: 420px; max-height: 100%; overflow: hidden;",
     ".hive-lane-head { flex: 0 0 auto;",
-    ".hive-lane-cards { flex: 1 1 auto; height: auto; min-height: 224px; max-height: 100%; overflow-x: hidden; overflow-y: auto;",
+    ".hive-lane-cards { flex: 1 1 auto; height: auto; min-height: 224px; max-height: 100%; padding: 7px 7px 12px; overflow-x: hidden; overflow-y: auto;",
     ".hive-skeleton { flex: 1 1 auto; min-height: 0;",
   ]) {
     assert.ok(style.textContent.includes(rule), "missing lane layout rule " + rule);
@@ -3062,6 +3062,26 @@ test("a collapsed lane viewport never renders fewer than eight rows", async () =
   list.dispatch("scroll");
   await settle();
   assert.ok(byClass(lane, "hive-card").length >= 8, "a zero-height container falls back to eight rows");
+  panel.destroy();
+});
+
+test("the events strip follows the board in normal flow", async () => {
+  const harness = createHarness();
+  const panel = mount(harness.root, {
+    fetch: snapshotFetch(createSnapshot(), async () => response({ ok: true, stdout: "", stderr: "" })),
+    intervalMs: 60000,
+  });
+  await settle();
+  const main = byClass(harness.root, "hive-main")[0];
+  const events = byClass(harness.root, "hive-events-drawer")[0];
+  assert.ok(main && events, "both regions exist");
+  assert.equal(main.parentNode, events.parentNode, "the board and events share the vertical flow");
+  const siblings = main.parentNode.children;
+  assert.ok(Array.prototype.indexOf.call(siblings, main) < Array.prototype.indexOf.call(siblings, events), "events follow the board");
+  const style = harness.doc.querySelector("style[data-hive-panel-overlays]");
+  assert.ok(style.textContent.includes(".hive-events-drawer { display: flex; flex: 0 0 auto; flex-direction: column; height: max(400px, 45vh); min-height: 400px; overflow: hidden; }"));
+  assert.ok(style.textContent.includes(".hive-main { display: flex; flex: 1 1 0; flex-direction: column; min-height: 420px; overflow: hidden; }"));
+  assert.ok(style.textContent.includes("padding: 7px 7px 12px"), "the last lane row keeps an 8–12px bottom gap");
   panel.destroy();
 });
 
