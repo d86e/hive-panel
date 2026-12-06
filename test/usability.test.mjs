@@ -4001,6 +4001,8 @@ test("settings merge task roles and show effective limit sources", async () => {
   assert.equal(collectText(byClass(rowFor("coder"), "hive-limits-source")[0]), "limits.json");
   assert.equal(collectText(byClass(rowFor("reviewer"), "hive-limits-source")[0]), "Config");
   assert.equal(byClass(rowFor("reviewer"), "hive-limits-input")[0].value, "2");
+  assert.ok(collectText(dialog).includes(messages.en["limits.queenNote"]), "the queen note is always present");
+  assert.equal(byClass(harness.root, "hive-limits-override").length, 0, "no override row without an active override");
   assert.equal(collectText(byClass(rowFor("tester"), "hive-limits-source")[0]), "Default", "the supervisor's declared source wins over guessing");
   assert.equal(byClass(rowFor("tester"), "hive-limits-input")[0].value, "5");
 
@@ -4017,6 +4019,70 @@ test("settings merge task roles and show effective limit sources", async () => {
   assert.equal(collectText(byClass(refreshedWorker, "hive-limits-source")[0]), "limits.json");
   assert.equal(byClass(rowFor("coder"), "hive-limits-input")[0].value, "3", "untouched limits keep their effective value");
   assert.equal(byClass(rowFor("reviewer"), "hive-limits-input")[0].value, "2", "untouched config limits keep their effective value");
+  panel.destroy();
+});
+
+test("settings show the queen note and the active concurrency override", async () => {
+  const harness = createHarness();
+  const snapshot = createSnapshot();
+  snapshot.repo = "/repo/a";
+  snapshot.tasks = [{ id: "w-1", title: "Worker task", state: "pending", role: "worker", owner: "", scope: [], reason: "" }];
+  snapshot.stats = { total: 1, byState: { pending: 1 }, byRole: { worker: 1 }, oldestPending: null };
+  snapshot.roles = { list: [], limits: {}, error: null };
+  let limitsBody = null;
+  const status = {
+    repos: [{
+      repo: "/repo/a",
+      state: "running",
+      roles: [{ role: "worker", limit: 20, inFlight: 1, queued: 0, source: "limits.override" }],
+      limits: {
+        base: { worker: 5 },
+        effective: { worker: 20 },
+        override: {
+          by: "queen",
+          reason: "load spike",
+          since: "2026-12-06T06:30:00.000Z",
+          limits: { worker: 20 },
+        },
+      },
+    }],
+  };
+  const panel = mount(harness.root, {
+    fetch: async (url, init = {}) => {
+      const textUrl = String(url);
+      if (textUrl.includes("/api/hive-runner")) {
+        if (textUrl.includes("op=limits")) {
+          limitsBody = JSON.parse(init.body || "{}");
+          return response({ ok: true });
+        }
+        return response(status);
+      }
+      if (textUrl.endsWith("/snapshot")) return response(snapshot);
+      throw new Error("unexpected url: " + textUrl);
+    },
+    supervisorUrl: "/api/hive-runner",
+    intervalMs: 60000,
+    t: (key) => messages.zh[key] ?? key,
+  });
+  await settle();
+  byClass(harness.root, "hive-settings-trigger")[0].dispatch("click");
+  const dialog = byClass(harness.root, "hive-dialog")[0];
+  assert.ok(collectText(dialog).includes(messages.zh["limits.queenNote"]), "the queen note is always present");
+  const override = byClass(dialog, "hive-limits-override")[0];
+  assert.ok(override, "an active override is visible");
+  const text = collectText(override);
+  assert.ok(text.includes("女王临时调整中"));
+  assert.ok(text.includes("worker 20"), "the effective value is shown");
+  assert.match(text, /\d{4}-\d{2}-\d{2}/, "the override time is shown");
+  assert.equal(text.includes("剩余"), false);
+  assert.equal(text.includes("倒计时"), false);
+  assert.equal(text.includes("自动恢复"), false);
+  assert.equal(byClass(dialog, "hive-limits-input")[0].value, "20", "the form shows the effective limit");
+
+  byClass(dialog, "hive-limits-input")[0].value = "19";
+  buttonByText(dialog, "保存").dispatch("click");
+  await settle();
+  assert.deepEqual(limitsBody.roleLimits, { worker: 19 }, "saving still sends only base role limits");
   panel.destroy();
 });
 

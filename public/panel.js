@@ -1033,6 +1033,11 @@ const PANEL_STYLES = `.hive { position: relative; }
   line-height: 1.5;
 }
 
+.hive-limits-override {
+  color: var(--hive-warn);
+  overflow-wrap: anywhere;
+}
+
 .hive-limits-empty {
   color: var(--hive-fg-faint);
   font-size: 12px;
@@ -2356,6 +2361,10 @@ export const messages = Object.freeze({
     "limits.openAria": "Open agent concurrency settings",
     "limits.title": "Agent concurrency",
     "limits.aria": "Agent concurrency for this repository",
+    "limits.queenNote": "The Queen temporarily adjusts concurrency for task conflicts and load, then restores your configured values.",
+    "limits.overrideActive": "Temporarily adjusted by the Queen · Effective: {values}",
+    "limits.overrideSince": "Since {time}",
+    "limits.source.override": "Override",
     "limits.description": "Max agents working at the same time, per role; 0 pauses the role",
     "limits.role": "Role",
     "limits.limit": "Concurrency limit",
@@ -2739,6 +2748,10 @@ export const messages = Object.freeze({
     "limits.openAria": "打开智能体并发上限设置",
     "limits.title": "智能体的并发上限",
     "limits.aria": "这个仓库的智能体并发上限",
+    "limits.queenNote": "女王会根据任务冲突与负载临时调整并发，之后会改回你设置的值。",
+    "limits.overrideActive": "女王临时调整中 · 当前生效：{values}",
+    "limits.overrideSince": "开始于 {time}",
+    "limits.source.override": "临时调整",
     "limits.description": "同时干活的智能体数量上限，按角色分别设置；0 表示暂停该角色",
     "limits.role": "角色",
     "limits.limit": "并发上限",
@@ -3388,9 +3401,36 @@ function supervisorNumber(value) {
   return null;
 }
 
+function normalizeSupervisorOverride(source) {
+  if (!isRecord(source)) return null;
+  const limitsBlock = isRecord(source.limits) ? source.limits : null;
+  const raw = limitsBlock && isRecord(limitsBlock.override)
+    ? limitsBlock.override
+    : isRecord(source.override) ? source.override : null;
+  if (!raw) return null;
+  const values = {};
+  for (const [role, value] of Object.entries(isRecord(raw.limits) ? raw.limits : {})) {
+    const number = supervisorNumber(value);
+    if (role && number !== null) values[role] = number;
+  }
+  const effective = {};
+  for (const [role, value] of Object.entries(limitsBlock && isRecord(limitsBlock.effective) ? limitsBlock.effective : {})) {
+    const number = supervisorNumber(value);
+    if (role && number !== null) effective[role] = number;
+  }
+  return {
+    by: asString(raw.by || raw.actor),
+    reason: asString(raw.reason),
+    since: asString(raw.since || raw.at || raw.startedAt || raw.started_at),
+    limits: values,
+    effective,
+  };
+}
+
 function normalizeLimitSource(value) {
   const text = asString(value).trim().toLowerCase();
   if (text === "limits" || text === "limits.json") return "limits";
+  if (text === "limits.override" || text === "override") return "override";
   if (text === "config") return "config";
   if (text === "default") return "default";
   return null;
@@ -3472,9 +3512,17 @@ function normalizeSupervisorRoles(source) {
     }
   };
 
-  for (const key of ["roleLimits", "limits", "caps", "roleCaps", "concurrencyLimits"]) {
-    if (Array.isArray(source[key])) for (const raw of source[key]) applyEntry(raw);
-    else applyMap(source[key], "limit");
+  const structuredLimits = isRecord(source.limits)
+    && (isRecord(source.limits.base) || isRecord(source.limits.effective) || isRecord(source.limits.override))
+    ? source.limits
+    : null;
+  if (structuredLimits) {
+    applyMap(structuredLimits.effective ?? structuredLimits.base, "limit");
+  } else {
+    for (const key of ["roleLimits", "limits", "caps", "roleCaps", "concurrencyLimits"]) {
+      if (Array.isArray(source[key])) for (const raw of source[key]) applyEntry(raw);
+      else applyMap(source[key], "limit");
+    }
   }
   if (Array.isArray(source.roles)) for (const raw of source.roles) applyEntry(raw);
   else applyMap(source.roles, "entry");
@@ -3632,6 +3680,7 @@ function normalizeSupervisorStatus(payload) {
       unmanaged: source.unmanaged === true || source.waiting === "no-queen-session",
       waiting: asString(source.waiting),
       queenSessionId: asString(source.queenSessionId),
+      override: normalizeSupervisorOverride(source),
     });
   }
   const result = [...rows.values()].sort((left, right) => left.repo.localeCompare(right.repo));
@@ -5390,6 +5439,21 @@ export function mount(root, options = {}) {
     }
     const limitsSection = element(doc, "section", "hive-settings-section");
     limitsSection.appendChild(element(doc, "div", "hive-limits-description", translate("limits.description")));
+    limitsSection.appendChild(element(doc, "div", "hive-limits-hint hive-limits-queen-note", translate("limits.queenNote")));
+    const supervisorOverride = currentSupervisorRow()?.override;
+    if (supervisorOverride) {
+      const values = Object.keys(supervisorOverride.limits).length > 0
+        ? supervisorOverride.limits
+        : supervisorOverride.effective;
+      const valuesText = Object.entries(values)
+        .sort(([left], [right]) => left.localeCompare(right))
+        .map(([role, value]) => role + " " + String(value))
+        .join(" · ");
+      let overrideLine = translate("limits.overrideActive").replace("{values}", valuesText || "—");
+      const since = formatRunStamp(supervisorOverride.since);
+      if (since) overrideLine += " · " + translate("limits.overrideSince").replace("{time}", since);
+      limitsSection.appendChild(element(doc, "div", "hive-limits-hint hive-limits-override", overrideLine));
+    }
     const rowNodes = [];
     if (!supervisorAvailable) {
       limitsSection.appendChild(element(doc, "div", "hive-settings-note", translate("settings.supervisorUnavailable")));
@@ -5422,7 +5486,7 @@ export function mount(root, options = {}) {
         if (effectiveLimit === null) setAttr(input, "placeholder", "—");
         input.disabled = !writable || !supervisorAvailable;
         roleRow.appendChild(input);
-        const sourceKey = role.source === "limits" ? "limits.source.limits" : role.source === "config" ? "limits.source.config" : "limits.source.default";
+        const sourceKey = role.source === "limits" ? "limits.source.limits" : role.source === "override" ? "limits.source.override" : role.source === "config" ? "limits.source.config" : "limits.source.default";
         roleRow.appendChild(element(doc, "span", "hive-limits-cell hive-limits-source", translate(sourceKey)));
         roleRow.appendChild(element(doc, "span", "hive-limits-cell is-number", limitsNumberText(role.inFlight)));
         roleRow.appendChild(element(doc, "span", "hive-limits-cell is-number", limitsNumberText(role.queued)));
