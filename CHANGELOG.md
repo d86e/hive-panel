@@ -1,5 +1,16 @@
 # Changelog
 
+## [1.0.33] - 2026-12-06
+
+### Changed
+
+- Retry honours the selection: select-all retries every failed task, a partial
+  selection retries exactly those, an empty selection keeps the action disabled, and
+  only failed tasks are retried. The per-item result summary is unchanged.
+
+### Tests
+
+- 145 tests pass, including select-all/partial/empty retry selection.
 ## [1.0.32] - 2026-12-06
 
 ### Added
