@@ -10,6 +10,10 @@
 ### Tests
 
 - 147 tests pass, including the bottom load/retry placement.
+### Published
+
+- npm: `@d86e/hive-panel@1.0.36` on 2026-12-06.
+
 ## [1.0.35] - 2026-12-06
 
 ### Changed
