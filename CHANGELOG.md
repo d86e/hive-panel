@@ -1,5 +1,15 @@
 # Changelog
 
+## [1.0.36] - 2026-12-06
+
+### Fixed
+
+- The lane title no longer carries a "load more" control; loading more and a paging
+  failure now live at the bottom of the list, with the retry next to the failed page.
+
+### Tests
+
+- 147 tests pass, including the bottom load/retry placement.
 ## [1.0.35] - 2026-12-06
 
 ### Changed
