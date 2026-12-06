@@ -2168,11 +2168,12 @@ export const messages = Object.freeze({
     "board.filtersAria": "Filter by state",
     "board.more": "More actions",
     "board.selectTask": "Select task",
-    "retryAll.menu": "Retry all failed",
-    "retryAll.confirm": "Retry all {count} failed tasks?",
-    "retryAll.empty": "No failed tasks to retry.",
-    "retryAll.done": "Retried {count} failed tasks.",
-    "retryAll.partial": "Retried {ok} failed tasks; {fail} could not be retried.",
+    "retrySelected.menu": "Retry selected",
+    "retrySelected.confirm": "Retry {count} selected failed tasks?",
+    "retrySelected.empty": "No failed tasks selected.",
+    "retrySelected.done": "Retried {count} selected failed tasks.",
+    "retrySelected.partial": "Retried {ok} selected failed tasks; {fail} could not be retried.",
+    "retrySelected.skipped": "Skipped {count} non-failed selected tasks.",
     "board.selectAll": "Select all",
     "board.clearSelection": "Clear selection",
     "board.deleteSelected": "Delete selected",
@@ -2550,11 +2551,12 @@ export const messages = Object.freeze({
     "board.filtersAria": "按状态筛选",
     "board.more": "更多操作",
     "board.selectTask": "选择任务",
-    "retryAll.menu": "重试全部失败",
-    "retryAll.confirm": "重试全部 {count} 条失败任务？",
-    "retryAll.empty": "没有可重试的失败任务。",
-    "retryAll.done": "已重试 {count} 条失败任务。",
-    "retryAll.partial": "已重试 {ok} 条失败任务；{fail} 条重试失败。",
+    "retrySelected.menu": "重试选中",
+    "retrySelected.confirm": "重试选中的 {count} 条失败任务？",
+    "retrySelected.empty": "没有选中失败任务。",
+    "retrySelected.done": "已重试选中的 {count} 条失败任务。",
+    "retrySelected.partial": "已重试 {ok} 条选中的失败任务；{fail} 条重试失败。",
+    "retrySelected.skipped": "已跳过 {count} 条非失败选中任务。",
     "board.selectAll": "全选",
     "board.clearSelection": "清除选择",
     "board.deleteSelected": "删除所选",
@@ -7539,80 +7541,67 @@ function renderMarkdownInto(doc, host, source) {
     return "";
   }
 
-  let retryAllBusy = false;
+  let retrySelectedBusy = false;
 
-  async function failedTasksForRetry() {
-    const loaded = Array.isArray(taskSlices.failed) ? taskSlices.failed.slice() : [];
-    if (!fetchImpl) return loaded;
-    try {
-      const collected = [];
-      const seen = new Set();
-      let cursor = "";
-      for (let page = 0; page < 20; page += 1) {
-        const response = await fetchImpl(taskPageUrl("failed", cursor), {
-          cache: "no-store",
-          headers: { accept: "application/json" },
-        });
-        if (!response || response.ok === false) throw new Error("failed page failed");
-        const payload = await response.json();
-        const items = Array.isArray(payload && payload.items) ? payload.items : [];
-        for (const item of items) {
-          const id = String(item && item.id || "");
-          if (!id || seen.has(id)) continue;
-          seen.add(id);
-          collected.push(item);
-        }
-        if (!payload || payload.hasMore !== true) break;
-        const next = payload.cursor === undefined || payload.cursor === null ? "" : String(payload.cursor);
-        if (!next || next === cursor) break;
-        cursor = next;
-      }
-      return collected.length > 0 ? collected : loaded;
-    } catch {
-      return loaded;
+  function updateRetrySelectedControls() {
+    const disabled = selectedTasks.size === 0 || retrySelectedBusy;
+    for (const state of laneRenderState.values()) {
+      const button = state.retrySelectedButton;
+      if (!button) continue;
+      button._hiveBaseDisabled = disabled;
+      button.disabled = disabled || batchBusy;
     }
   }
 
-  async function retryAllFailed() {
-    if (retryAllBusy || !fetchImpl) return;
-    retryAllBusy = true;
+  async function retrySelectedTasks() {
+    if (retrySelectedBusy || !fetchImpl) return;
+    const selected = [...selectedTasks];
+    if (selected.length === 0) {
+      showToast("error", translate("retrySelected.empty"), "");
+      return;
+    }
+    const failedIds = [];
+    const skipped = [];
+    for (const id of selected) {
+      if (taskStateById(id) === "failed") failedIds.push(id);
+      else skipped.push(id);
+    }
+    if (failedIds.length === 0) {
+      showToast(
+        "error",
+        translate("retrySelected.empty"),
+        translate("retrySelected.skipped").replace("{count}", String(skipped.length)),
+      );
+      return;
+    }
+    if (!askConfirm(translate("retrySelected.confirm").replace("{count}", String(failedIds.length)))) return;
+    retrySelectedBusy = true;
+    updateRetrySelectedControls();
     try {
-      const tasks = await failedTasksForRetry();
-      if (tasks.length === 0) {
-        showToast("error", translate("retryAll.empty"), "");
-        return;
-      }
-      const message = translate("retryAll.confirm").replace("{count}", String(tasks.length));
-      if (!askConfirm(message)) return;
-      closeLaneMenu();
       const failures = [];
       let okCount = 0;
-      for (const task of tasks) {
-        const id = String(task && task.id || "");
-        if (!id) {
-          failures.push({ id: "?", error: translate("retryAll.empty") });
-          continue;
-        }
+      for (const id of failedIds) {
         const result = await requestAction("retry", { id });
-        if (result.ok) {
-          okCount += 1;
-        } else {
-          failures.push({ id, error: actionErrorDetail(result.error) || translate("retryAll.empty") });
-        }
+        if (result.ok) okCount += 1;
+        else failures.push({ id, error: actionErrorDetail(result.error) || translate("retrySelected.empty") });
       }
+      const detail = [];
+      if (failures.length > 0) detail.push(failures.map((entry) => entry.id + ": " + entry.error).join("; "));
+      if (skipped.length > 0) detail.push(translate("retrySelected.skipped").replace("{count}", String(skipped.length)));
       if (failures.length > 0) {
         showToast(
           "error",
-          translate("retryAll.partial").replace("{ok}", String(okCount)).replace("{fail}", String(failures.length)),
-          failures.map((entry) => entry.id + ": " + entry.error).join("; "),
+          translate("retrySelected.partial").replace("{ok}", String(okCount)).replace("{fail}", String(failures.length)),
+          detail.join(" · "),
         );
       } else {
-        showToast("success", translate("retryAll.done").replace("{count}", String(okCount)), "");
+        showToast("success", translate("retrySelected.done").replace("{count}", String(okCount)), detail.join(" · "));
       }
       await loadInitialLane("failed");
       await loadInitialLane("pending");
     } finally {
-      retryAllBusy = false;
+      retrySelectedBusy = false;
+      updateRetrySelectedControls();
     }
   }
 
@@ -7730,6 +7719,7 @@ function renderMarkdownInto(doc, host, source) {
         node._hiveKnown = checked;
         if (checked) selectedTasks.add(String(card.id));
         else selectedTasks.delete(String(card.id));
+        updateRetrySelectedControls();
       };
       node._hiveCheck.addEventListener("click", (event) => {
         if (event && typeof event.stopPropagation === "function") event.stopPropagation();
@@ -7914,9 +7904,9 @@ function renderMarkdownInto(doc, host, source) {
       selectedTasks.clear();
       void runBatch("tasks-rm", { ids }, lanes);
     }, true);
-    const retryAllButton = addMenuAction("retryAll.menu", () => {
-      void retryAllFailed();
-    }, false, lane !== "failed");
+    const retrySelectedButton = addMenuAction("retrySelected.menu", () => {
+      void retrySelectedTasks();
+    }, false, true);
     menuButton.addEventListener("click", (event) => {
       if (event && typeof event.stopPropagation === "function") event.stopPropagation();
       const open = menu.className.includes("is-hidden");
@@ -7946,7 +7936,7 @@ function renderMarkdownInto(doc, host, source) {
     column.appendChild(list);
     lanesNode.appendChild(column);
 
-    const state = { lane, column, list, inner, count, cards: [], visible: new Map(), initialSkeleton, initialLoading: true, menu, menuButton, retryAllButton };
+    const state = { lane, column, list, inner, count, cards: [], visible: new Map(), initialSkeleton, initialLoading: true, menu, menuButton, retrySelectedButton };
     const loadingRow = element(doc, "div", "hive-lane-loading is-hidden", translate("board.loading"));
     list.appendChild(loadingRow);
     list.addEventListener("scroll", () => {
@@ -8227,10 +8217,10 @@ function renderMarkdownInto(doc, host, source) {
       const loaded = cards.length;
       const total = pageInfo ? pageInfo.total : loaded;
       state.count.textContent = state.initialLoading ? "—" : total > loaded ? loaded + " / " + total : String(loaded);
-      if (state.retryAllButton) {
-        const retryDisabled = lane !== "failed" || total === 0;
-        state.retryAllButton.disabled = retryDisabled;
-        state.retryAllButton._hiveBaseDisabled = retryDisabled;
+      if (state.retrySelectedButton) {
+        const retryDisabled = selectedTasks.size === 0;
+        state.retrySelectedButton.disabled = retryDisabled;
+        state.retrySelectedButton._hiveBaseDisabled = retryDisabled;
       }
       const hasMore = Boolean(pageInfo && pageInfo.hasMore);
       state.more.className = "hive-btn hive-btn-ghost hive-lane-more" + (hasMore ? "" : " is-hidden");
