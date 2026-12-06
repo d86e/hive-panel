@@ -1,5 +1,16 @@
 # Changelog
 
+## [1.0.38] - 2026-12-06
+
+### Fixed
+
+- The fixed lane viewport no longer collapses to a single visible row when its flex
+  parent shrinks: the board body takes 100% height, each lane keeps a minimum height
+  of 420px, and the virtual window falls back to at least 8 rows.
+
+### Tests
+
+- 150 tests pass, including the collapsed-parent fallback and the 8-row floor.
 ## [1.0.37] - 2026-12-06
 
 ### Changed
