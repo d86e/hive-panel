@@ -7,6 +7,8 @@ import { eventLineKey, parseEventLineKey } from "./event-store.js";
 export const SNAPSHOT_TTL_MS = 2_000;
 export const EVENT_TAIL_MAX = 5_000;
 export const LANE_PAGE_LIMIT = 200;
+/** Default number of tasks loaded per lane page. */
+export const LANE_PAGE_SIZE = 50;
 const TASK_STATES = ["pending", "claimed", "done", "failed"];
 
 function runCommand(file, args, cwd) {
@@ -162,7 +164,7 @@ export class SnapshotCache {
       const board = boardResult.code === 0 ? parseJson(boardResult.stdout, []) : [];
       const mode = modeResult.code === 0 ? parseJson(modeResult.stdout, { mode: "free" }) : { mode: "free" };
       const lanePages = {};
-      for (const state of TASK_STATES) lanePages[state] = lanePage(rows, stats, state, 0, LANE_PAGE_LIMIT, "");
+      for (const state of TASK_STATES) lanePages[state] = lanePage(rows, stats, state, 0, LANE_PAGE_SIZE, "");
       taskData = {
         taskVersion: versions.taskVersion,
         allTasks: rows,
@@ -257,7 +259,7 @@ export class SnapshotCache {
       dropped: parsedKey !== null ? parsedKey.index < firstIndex : start < firstIndex,
     };
   }
-  async tasksPage({ state = "", cursor = "", limit = LANE_PAGE_LIMIT } = {}) {
+  async tasksPage({ state = "", cursor = "", limit = LANE_PAGE_SIZE } = {}) {
     const data = await this.snapshot();
     const all = Array.isArray(data.allTasks) ? data.allTasks : data.tasks;
     if (!state) {

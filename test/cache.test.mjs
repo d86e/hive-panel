@@ -58,7 +58,7 @@ test("cache hits until the tasks ref changes", async () => {
   }
 });
 
-test("100k tasks are stored once and a lane page only returns 200", async () => {
+test("100k tasks are stored once and a lane page only returns 50", async () => {
   const tasks = Array.from({ length: 100_000 }, (_, index) => ({
     id: "task-" + String(index),
     state: "pending",
@@ -69,7 +69,9 @@ test("100k tasks are stored once and a lane page only returns 200", async () => 
   try {
     const snapshot = await f.cache.snapshot();
     assert.equal(snapshot.allTasks.length, 100_000);
-    assert.equal(snapshot.tasks.length, 200, "snapshot payload is bounded to one page per lane");
+    assert.equal(snapshot.tasks.length, 50, "snapshot payload is bounded to one page per lane");
+    const defaultPage = await f.cache.tasksPage({ state: "pending" });
+    assert.equal(defaultPage.items.length, 50, "the default lane page is 50 rows");
     const page = await f.cache.tasksPage({ state: "pending", limit: 200 });
     assert.equal(page.items.length, 200);
     assert.equal(page.total, 100_000);

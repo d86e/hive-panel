@@ -69,6 +69,40 @@ test("the server answers /api/snapshot and the page", async () => {
     server.close();
   }
 });
+test("the tasks API truncates a lane page to the requested limit", async () => {
+  const { dir, env } = fixture();
+  const rows = Array.from({ length: 120 }, (_, index) => ({
+    id: "p-" + String(index + 1), title: "Paged " + String(index + 1), state: "pending", role: "coder",
+  }));
+  const shim = path.join(dir, "many.sh");
+  fs.writeFileSync(shim, [
+    "#!/bin/sh",
+    "if [ \"$2\" = \"--json\" ] && [ \"$1\" = \"list\" ]; then",
+    "  printf '%s\\n' '" + JSON.stringify(rows).replace(/'/g, "'\\''") + "'",
+    "  exit 0",
+    "fi",
+    "if [ \"$1\" = \"stats\" ]; then echo '{\"total\":120,\"byState\":{\"pending\":120}}'; exit 0; fi",
+    "echo '[]'",
+  ].join("\n"));
+  fs.chmodSync(shim, 0o755);
+  const { createServer } = await import("../src/server.js");
+  const server = createServer({ repo: dir, publicDir: path.resolve(import.meta.dirname, "..", "public"), env: { ...env, HIVE_TASKS_BIN: shim } });
+  await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+  const port = server.address().port;
+  try {
+    const fifty = await (await fetch("http://127.0.0.1:" + port + "/api/tasks?state=pending&limit=50")).json();
+    assert.equal(fifty.items.length, 50);
+    assert.equal(fifty.total, 120);
+    assert.equal(fifty.hasMore, true);
+    const ten = await (await fetch("http://127.0.0.1:" + port + "/api/tasks?state=pending&limit=10")).json();
+    assert.equal(ten.items.length, 10);
+    const defaultPage = await (await fetch("http://127.0.0.1:" + port + "/api/tasks?state=pending")).json();
+    assert.equal(defaultPage.items.length, 50, "the default page is 50 rows");
+  } finally {
+    server.close();
+  }
+});
+
 test("the action API is closed until --write", async () => {
   const { dir, env } = fixture();
   const { createServer } = await import("../src/server.js");

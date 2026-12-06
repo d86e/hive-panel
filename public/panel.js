@@ -2044,15 +2044,15 @@ dialog.hive-dialog .hive-dialog-body { flex: 1 1 auto; min-height: 0; overflow: 
 .hive-run-failure { margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--hive-line-2); }
 .hive-run-failure-text { margin-top: 2px; color: var(--hive-fg-soft); font-size: 12px; line-height: 1.5; overflow-wrap: anywhere; white-space: pre-wrap; }
 /* The panel fills the host; each lane owns its height and scrollbar. */
-.hive-viewport { height: 100%; min-height: 0; overflow: hidden; }
-.hive { height: 100%; min-height: 0; overflow: hidden; }
-.hive-main { min-height: 0; }
-.hive-board { flex: 1 1 auto; min-height: 0; }
-.hive-stage { flex: 1 1 auto; min-height: 0; }
-.hive-lanes { flex: 1 1 auto; align-items: stretch; min-height: 0; }
-.hive-lane { display: flex; flex-direction: column; min-height: 0; overflow: hidden; }
+.hive-viewport { height: 100%; max-height: 100dvh; min-height: 0; overflow: hidden; }
+.hive { height: 100%; max-height: 100dvh; min-height: 0; overflow: hidden; }
+.hive-main { display: flex; flex: 1 1 auto; flex-direction: column; min-height: 0; }
+.hive-board { display: flex; flex: 1 1 auto; flex-direction: column; min-height: 0; overflow: hidden; }
+.hive-stage { display: flex; flex: 1 1 0; flex-direction: column; min-height: 0; overflow: hidden; }
+.hive-lanes { flex: 1 1 0; align-items: stretch; min-height: 0; overflow: hidden; }
+.hive-lane { display: flex; flex: 1 1 auto; flex-direction: column; min-height: 0; max-height: 100%; overflow: hidden; }
 .hive-lane-head { flex: 0 0 auto; }
-.hive-lane-cards { flex: 1 1 auto; min-height: 0; max-height: none; overflow-x: hidden; overflow-y: auto; }
+.hive-lane-cards { flex: 1 1 0; height: 0; min-height: 0; max-height: 100%; overflow-x: hidden; overflow-y: auto; }
 .hive-skeleton { flex: 1 1 auto; min-height: 0; }
 @media (max-width: 920px) {
   .hive-viewport { height: auto; min-height: 100dvh; overflow: auto; }
@@ -7873,7 +7873,7 @@ function renderMarkdownInto(doc, host, source) {
   const LANE_ROW_BUFFER = 4;
   const LANE_VIEWPORT_FALLBACK = 480;
   const LANE_DATA_LIMIT = 5000;
-  const LANE_PAGE_SIZE = 200;
+  const LANE_PAGE_SIZE = 50;
 
   function bindScrollWheel(node, afterScroll) {
     if (!node || typeof node.addEventListener !== "function") return;
@@ -8100,7 +8100,7 @@ function renderMarkdownInto(doc, host, source) {
     else params.push("state=" + encodeURIComponent(state));
     if (url.includes("{cursor}")) url = url.replace("{cursor}", encodeURIComponent(String(cursor)));
     else params.push("cursor=" + encodeURIComponent(String(cursor)));
-    params.push("limit=200");
+    params.push("limit=" + String(LANE_PAGE_SIZE));
     return url + (url.includes("?") ? "&" : "?") + params.join("&");
   }
 
@@ -9166,7 +9166,7 @@ function renderMarkdownInto(doc, host, source) {
     }
     try {
       const url = tasksUrl + (tasksUrl.includes("?") ? "&" : "?") +
-        "state=" + encodeURIComponent(lane) + "&cursor=0&limit=200";
+        "state=" + encodeURIComponent(lane) + "&cursor=0&limit=" + String(LANE_PAGE_SIZE);
       const response = await fetchImpl(url, { cache: "no-store", headers: { accept: "application/json" } });
       if (!response || response.ok === false) throw new Error("tasks failed for " + lane);
       const payload = await response.json();

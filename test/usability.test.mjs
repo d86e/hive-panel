@@ -3007,14 +3007,15 @@ test("lanes fill the panel and only their lists scroll", async () => {
 
   const style = harness.doc.querySelector("style[data-hive-panel-overlays]");
   for (const rule of [
-    ".hive-viewport { height: 100%; min-height: 0; overflow: hidden;",
-    ".hive { height: 100%; min-height: 0; overflow: hidden;",
-    ".hive-main { min-height: 0;",
-    ".hive-stage { flex: 1 1 auto; min-height: 0;",
-    ".hive-lanes { flex: 1 1 auto; align-items: stretch; min-height: 0;",
-    ".hive-lane { display: flex; flex-direction: column; min-height: 0; overflow: hidden;",
+    ".hive-viewport { height: 100%; max-height: 100dvh; min-height: 0; overflow: hidden;",
+    ".hive { height: 100%; max-height: 100dvh; min-height: 0; overflow: hidden;",
+    ".hive-main { display: flex; flex: 1 1 auto; flex-direction: column; min-height: 0;",
+    ".hive-board { display: flex; flex: 1 1 auto; flex-direction: column; min-height: 0; overflow: hidden;",
+    ".hive-stage { display: flex; flex: 1 1 0; flex-direction: column; min-height: 0; overflow: hidden;",
+    ".hive-lanes { flex: 1 1 0; align-items: stretch; min-height: 0; overflow: hidden;",
+    ".hive-lane { display: flex; flex: 1 1 auto; flex-direction: column; min-height: 0; max-height: 100%; overflow: hidden;",
     ".hive-lane-head { flex: 0 0 auto;",
-    ".hive-lane-cards { flex: 1 1 auto; min-height: 0; max-height: none; overflow-x: hidden; overflow-y: auto;",
+    ".hive-lane-cards { flex: 1 1 0; height: 0; min-height: 0; max-height: 100%; overflow-x: hidden; overflow-y: auto;",
     ".hive-skeleton { flex: 1 1 auto; min-height: 0;",
   ]) {
     assert.ok(style.textContent.includes(rule), "missing lane layout rule " + rule);
@@ -3248,6 +3249,75 @@ test("changing repository or filter resets lanes to the top", async () => {
   panel.setSnapshot({ ...snapshot, repo: "/repo/other" });
   list = byClass(byClass(harness.root, "hive-lane-pending")[0], "hive-lane-cards")[0];
   assert.equal(list.scrollTop, 0, "repository changes reset lane scroll");
+  panel.destroy();
+});
+
+test("load more requests 50 rows and appends only that page", async () => {
+  const harness = createHarness();
+  const snapshot = createSnapshot();
+  const allTasks = Array.from({ length: 213 }, (_, index) => ({
+    id: "t-" + String(index + 1),
+    title: "Paged " + String(index + 1),
+    state: "pending",
+    role: "coder",
+  }));
+  snapshot.tasks = allTasks.slice(0, 50);
+  snapshot.stats = { total: 213, byState: { pending: 213 }, byRole: { coder: 213 }, oldestPending: null };
+  snapshot.lanePages = {
+    pending: { total: 213, cursor: "c-50", hasMore: true },
+    claimed: { total: 0, cursor: "", hasMore: false },
+    done: { total: 0, cursor: "", hasMore: false },
+    failed: { total: 0, cursor: "", hasMore: false },
+  };
+  const urls = [];
+  let pageCalls = 0;
+  const fetch = async (url) => {
+    const textUrl = String(url);
+    if (textUrl.endsWith("/snapshot")) return response(snapshot);
+    if (textUrl.includes("/api/tasks?")) {
+      urls.push(textUrl);
+      pageCalls += 1;
+      const start = pageCalls * 50;
+      const items = allTasks.slice(start, start + 50);
+      return response({
+        ok: true,
+        items,
+        total: 213,
+        cursor: "c-" + String(start + items.length),
+        hasMore: start + items.length < 213,
+      });
+    }
+    throw new Error("unexpected url: " + textUrl);
+  };
+  const panel = mount(harness.root, { fetch, intervalMs: 60000 });
+  await settle();
+  let lane = byClass(harness.root, "hive-lane-pending")[0];
+  let list = byClass(lane, "hive-lane-cards")[0];
+  assert.ok(collectText(byClass(lane, "hive-count")[0]).includes("50 / 213"));
+  list.clientHeight = 400;
+  const heightBefore = list.clientHeight;
+  byClass(lane, "hive-lane-more")[0].dispatch("click");
+  await settle();
+  assert.equal(pageCalls, 1);
+  assert.ok(urls[0].includes("limit=50"), "the request asks the server for one 50-row page");
+  lane = byClass(harness.root, "hive-lane-pending")[0];
+  list = byClass(lane, "hive-lane-cards")[0];
+  assert.ok(collectText(byClass(lane, "hive-count")[0]).includes("100 / 213"), "only the returned 50 rows are appended");
+  assert.equal(list.clientHeight, heightBefore, "appending a page never changes the lane height");
+
+  list.scrollHeight = 1600;
+  list.clientHeight = 400;
+  list.scrollTop = 1200;
+  list.dispatch("scroll");
+  await settle();
+  assert.equal(pageCalls, 2, "scrolling to the bottom loads the next page");
+  const lastLane = byClass(harness.root, "hive-lane-pending")[0];
+  assert.ok(collectText(byClass(lastLane, "hive-count")[0]).includes("150 / 213"));
+
+  const style = harness.doc.querySelector("style[data-hive-panel-overlays]");
+  const rules = [...style.textContent.matchAll(/\.hive-lane-cards\s*\{([^}]*)\}/g)].map((match) => match[1]);
+  assert.ok(rules.some((rule) => /overflow-y:\s*auto/.test(rule)), "the lane list owns its vertical scrollbar");
+  assert.ok(rules.some((rule) => /min-height:\s*0/.test(rule) && /flex:\s*1 1 0/.test(rule)), "the list is a fixed flex viewport, not content height");
   panel.destroy();
 });
 
