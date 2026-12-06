@@ -1033,6 +1033,12 @@ const PANEL_STYLES = `.hive { position: relative; }
   line-height: 1.5;
 }
 
+.hive-limits-runtime {
+  margin-left: 4px;
+  color: var(--hive-fg-faint);
+  white-space: nowrap;
+}
+
 
 .hive-limits-empty {
   color: var(--hive-fg-faint);
