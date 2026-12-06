@@ -11,6 +11,10 @@
 ### Tests
 
 - 145 tests pass, including select-all/partial/empty retry selection.
+### Published
+
+- npm: `@d86e/hive-panel@1.0.33` on 2026-12-06.
+
 ## [1.0.32] - 2026-12-06
 
 ### Added
