@@ -1,5 +1,16 @@
 # Changelog
 
+## [1.0.32] - 2026-12-06
+
+### Added
+
+- Retry every failed task from the failed-lane menu: the dialog confirms the count,
+  retries one by one and summarises partial failures (retried N, failed M) instead of
+  stopping at the first error.
+
+### Tests
+
+- 143 tests pass, including the per-item retry and the partial-failure summary.
 ## [1.0.31] - 2026-12-06
 
 ### Fixed
