@@ -1,5 +1,17 @@
 # Changelog
 
+## [1.0.34] - 2026-12-06
+
+### Fixed
+
+- The retry-selected entry only appears in the failed lane, and a mixed selection
+  (failed + non-failed tasks) greys the action out instead of silently retrying part of
+  it.
+
+### Tests
+
+- All panel tests pass, including the failed-lane-only entry and the mixed-selection
+  disabled state.
 ## [1.0.33] - 2026-12-06
 
 ### Changed
