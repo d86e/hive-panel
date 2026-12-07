@@ -6,6 +6,16 @@
 
 - README (en + zh): the write-mode section now documents the Settings → Other **Archive completed tasks** action (90-day default, event log compacted to the latest 4 MB, claimed/running tasks untouched, delegates to `hive gc`), with a link to the hive-tasks archiving section.
 
+## [2.0.9] - 2026-12-08
+
+### Fixed
+
+- The events list reserves 56px at the bottom so the last row is fully visible, and
+  loading more does not jump the scroll position.
+
+### Tests
+
+- 163 tests pass, including the bottom clearance and the no-jump load.
 ## [2.0.8] - 2026-12-08
 
 ### Changed
