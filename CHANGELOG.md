@@ -17,6 +17,10 @@
 
 - All panel tests pass, including the peers view, stealth copy, cap/runtime display
   and lane paging.
+### Published
+
+- npm: `@d86e/hive-panel@2.0.3` on 2026-12-07.
+
 ## [2.0.1] - 2026-12-07
 
 ### Fixed
