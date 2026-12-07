@@ -84,6 +84,10 @@ npx @d86e/hive-panel --repo /path/to/repo --write
 
 给女王设目标的对话框里，**最大任务数**默认 `50`；填 `0` 表示不限（原样传给 `--max-cards`）。
 
+设置对话框的「其他」分区还有 **归档已完成任务**：确认后归档 90 天前结束的任务（天数可改），
+并压缩 `.hive/events.jsonl`、只保留最新 4 MB；已认领和运行中的任务不受影响。它调用
+`hive gc` CLI——细节见 [hive-tasks 归档一节](https://github.com/d86e/hive-tasks#readme)。
+
 ## API
 
 ```

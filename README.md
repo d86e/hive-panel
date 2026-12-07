@@ -114,6 +114,12 @@ task keeps it disabled until the task is done or failed.
 The goal dialog's **Max tasks** field defaults to `50`; set it to `0` for no limit
 (the value is passed to `--max-cards` unchanged).
 
+The Settings dialog's **Other** section also has **Archive completed tasks**: after a
+confirmation it archives tasks finished more than 90 days ago (the threshold is editable)
+and compacts `.hive/events.jsonl`, keeping the latest 4 MB; claimed and running tasks are
+untouched. It delegates to the `hive gc` CLI — see the
+[hive-tasks archiving section](https://github.com/d86e/hive-tasks#archiving-old-tasks).
+
 ## API
 
 ```

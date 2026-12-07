@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Documentation
+
+- README (en + zh): the write-mode section now documents the Settings → Other **Archive completed tasks** action (90-day default, event log compacted to the latest 4 MB, claimed/running tasks untouched, delegates to `hive gc`), with a link to the hive-tasks archiving section.
+
 ## [2.0.4] - 2026-12-07
 
 ### Documentation
