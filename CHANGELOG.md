@@ -16,6 +16,10 @@
 ### Tests
 
 - 163 tests pass, including the bottom clearance and the no-jump load.
+### Published
+
+- npm: `@d86e/hive-panel@2.0.9` on 2026-12-08.
+
 ## [2.0.8] - 2026-12-08
 
 ### Changed
