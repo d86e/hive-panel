@@ -15,6 +15,10 @@
 
 - All panel tests pass, including the peers view, the Other tab, stealth argv and the
   cap/runtime display.
+### Published
+
+- npm: `@d86e/hive-panel@2.0.0` on 2026-12-07.
+
 ## [1.0.40] - 2026-12-07
 
 ### Added
