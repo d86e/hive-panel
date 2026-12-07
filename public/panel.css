@@ -1293,6 +1293,12 @@ dialog.hive-dialog .hive-dialog-body { flex: 1 1 auto; min-height: 0; overflow: 
 
 .hive-limits-source { color: var(--hive-fg-faint); font-size: 11px; line-height: 1.4; overflow-wrap: anywhere; }
 .hive-settings-stealth { margin-top: 8px; }
+.hive-settings-gc { margin-top: 12px; }
+.hive-gc-result { margin-top: 8px; }
+.hive-gc-result.is-hidden { display: none; }
+.hive-gc-result.is-error { color: var(--hive-danger); }
+.hive-gc-row { overflow-wrap: anywhere; }
+
 .hive-stealth-result { margin-top: 8px; }
 .hive-stealth-result.is-hidden { display: none; }
 .hive-stealth-result.is-error { color: var(--hive-danger); }

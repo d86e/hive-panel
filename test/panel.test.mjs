@@ -116,6 +116,9 @@ test("the init action forwards stealth as the --stealth option", async () => {
   const forced = await runAction("init", { mode: "stealth", force: true }, { cwd: dir, env: { ...env, HIVE_BIN: shim } });
   assert.equal(forced.ok, true);
   assert.equal(fs.readFileSync(log, "utf8").trim(), "init --stealth --force");
+  const gcResult = await runAction("gc", { beforeDays: 45 }, { cwd: dir, env: { ...env, HIVE_BIN: shim } });
+  assert.equal(gcResult.ok, true);
+  assert.equal(fs.readFileSync(log, "utf8").trim(), "gc --before-days 45");
 });
 
 test("the action API is closed until --write", async () => {

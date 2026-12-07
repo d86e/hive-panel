@@ -2117,6 +2117,12 @@ dialog.hive-dialog .hive-dialog-body { flex: 1 1 auto; min-height: 0; overflow: 
 .hive-event.is-expanded .hive-event-raw { flex-basis: 100%; }
 .hive-limits-source { color: var(--hive-fg-faint); font-size: 11px; line-height: 1.4; overflow-wrap: anywhere; }
 .hive-settings-stealth { margin-top: 8px; }
+.hive-settings-gc { margin-top: 12px; }
+.hive-gc-result { margin-top: 8px; }
+.hive-gc-result.is-hidden { display: none; }
+.hive-gc-result.is-error { color: var(--hive-danger); }
+.hive-gc-row { overflow-wrap: anywhere; }
+
 .hive-stealth-result { margin-top: 8px; }
 .hive-stealth-result.is-hidden { display: none; }
 .hive-stealth-result.is-error { color: var(--hive-danger); }
@@ -2418,6 +2424,16 @@ export const messages = Object.freeze({
     "settings.stealthExcluded": "Excluded ({count}): {items}",
     "settings.stealthSkipped": "Skipped tracked ({count}): {items}",
     "settings.stealthEmpty": "No excluded or skipped files.",
+    "settings.gcButton": "Archive completed tasks",
+    "settings.gcConfirm": "Archive tasks finished more than {days} days ago and compact old events, keeping the latest 4 MB; running and claimed tasks are untouched.",
+    "settings.gcRunning": "Archiving…",
+    "settings.gcDone": "Archive complete.",
+    "settings.gcFailed": "Could not archive completed tasks.",
+    "settings.gcClaimed": "Running or claimed tasks cannot be archived; wait for them to finish and try again.",
+    "settings.gcArchivedTasks": "Archived tasks: {count}",
+    "settings.gcArchivedEvents": "Compacted event bytes: {count}",
+    "settings.gcEmpty": "No completed tasks needed archiving.",
+    "settings.gcResultAria": "Archive result",
     "settings.stealthResultAria": "Stealth mode result",
     "settings.tabLimits": "Concurrency limit",
     "settings.tabRole": "Add role",
@@ -2820,6 +2836,16 @@ export const messages = Object.freeze({
     "settings.stealthExcluded": "已排除（{count}）：{items}",
     "settings.stealthSkipped": "已跳过已跟踪文件（{count}）：{items}",
     "settings.stealthEmpty": "没有需要排除或跳过的文件。",
+    "settings.gcButton": "归档已完结任务",
+    "settings.gcConfirm": "将归档 {days} 天前已完结的任务并压缩旧事件，保留最近 4MB；运行中/已认领的任务不会被动。",
+    "settings.gcRunning": "归档中…",
+    "settings.gcDone": "归档完成。",
+    "settings.gcFailed": "归档已完结任务失败。",
+    "settings.gcClaimed": "运行中或已认领的任务不能归档，请等待它们完成后再试。",
+    "settings.gcArchivedTasks": "已归档任务：{count}",
+    "settings.gcArchivedEvents": "已压缩事件：{count} 字节",
+    "settings.gcEmpty": "没有需要归档的已完结任务。",
+    "settings.gcResultAria": "归档结果",
     "settings.stealthResultAria": "无痕模式结果",
     "settings.tabLimits": "并发上限",
     "settings.tabRole": "添加角色",
@@ -5731,6 +5757,76 @@ export function mount(root, options = {}) {
       void runStealthMode();
     });
 
+    const gcButton = element(doc, "button", "hive-btn hive-settings-gc", translate("settings.gcButton"));
+    setAttr(gcButton, "type", "button");
+    setAttr(gcButton, "title", translate("settings.gcButton"));
+    setAttr(gcButton, "aria-label", translate("settings.gcButton"));
+    gcButton.disabled = !writable;
+    const gcResult = element(doc, "div", "hive-settings-note hive-gc-result is-hidden", "");
+    setAttr(gcResult, "role", "status");
+    setAttr(gcResult, "aria-live", "polite");
+    setAttr(gcResult, "aria-label", translate("settings.gcResultAria"));
+    otherSection.appendChild(gcButton);
+    otherSection.appendChild(gcResult);
+
+    function parseGcPayload(payload) {
+      const data = payload && typeof payload === "object" && !Array.isArray(payload) ? { ...payload } : {};
+      if (typeof data.stdout === "string" && data.stdout.trim() !== "") {
+        try {
+          const parsed = JSON.parse(data.stdout);
+          if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) Object.assign(data, parsed);
+        } catch {
+          // A non-JSON stdout is shown as-is below.
+        }
+      }
+      const tasksValue = Array.isArray(data.archivedTasks) ? data.archivedTasks.length : data.archivedTasks;
+      return {
+        archivedTasks: supervisorNumber(tasksValue),
+        archivedEventsBytes: supervisorNumber(data.archivedEventsBytes),
+        raw: typeof data.stdout === "string" ? data.stdout.trim() : "",
+      };
+    }
+
+    function renderGcResult(parsed) {
+      gcResult.textContent = "";
+      gcResult.className = "hive-settings-note hive-gc-result";
+      const rows = [];
+      if (parsed.archivedTasks !== null) rows.push(translate("settings.gcArchivedTasks").replace("{count}", String(parsed.archivedTasks)));
+      if (parsed.archivedEventsBytes !== null) rows.push(translate("settings.gcArchivedEvents").replace("{count}", String(parsed.archivedEventsBytes)));
+      if (rows.length === 0) rows.push(parsed.raw || translate("settings.gcEmpty"));
+      for (const row of rows) gcResult.appendChild(element(doc, "div", "hive-gc-row", row));
+    }
+
+    async function runGc() {
+      if (gcButton.disabled) return;
+      if (!askConfirm(translate("settings.gcConfirm").replace("{days}", "90"))) return;
+      const label = gcButton.textContent;
+      gcButton.disabled = true;
+      gcButton.textContent = translate("settings.gcRunning");
+      gcResult.className = "hive-settings-note hive-gc-result is-hidden";
+      try {
+        const result = await requestAction("gc", { beforeDays: 90 });
+        if (!result.ok) {
+          const detail = actionErrorDetail(result.error) || translate("settings.gcFailed");
+          const claimed = /claim|认领/i.test(detail) || result.error?.claimed === true;
+          const message = claimed ? translate("settings.gcClaimed") : translate("settings.gcFailed") + ": " + detail;
+          gcResult.textContent = message;
+          gcResult.className = "hive-settings-note hive-gc-result is-error";
+          showToast("error", claimed ? translate("settings.gcClaimed") : translate("settings.gcFailed"), claimed ? "" : detail);
+          return;
+        }
+        renderGcResult(parseGcPayload(result.payload));
+        showToast("success", translate("settings.gcDone"), "");
+      } finally {
+        gcButton.disabled = !writable;
+        gcButton.textContent = label;
+      }
+    }
+
+    gcButton.addEventListener("click", () => {
+      void runGc();
+    });
+
     const tabs = element(doc, "div", "hive-settings-tabs");
     setAttr(tabs, "role", "tablist");
     setAttr(tabs, "aria-label", translate("settings.tabsAria"));
@@ -7013,7 +7109,8 @@ function renderMarkdownInto(doc, host, source) {
   function makeActionFailure(name, payload, status) {
     const stderr = asString(payload && payload.stderr).trim();
     const stdout = asString(payload && payload.stdout).trim();
-    const detail = stderr || stdout;
+    const payloadMessage = asString(payload && (payload.error || payload.message)).trim();
+    const detail = stderr || stdout || payloadMessage;
     const error = new Error(
       "hive action " +
         name +
@@ -7025,6 +7122,11 @@ function renderMarkdownInto(doc, host, source) {
     error.stderr = stderr;
     error.stdout = stdout;
     error.code = payload && payload.code;
+    error.claimed = Boolean(
+      (payload && payload.claimed === true) ||
+      (payload && (payload.code === "claimed" || payload.code === "task-claimed")) ||
+      /claim|认领/i.test(detail),
+    );
     return error;
   }
 

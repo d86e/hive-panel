@@ -35,6 +35,7 @@ const ACTIONS = {
   run: (p) => ["run", "--once", "--agent", String(p.agent || "panel"), "--concurrency", String(p.concurrency || 3), ...(p.budget ? ["--budget", String(p.budget)] : []), ...(p.timeout ? ["--timeout", String(p.timeout)] : [])],
   commit: (p) => ["commit", "-m", String(p.message || "panel commit"), ...list(p.set).flatMap((entry) => ["--set", String(entry)])],
   doctor: () => ["doctor"],
+  gc: (p) => ["gc", "--before-days", String(p.beforeDays ?? 90)],
 };
 
 const BIN = {
@@ -42,7 +43,7 @@ const BIN = {
   done: "HIVE_TASKS_BIN", fail: "HIVE_TASKS_BIN", retry: "HIVE_TASKS_BIN",
   remove: "HIVE_TASKS_BIN",
   renew: "HIVE_TASKS_BIN", mode: "HIVE_BIN", learn: "HIVE_BIN", recall: "HIVE_BIN",
-  verdict: "HIVE_BIN", run: "HIVE_RUN_BIN", commit: "MOC_BIN", doctor: "HIVE_BIN",
+  verdict: "HIVE_BIN", run: "HIVE_RUN_BIN", commit: "MOC_BIN", doctor: "HIVE_BIN", gc: "HIVE_BIN",
 };
 
 const FALLBACK = {

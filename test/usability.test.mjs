@@ -4290,6 +4290,79 @@ test("stealth mode failures stay in the other tab and surface the reason", async
   panel.destroy();
 });
 
+test("the other settings tab archives completed tasks after confirmation and shows its result", async () => {
+  const harness = createHarness();
+  const snapshot = createSnapshot();
+  let confirmation = "";
+  const actionUrls = [];
+  const actionBodies = [];
+  const panel = mount(harness.root, {
+    fetch: async (url, init = {}) => {
+      const textUrl = String(url);
+      if (textUrl.endsWith("/snapshot")) return response(snapshot);
+      if (textUrl.includes("/api/actions/gc")) {
+        actionUrls.push(textUrl);
+        actionBodies.push(JSON.parse(init.body || "{}"));
+        return response({ ok: true, code: 0, stdout: JSON.stringify({ archivedTasks: 7, archivedEventsBytes: 4096 }), stderr: "" });
+      }
+      if (textUrl.includes("/api/hive-runner")) throw new Error("no supervisor");
+      throw new Error("unexpected url: " + textUrl);
+    },
+    confirm: (message) => { confirmation = message; return true; },
+    intervalMs: 60000,
+  });
+  await settle();
+  byClass(harness.root, "hive-settings-trigger")[0].dispatch("click");
+  const dialog = byClass(harness.root, "hive-dialog")[0];
+  buttonByText(dialog, "Other").dispatch("click");
+  const archiveButton = buttonByText(dialog, "Archive completed tasks");
+  assert.ok(archiveButton, "the archive action follows the stealth action");
+  assert.ok(byClass(dialog, "hive-settings-gc")[0]);
+  assert.ok(messages.en["settings.gcConfirm"].replace("{days}", "90").includes("90 days ago"), "the confirmation defaults to 90 days");
+  archiveButton.dispatch("click");
+  await settle();
+  assert.equal(confirmation, "Archive tasks finished more than 90 days ago and compact old events, keeping the latest 4 MB; running and claimed tasks are untouched.");
+  assert.deepEqual(actionUrls, ["/api/actions/gc"]);
+  assert.deepEqual(actionBodies, [{ beforeDays: 90 }]);
+  const result = byClass(dialog, "hive-gc-result")[0];
+  assert.ok(result && !result.className.includes("is-hidden"));
+  const text = collectText(result);
+  assert.ok(text.includes("Archived tasks: 7"));
+  assert.ok(text.includes("Compacted event bytes: 4096"));
+  panel.destroy();
+});
+
+test("archive claimed errors are explained in human terms", async () => {
+  const harness = createHarness();
+  const snapshot = createSnapshot();
+  const panel = mount(harness.root, {
+    fetch: async (url) => {
+      const textUrl = String(url);
+      if (textUrl.endsWith("/snapshot")) return response(snapshot);
+      if (textUrl.includes("/api/actions/gc")) {
+        return response({ ok: false, code: 2, stdout: "", stderr: "claimed task c-1 prevents gc" }, 400);
+      }
+      if (textUrl.includes("/api/hive-runner")) throw new Error("no supervisor");
+      throw new Error("unexpected url: " + textUrl);
+    },
+    confirm: () => true,
+    intervalMs: 60000,
+  });
+  await settle();
+  byClass(harness.root, "hive-settings-trigger")[0].dispatch("click");
+  const dialog = byClass(harness.root, "hive-dialog")[0];
+  buttonByText(dialog, "Other").dispatch("click");
+  buttonByText(dialog, "Archive completed tasks").dispatch("click");
+  await settle();
+  const result = byClass(dialog, "hive-gc-result")[0];
+  assert.ok(result.className.includes("is-error"));
+  const text = collectText(result);
+  assert.ok(text.includes("Running or claimed tasks cannot be archived"));
+  assert.equal(text.includes("claimed task c-1 prevents gc"), false, "the raw claimed error is replaced by human copy");
+  assert.ok(collectText(byClass(harness.root, "hive-toast")[0]).includes("Running or claimed tasks cannot be archived"));
+  panel.destroy();
+});
+
 test("settings merge task roles and show effective limit sources", async () => {
   const harness = createHarness();
   const snapshot = createSnapshot();
