@@ -17,6 +17,10 @@
 ### Tests
 
 - All panel tests pass, including the updated watch copy.
+### Published
+
+- npm: `@d86e/hive-panel@2.0.7` on 2026-12-08.
+
 ## [2.0.6] - 2026-12-08
 
 ### Added
