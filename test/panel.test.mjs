@@ -119,6 +119,12 @@ test("the init action forwards stealth as the --stealth option", async () => {
   const gcResult = await runAction("gc", { beforeDays: 45 }, { cwd: dir, env: { ...env, HIVE_BIN: shim } });
   assert.equal(gcResult.ok, true);
   assert.equal(fs.readFileSync(log, "utf8").trim(), "gc --before-days 45");
+  const addWatch = await runAction("watch-add", { name: "upstream", repo: "/repo/up", ref: "main", paths: ["src/**", "docs/**"], createTasks: true }, { cwd: dir, env: { ...env, HIVE_BIN: shim } });
+  assert.equal(addWatch.ok, true);
+  assert.equal(fs.readFileSync(log, "utf8").trim(), "watch add --name upstream --repo /repo/up --ref main --path src/** --path docs/** --create-tasks");
+  const removeWatch = await runAction("watch-rm", { name: "upstream" }, { cwd: dir, env: { ...env, HIVE_BIN: shim } });
+  assert.equal(removeWatch.ok, true);
+  assert.equal(fs.readFileSync(log, "utf8").trim(), "watch rm upstream");
 });
 
 test("the action API is closed until --write", async () => {

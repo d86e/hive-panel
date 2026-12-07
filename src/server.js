@@ -168,7 +168,7 @@ export function createServer({ repo, publicDir, env = process.env, writable = fa
       }
       const payload = await body(request);
       let result = { ok: false, code: 2, stdout: "", stderr: "unknown action" };
-      const match = url.pathname.match(/^\/api\/actions\/([a-z]+)$/);
+      const match = url.pathname.match(/^\/api\/actions\/([a-z-]+)$/);
       if (match) result = await runAction(match[1], payload, { cwd: repo, env });
       else if (url.pathname === "/api/mode") {
         result = await runAction("mode", { mode: payload.mode }, { cwd: repo, env });

@@ -36,6 +36,13 @@ const ACTIONS = {
   commit: (p) => ["commit", "-m", String(p.message || "panel commit"), ...list(p.set).flatMap((entry) => ["--set", String(entry)])],
   doctor: () => ["doctor"],
   gc: (p) => ["gc", "--before-days", String(p.beforeDays ?? 90)],
+  "watch-add": (p) => [
+    "watch", "add", "--name", String(p.name || ""), "--repo", String(p.repo || ""),
+    ...(p.ref ? ["--ref", String(p.ref)] : []),
+    ...list(p.paths).flatMap((entry) => ["--path", String(entry)]),
+    ...(p.createTasks ? ["--create-tasks"] : []),
+  ],
+  "watch-rm": (p) => ["watch", "rm", String(p.name || "")],
 };
 
 const BIN = {
@@ -43,7 +50,7 @@ const BIN = {
   done: "HIVE_TASKS_BIN", fail: "HIVE_TASKS_BIN", retry: "HIVE_TASKS_BIN",
   remove: "HIVE_TASKS_BIN",
   renew: "HIVE_TASKS_BIN", mode: "HIVE_BIN", learn: "HIVE_BIN", recall: "HIVE_BIN",
-  verdict: "HIVE_BIN", run: "HIVE_RUN_BIN", commit: "MOC_BIN", doctor: "HIVE_BIN", gc: "HIVE_BIN",
+  verdict: "HIVE_BIN", run: "HIVE_RUN_BIN", commit: "MOC_BIN", doctor: "HIVE_BIN", gc: "HIVE_BIN", "watch-add": "HIVE_BIN", "watch-rm": "HIVE_BIN",
 };
 
 const FALLBACK = {

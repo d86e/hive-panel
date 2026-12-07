@@ -1294,6 +1294,18 @@ dialog.hive-dialog .hive-dialog-body { flex: 1 1 auto; min-height: 0; overflow: 
 .hive-limits-source { color: var(--hive-fg-faint); font-size: 11px; line-height: 1.4; overflow-wrap: anywhere; }
 .hive-settings-stealth { margin-top: 8px; }
 .hive-settings-gc { margin-top: 12px; }
+.hive-watches { margin-top: 16px; border-top: 1px solid var(--hive-line-2); padding-top: 12px; }
+.hive-watches-empty { margin: 4px 0 8px; }
+.hive-watch-list { display: flex; flex-direction: column; min-width: 0; }
+.hive-watch-row { display: grid; grid-template-columns: minmax(70px, .8fr) minmax(120px, 1.4fr) minmax(100px, 1.2fr) 64px minmax(110px, 1fr) minmax(110px, 1fr) minmax(90px, 1fr) 58px; align-items: center; gap: 6px; padding: 5px 7px; border-top: 1px solid var(--hive-line-2); font-size: 11px; line-height: 1.4; }
+.hive-watch-row.is-head { border-top: 0; color: var(--hive-fg-faint); font-size: 10px; letter-spacing: .04em; }
+.hive-watch-cell { min-width: 0; overflow-wrap: anywhere; }
+.hive-watch-cell.is-action { text-align: right; }
+.hive-watch-error { color: var(--hive-danger); }
+.hive-watch-form { flex-wrap: wrap; margin-top: 8px; }
+.hive-watch-create-field { display: inline-flex; align-items: center; gap: 5px; }
+.hive-watch-create-input { flex: 0 0 auto; }
+
 .hive-gc-result { margin-top: 8px; }
 .hive-gc-result.is-hidden { display: none; }
 .hive-gc-result.is-error { color: var(--hive-danger); }

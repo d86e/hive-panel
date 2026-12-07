@@ -4363,6 +4363,152 @@ test("archive claimed errors are explained in human terms", async () => {
   panel.destroy();
 });
 
+test("the other tab renders cross-repo watches and their empty state", async () => {
+  const harness = createHarness();
+  const snapshot = createSnapshot();
+  const status = {
+    repos: [{ repo: snapshot.repo, state: "running", lastCheckAt: new Date().toISOString() }],
+    watches: [{
+      name: "upstream",
+      repo: "/repo/upstream",
+      ref: "main",
+      paths: ["src/**", "docs/**"],
+      createTasks: true,
+      lastCheckAt: "2026-12-07T10:00:00.000Z",
+      lastChangeAt: "2026-12-07T11:00:00.000Z",
+      error: "",
+    }],
+  };
+  const panel = mount(harness.root, {
+    fetch: async (url) => {
+      const textUrl = String(url);
+      if (textUrl.includes("/api/hive-runner")) return response(status);
+      if (textUrl.endsWith("/snapshot")) return response(snapshot);
+      throw new Error("unexpected url: " + textUrl);
+    },
+    supervisorUrl: "/api/hive-runner",
+    intervalMs: 60000,
+  });
+  await settle();
+  byClass(harness.root, "hive-settings-trigger")[0].dispatch("click");
+  const dialog = byClass(harness.root, "hive-dialog")[0];
+  buttonByText(dialog, "Other").dispatch("click");
+  const rows = byClass(dialog, "hive-watch-row");
+  assert.equal(rows.length, 2, "one header and one watch row");
+  const row = rows[1];
+  const text = collectText(row);
+  assert.ok(text.includes("upstream"));
+  assert.ok(text.includes("/repo/upstream"));
+  assert.ok(text.includes("src/**"));
+  assert.ok(text.includes("yes"));
+  assert.ok(text.includes("2026-12-07"));
+  assert.equal(byClass(dialog, "hive-watches-empty").length, 1);
+  assert.equal(byClass(dialog, "hive-watches-empty")[0].attributes.hidden, "");
+  panel.destroy();
+
+  const emptyHarness = createHarness();
+  const emptyPanel = mount(emptyHarness.root, {
+    fetch: async (url) => {
+      const textUrl = String(url);
+      if (textUrl.includes("/api/hive-runner")) return response({ repos: [{ repo: createSnapshot().repo, lastCheckAt: new Date().toISOString() }], watches: [] });
+      if (textUrl.endsWith("/snapshot")) return response(createSnapshot());
+      throw new Error("unexpected url: " + textUrl);
+    },
+    supervisorUrl: "/api/hive-runner",
+    intervalMs: 60000,
+  });
+  await settle();
+  byClass(emptyHarness.root, "hive-settings-trigger")[0].dispatch("click");
+  const emptyDialog = byClass(emptyHarness.root, "hive-dialog")[0];
+  buttonByText(emptyDialog, "Other").dispatch("click");
+  assert.equal(byClass(emptyDialog, "hive-watch-row").length, 0);
+  assert.ok(collectText(byClass(emptyDialog, "hive-watches-empty")[0]).includes("No cross-repo subscriptions."));
+  emptyPanel.destroy();
+});
+
+test("a cross-repo watch is added with paths and createTasks", async () => {
+  const harness = createHarness();
+  const snapshot = createSnapshot();
+  let status = { repos: [{ repo: snapshot.repo, lastCheckAt: new Date().toISOString() }], watches: [] };
+  const bodies = [];
+  const urls = [];
+  const panel = mount(harness.root, {
+    fetch: async (url, init = {}) => {
+      const textUrl = String(url);
+      if (textUrl.includes("/api/hive-runner")) return response(status);
+      if (textUrl.endsWith("/snapshot")) return response(snapshot);
+      if (textUrl.includes("/api/actions/watch-add")) {
+        urls.push(textUrl);
+        bodies.push(JSON.parse(init.body || "{}"));
+        status = { ...status, watches: [{ name: "upstream", repo: "/repo/upstream", ref: "main", paths: ["src/**", "docs/**"], createTasks: true }] };
+        return response({ ok: true, code: 0, stdout: "", stderr: "" });
+      }
+      throw new Error("unexpected url: " + textUrl);
+    },
+    supervisorUrl: "/api/hive-runner",
+    intervalMs: 60000,
+  });
+  await settle();
+  byClass(harness.root, "hive-settings-trigger")[0].dispatch("click");
+  const dialog = byClass(harness.root, "hive-dialog")[0];
+  buttonByText(dialog, "Other").dispatch("click");
+  byClass(dialog, "hive-watch-name-input")[0].value = "upstream";
+  byClass(dialog, "hive-watch-repo-input")[0].value = "/repo/upstream";
+  byClass(dialog, "hive-watch-ref-input")[0].value = "main";
+  byClass(dialog, "hive-watch-paths-input")[0].value = "src/**, docs/**";
+  byClass(dialog, "hive-watch-create-input")[0].checked = true;
+  buttonByText(dialog, "Subscribe").dispatch("click");
+  await settle();
+  assert.deepEqual(urls, ["/api/actions/watch-add"]);
+  assert.deepEqual(bodies, [{ name: "upstream", repo: "/repo/upstream", ref: "main", paths: ["src/**", "docs/**"], createTasks: true }]);
+  assert.ok(collectText(byClass(dialog, "hive-watch-row")[1]).includes("upstream"));
+  panel.destroy();
+});
+
+test("a cross-repo watch is removed after confirmation and errors are surfaced", async () => {
+  const harness = createHarness();
+  const snapshot = createSnapshot();
+  const watch = { name: "upstream", repo: "/repo/upstream", ref: "main", paths: ["src/**"], createTasks: false };
+  let status = { repos: [{ repo: snapshot.repo, lastCheckAt: new Date().toISOString() }], watches: [watch] };
+  let confirmation = "";
+  const bodies = [];
+  const panel = mount(harness.root, {
+    fetch: async (url, init = {}) => {
+      const textUrl = String(url);
+      if (textUrl.includes("/api/hive-runner")) return response(status);
+      if (textUrl.endsWith("/snapshot")) return response(snapshot);
+      if (textUrl.includes("/api/actions/watch-rm")) {
+        bodies.push(JSON.parse(init.body || "{}"));
+        status = { ...status, watches: [] };
+        return response({ ok: true, code: 0, stdout: "", stderr: "" });
+      }
+      if (textUrl.includes("/api/actions/watch-add")) {
+        return response({ ok: false, code: 2, stdout: "", stderr: "repo is not allowed" }, 400);
+      }
+      throw new Error("unexpected url: " + textUrl);
+    },
+    supervisorUrl: "/api/hive-runner",
+    confirm: (message) => { confirmation = message; return true; },
+    intervalMs: 60000,
+  });
+  await settle();
+  byClass(harness.root, "hive-settings-trigger")[0].dispatch("click");
+  const dialog = byClass(harness.root, "hive-dialog")[0];
+  buttonByText(dialog, "Other").dispatch("click");
+  buttonByText(byClass(dialog, "hive-watch-row")[1], "Delete").dispatch("click");
+  await settle();
+  assert.equal(confirmation, "Delete the subscription upstream?");
+  assert.deepEqual(bodies, [{ name: "upstream" }]);
+  assert.equal(byClass(dialog, "hive-watch-row").length, 0);
+
+  byClass(dialog, "hive-watch-name-input")[0].value = "bad";
+  byClass(dialog, "hive-watch-repo-input")[0].value = "/repo/bad";
+  buttonByText(dialog, "Subscribe").dispatch("click");
+  await settle();
+  assert.ok(collectText(byClass(dialog, "hive-watches-error")[0]).includes("repo is not allowed"));
+  panel.destroy();
+});
+
 test("settings merge task roles and show effective limit sources", async () => {
   const harness = createHarness();
   const snapshot = createSnapshot();

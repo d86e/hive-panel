@@ -2118,6 +2118,18 @@ dialog.hive-dialog .hive-dialog-body { flex: 1 1 auto; min-height: 0; overflow: 
 .hive-limits-source { color: var(--hive-fg-faint); font-size: 11px; line-height: 1.4; overflow-wrap: anywhere; }
 .hive-settings-stealth { margin-top: 8px; }
 .hive-settings-gc { margin-top: 12px; }
+.hive-watches { margin-top: 16px; border-top: 1px solid var(--hive-line-2); padding-top: 12px; }
+.hive-watches-empty { margin: 4px 0 8px; }
+.hive-watch-list { display: flex; flex-direction: column; min-width: 0; }
+.hive-watch-row { display: grid; grid-template-columns: minmax(70px, .8fr) minmax(120px, 1.4fr) minmax(100px, 1.2fr) 64px minmax(110px, 1fr) minmax(110px, 1fr) minmax(90px, 1fr) 58px; align-items: center; gap: 6px; padding: 5px 7px; border-top: 1px solid var(--hive-line-2); font-size: 11px; line-height: 1.4; }
+.hive-watch-row.is-head { border-top: 0; color: var(--hive-fg-faint); font-size: 10px; letter-spacing: .04em; }
+.hive-watch-cell { min-width: 0; overflow-wrap: anywhere; }
+.hive-watch-cell.is-action { text-align: right; }
+.hive-watch-error { color: var(--hive-danger); }
+.hive-watch-form { flex-wrap: wrap; margin-top: 8px; }
+.hive-watch-create-field { display: inline-flex; align-items: center; gap: 5px; }
+.hive-watch-create-input { flex: 0 0 auto; }
+
 .hive-gc-result { margin-top: 8px; }
 .hive-gc-result.is-hidden { display: none; }
 .hive-gc-result.is-error { color: var(--hive-danger); }
@@ -2433,6 +2445,26 @@ export const messages = Object.freeze({
     "settings.gcArchivedTasks": "Archived tasks: {count}",
     "settings.gcArchivedEvents": "Compacted event bytes: {count}",
     "settings.gcEmpty": "No completed tasks needed archiving.",
+    "settings.watchesTitle": "Cross-repo subscriptions",
+    "settings.watchesEmpty": "No cross-repo subscriptions.",
+    "settings.watchesName": "Name",
+    "settings.watchesRepo": "Repository",
+    "settings.watchesRef": "Ref",
+    "settings.watchesPaths": "Paths",
+    "settings.watchesCreateTasks": "Auto-create tasks",
+    "settings.watchesAdd": "Subscribe",
+    "settings.watchesRemove": "Delete",
+    "settings.watchesLastCheck": "Checked",
+    "settings.watchesLastChange": "Changed",
+    "settings.watchesError": "Error",
+    "settings.watchesRemoveConfirm": "Delete the subscription {name}?",
+    "settings.watchesInvalid": "A name and repository are required.",
+    "settings.watchesAddFailed": "Could not add the subscription.",
+    "settings.watchesRemoveFailed": "Could not delete the subscription.",
+    "settings.watchesAdded": "Subscription added.",
+    "settings.watchesRemoved": "Subscription deleted.",
+    "settings.watchesCreateYes": "yes",
+    "settings.watchesCreateNo": "no",
     "settings.gcResultAria": "Archive result",
     "settings.stealthResultAria": "Stealth mode result",
     "settings.tabLimits": "Concurrency limit",
@@ -2845,6 +2877,26 @@ export const messages = Object.freeze({
     "settings.gcArchivedTasks": "已归档任务：{count}",
     "settings.gcArchivedEvents": "已压缩事件：{count} 字节",
     "settings.gcEmpty": "没有需要归档的已完结任务。",
+    "settings.watchesTitle": "跨仓订阅",
+    "settings.watchesEmpty": "暂无跨仓订阅。",
+    "settings.watchesName": "名称",
+    "settings.watchesRepo": "仓库",
+    "settings.watchesRef": "Ref",
+    "settings.watchesPaths": "路径",
+    "settings.watchesCreateTasks": "自动建卡",
+    "settings.watchesAdd": "添加订阅",
+    "settings.watchesRemove": "删除",
+    "settings.watchesLastCheck": "最近检查",
+    "settings.watchesLastChange": "最近变更",
+    "settings.watchesError": "错误",
+    "settings.watchesRemoveConfirm": "删除订阅 {name}？",
+    "settings.watchesInvalid": "名称和仓库不能为空。",
+    "settings.watchesAddFailed": "添加订阅失败。",
+    "settings.watchesRemoveFailed": "删除订阅失败。",
+    "settings.watchesAdded": "订阅已添加。",
+    "settings.watchesRemoved": "订阅已删除。",
+    "settings.watchesCreateYes": "是",
+    "settings.watchesCreateNo": "否",
     "settings.gcResultAria": "归档结果",
     "settings.stealthResultAria": "无痕模式结果",
     "settings.tabLimits": "并发上限",
@@ -3725,6 +3777,44 @@ function normalizeSupervisorNode(payload) {
   return normalizeSupervisorPeer(payload.node);
 }
 
+function normalizeSupervisorWatches(payload) {
+  if (!isRecord(payload)) return [];
+  const raw = payload.watches;
+  const list = [];
+  const add = (entry, fallbackName = "") => {
+    if (typeof entry === "string") {
+      if (entry) list.push({ name: entry, repo: "", ref: "", paths: [], createTasks: false, lastCheckAt: "", lastChangeAt: "", error: "" });
+      return;
+    }
+    if (!isRecord(entry)) return;
+    const name = asString(entry.name || entry.id || entry.watch || fallbackName);
+    if (!name) return;
+    const pathsValue = entry.paths ?? entry.path ?? entry.scope;
+    const paths = Array.isArray(pathsValue)
+      ? pathsValue.map((value) => String(value))
+      : typeof pathsValue === "string" && pathsValue.trim() !== ""
+        ? pathsValue.split(/[,，\s]+/).filter(Boolean)
+        : [];
+    list.push({
+      name,
+      repo: asString(entry.repo || entry.repository || entry.path || entry.cwd),
+      ref: asString(entry.ref || entry.branch || entry.revision),
+      paths,
+      createTasks: entry.createTasks === true || entry.create_tasks === true || entry.autoCreate === true,
+      lastCheckAt: asString(entry.lastCheckAt || entry.last_check_at || entry.lastCheck),
+      lastChangeAt: asString(entry.lastChangeAt || entry.last_change_at || entry.lastChangedAt || entry.last_change),
+      error: asString(entry.error || entry.lastError),
+    });
+  };
+  if (Array.isArray(raw)) {
+    for (const entry of raw) add(entry);
+  } else if (isRecord(raw)) {
+    if (raw.name || raw.repo || raw.repository) add(raw);
+    else for (const [name, entry] of Object.entries(raw)) add(entry, name);
+  }
+  return list;
+}
+
 function normalizeSupervisorStatus(payload) {
   const rows = new Map();
   for (const raw of supervisorEntriesFrom(payload)) {
@@ -3787,6 +3877,7 @@ function normalizeSupervisorStatus(payload) {
   result.lastTickAt = supervisorTopTick(payload);
   result.node = normalizeSupervisorNode(payload);
   result.peers = normalizeSupervisorPeers(payload);
+  result.watches = normalizeSupervisorWatches(payload);
   return result;
 }
 
@@ -4374,6 +4465,8 @@ export function mount(root, options = {}) {
   const queenDismissedFallback = new Set();
   let supervisorData = [];
   let supervisorPeers = [];
+  let supervisorWatches = [];
+  let watchSectionRefresh = null;
   let supervisorMeta = { count: 0, last: null };
   let supervisorBusy = false;
   let supervisorScopeSignature = null;
@@ -5433,6 +5526,7 @@ export function mount(root, options = {}) {
     closeModalDialog(limitsOverlay);
     limitsOverlay = null;
     limitsDialogNode = null;
+    watchSectionRefresh = null;
     limitsState = null;
     limitsFocusables = [];
     if (typeof doc.removeEventListener === "function") {
@@ -5826,6 +5920,158 @@ export function mount(root, options = {}) {
     gcButton.addEventListener("click", () => {
       void runGc();
     });
+
+    const watchesSection = element(doc, "section", "hive-settings-section hive-watches");
+    watchesSection.appendChild(element(doc, "div", "hive-settings-section-title", translate("settings.watchesTitle")));
+    const watchesEmpty = element(doc, "div", "hive-settings-note hive-watches-empty", translate("settings.watchesEmpty"));
+    const watchesList = element(doc, "div", "hive-watch-list");
+    watchesSection.appendChild(watchesEmpty);
+    watchesSection.appendChild(watchesList);
+
+    const watchForm = element(doc, "div", "hive-field-row hive-watch-form");
+    const watchFields = {};
+    for (const [key, labelKey, placeholder] of [
+      ["name", "settings.watchesName", "watcher"],
+      ["repo", "settings.watchesRepo", "/path/to/repo"],
+      ["ref", "settings.watchesRef", "main"],
+      ["paths", "settings.watchesPaths", "src/**, docs/**"],
+    ]) {
+      const field = element(doc, "label", "hive-field");
+      field.appendChild(element(doc, "span", "hive-field-label", translate(labelKey)));
+      const input = element(doc, "input", "hive-input hive-watch-" + key + "-input");
+      setAttr(input, "type", "text");
+      setAttr(input, "autocomplete", "off");
+      setAttr(input, "placeholder", placeholder);
+      setAttr(input, "aria-label", translate(labelKey));
+      input.disabled = !writable;
+      field.appendChild(input);
+      watchForm.appendChild(field);
+      watchFields[key] = input;
+    }
+    const createField = element(doc, "label", "hive-field hive-watch-create-field");
+    const createInput = element(doc, "input", "hive-watch-create-input");
+    setAttr(createInput, "type", "checkbox");
+    createInput.disabled = !writable;
+    createField.appendChild(createInput);
+    createField.appendChild(element(doc, "span", "hive-field-label", translate("settings.watchesCreateTasks")));
+    watchForm.appendChild(createField);
+    watchesSection.appendChild(watchForm);
+    const watchesError = element(doc, "div", "hive-limits-error hive-watches-error is-hidden", "");
+    const watchAdd = element(doc, "button", "hive-btn hive-settings-primary hive-watch-add", translate("settings.watchesAdd"));
+    setAttr(watchAdd, "type", "button");
+    watchAdd.disabled = !writable;
+    watchAdd.addEventListener("click", () => {
+      void addWatch();
+    });
+    const watchActions = element(doc, "div", "hive-settings-form-actions");
+    watchActions.appendChild(watchAdd);
+    watchesSection.appendChild(watchActions);
+    watchesSection.appendChild(watchesError);
+
+    function setWatchError(message) {
+      watchesError.textContent = message || "";
+      watchesError.className = "hive-limits-error hive-watches-error" + (message ? "" : " is-hidden");
+    }
+
+    function renderWatches() {
+      clearNode(watchesList);
+      const watches = Array.isArray(supervisorWatches) ? supervisorWatches : [];
+      setHidden(watchesEmpty, watches.length > 0);
+      if (watches.length === 0) return;
+      const header = element(doc, "div", "hive-watch-row is-head");
+      for (const labelKey of ["settings.watchesName", "settings.watchesRepo", "settings.watchesPaths", "settings.watchesCreateTasks", "settings.watchesLastCheck", "settings.watchesLastChange", "settings.watchesError"]) {
+        header.appendChild(element(doc, "span", "hive-watch-cell", translate(labelKey)));
+      }
+      header.appendChild(element(doc, "span", "hive-watch-cell is-action", ""));
+      watchesList.appendChild(header);
+      for (const watch of watches) {
+        const row = element(doc, "div", "hive-watch-row");
+        const cell = (value, className = "") => element(doc, "span", "hive-watch-cell " + className, value);
+        row.appendChild(cell(watch.name, "hive-watch-name"));
+        row.appendChild(cell(watch.repo || "—", "hive-watch-repo"));
+        row.appendChild(cell(watch.paths.length > 0 ? watch.paths.join(", ") : "—", "hive-watch-paths"));
+        row.appendChild(cell(translate(watch.createTasks ? "settings.watchesCreateYes" : "settings.watchesCreateNo"), "hive-watch-create"));
+        row.appendChild(cell(watch.lastCheckAt ? formatRunStamp(watch.lastCheckAt) : "—", "hive-watch-check"));
+        row.appendChild(cell(watch.lastChangeAt ? formatRunStamp(watch.lastChangeAt) : "—", "hive-watch-change"));
+        row.appendChild(cell(watch.error || "—", "hive-watch-error"));
+        const remove = element(doc, "button", "hive-btn hive-btn-ghost hive-btn-danger hive-watch-remove", translate("settings.watchesRemove"));
+        setAttr(remove, "type", "button");
+        setAttr(remove, "title", translate("settings.watchesRemove"));
+        setAttr(remove, "aria-label", translate("settings.watchesRemove"));
+        remove.disabled = !writable;
+        remove.addEventListener("click", () => {
+          void removeWatch(watch, remove);
+        });
+        row.appendChild(remove);
+        watchesList.appendChild(row);
+      }
+    }
+
+    async function refreshWatches() {
+      await refreshSupervisor(true);
+      renderWatches();
+    }
+
+    async function addWatch() {
+      if (!writable || watchAdd.disabled) return;
+      const name = asString(watchFields.name.value).trim();
+      const repo = asString(watchFields.repo.value).trim();
+      const ref = asString(watchFields.ref.value).trim();
+      const paths = asString(watchFields.paths.value).trim().split(/[,，\s]+/).filter(Boolean);
+      if (!name || !repo) {
+        setWatchError(translate("settings.watchesInvalid"));
+        return;
+      }
+      watchAdd.disabled = true;
+      setWatchError("");
+      try {
+        const result = await requestAction("watch-add", {
+          name,
+          repo,
+          ref,
+          paths,
+          createTasks: createInput.checked === true,
+        });
+        if (!result.ok) {
+          setWatchError(actionErrorDetail(result.error) || translate("settings.watchesAddFailed"));
+          showToast("error", translate("settings.watchesAddFailed"), actionErrorDetail(result.error));
+          return;
+        }
+        watchFields.name.value = "";
+        watchFields.repo.value = "";
+        watchFields.ref.value = "";
+        watchFields.paths.value = "";
+        createInput.checked = false;
+        showToast("success", translate("settings.watchesAdded"), "");
+        await refreshWatches();
+      } finally {
+        watchAdd.disabled = !writable;
+      }
+    }
+
+    async function removeWatch(watch, button) {
+      if (!writable) return;
+      if (!askConfirm(translate("settings.watchesRemoveConfirm").replace("{name}", watch.name))) return;
+      button.disabled = true;
+      setWatchError("");
+      try {
+        const result = await requestAction("watch-rm", { name: watch.name });
+        if (!result.ok) {
+          const detail = actionErrorDetail(result.error) || translate("settings.watchesRemoveFailed");
+          setWatchError(detail);
+          showToast("error", translate("settings.watchesRemoveFailed"), detail);
+          return;
+        }
+        showToast("success", translate("settings.watchesRemoved"), "");
+        await refreshWatches();
+      } finally {
+        button.disabled = !writable;
+      }
+    }
+
+    watchSectionRefresh = renderWatches;
+    renderWatches();
+    otherSection.appendChild(watchesSection);
 
     const tabs = element(doc, "div", "hive-settings-tabs");
     setAttr(tabs, "role", "tablist");
@@ -7546,6 +7792,8 @@ function renderMarkdownInto(doc, host, source) {
     } catch {
       supervisorData = [];
       supervisorPeers = [];
+      supervisorWatches = [];
+      if (typeof watchSectionRefresh === "function") watchSectionRefresh();
       try {
         supervisorInline.className = "hive-supervisor-inline is-hidden";
       } catch {
@@ -7654,7 +7902,9 @@ function renderMarkdownInto(doc, host, source) {
   function setSupervisorData(rows) {
     supervisorData = Array.isArray(rows) ? rows : [];
     supervisorPeers = Array.isArray(rows) && Array.isArray(rows.peers) ? rows.peers : [];
+    supervisorWatches = Array.isArray(rows) && Array.isArray(rows.watches) ? rows.watches : [];
     renderSupervisor();
+    if (typeof watchSectionRefresh === "function") watchSectionRefresh();
     if (lastModel) renderActions(lastModel);
   }
 
