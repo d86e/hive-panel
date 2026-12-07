@@ -166,6 +166,8 @@ test("en and zh dictionaries carry the same keys", () => {
   assert.equal(messages.en["help.queenDesc"], "Type /queen off in the chat box to leave Queen mode; this session then returns to normal coding mode.");
   assert.equal(messages.zh["limits.open"], "设置");
   assert.equal(messages.zh["settings.tabLimits"], "并发上限");
+  assert.equal(messages.en["settings.stealthDesc"], "Use Hive locally in someone else's repository without polluting upstream: .git/info/exclude keeps .hive/, AGENTS.md and .claude/settings.local.json out of commits, and tracked files are never modified.");
+  assert.equal(messages.zh["settings.stealthDesc"], "参与别人的仓库时，在本地启用 Hive，不污染上游：用 .git/info/exclude 让 .hive/、AGENTS.md、.claude/settings.local.json 等本地文件不被提交，已跟踪的文件不做修改。");
   assert.equal(messages.zh["settings.tabRole"], "添加角色");
   assert.equal(messages.en["settings.tabLimits"], "Concurrency limit");
   assert.equal(messages.en["settings.tabRole"], "Add role");
