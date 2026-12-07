@@ -6,6 +6,19 @@
 
 - README (en + zh): the write-mode section now documents the Settings → Other **Archive completed tasks** action (90-day default, event log compacted to the latest 4 MB, claimed/running tasks untouched, delegates to `hive gc`), with a link to the hive-tasks archiving section.
 
+## [2.0.6] - 2026-12-08
+
+### Added
+
+- Cross-repository subscriptions: the settings "Other" tab lists the read-only
+  repositories the board watches, with add/remove and the last sync state, so a board
+  can follow work in several repositories at once.
+- The view stays read-only for watched repositories; no writes or claims are sent to
+  them.
+
+### Tests
+
+- All panel tests pass (161), including the subscription list and add/remove flow.
 ## [2.0.5] - 2026-12-08
 
 ### Added
