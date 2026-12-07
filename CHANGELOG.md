@@ -16,6 +16,10 @@
 ### Tests
 
 - 162 tests pass, including the title-only labels and the unknown/archived markers.
+### Published
+
+- npm: `@d86e/hive-panel@2.0.8` on 2026-12-08.
+
 ## [2.0.7] - 2026-12-08
 
 ### Changed
