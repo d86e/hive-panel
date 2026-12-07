@@ -19,6 +19,10 @@
 ### Tests
 
 - All panel tests pass (161), including the subscription list and add/remove flow.
+### Published
+
+- npm: `@d86e/hive-panel@2.0.6` on 2026-12-08.
+
 ## [2.0.5] - 2026-12-08
 
 ### Added
