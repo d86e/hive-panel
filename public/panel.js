@@ -1125,6 +1125,13 @@ const PANEL_STYLES = `.hive { position: relative; }
 }
 
 .hive-supervisor-inline-state.is-running { color: var(--hive-ok); }
+.hive-supervisor-nodes { display: inline-flex; align-items: center; gap: 4px; color: var(--hive-fg-soft); font-size: 11px; white-space: nowrap; }
+.hive-supervisor-nodes.is-hidden { display: none; }
+.hive-supervisor-node-dot { width: 6px; height: 6px; flex: 0 0 6px; border-radius: 50%; background: var(--hive-fg-faint); }
+.hive-supervisor-node-dot.is-online { background: var(--hive-ok); }
+.hive-supervisor-node-dot.is-offline { background: var(--hive-fg-faint); }
+.hive-supervisor-nodes-count { line-height: 1; }
+
 .hive-supervisor-inline-state.is-idle { color: var(--hive-fg-soft); }
 .hive-supervisor-inline-state.is-backoff { color: var(--hive-warn); }
 .hive-supervisor-inline-state.is-paused { color: var(--hive-danger); }
@@ -2360,6 +2367,12 @@ export const messages = Object.freeze({
     "supervisor.lastTick": "Last tick {seconds}s ago",
     "supervisor.tooltipRunning": "Running {count}",
     "supervisor.tooltipQueued": "Queued {count}",
+    "supervisor.nodes": "{count} nodes",
+    "supervisor.nodeOnline": "online",
+    "supervisor.nodeOffline": "offline",
+    "supervisor.nodeNoHeartbeat": "no heartbeat",
+    "supervisor.nodeHeartbeat": "last heartbeat {time}",
+    "supervisor.nodeTasks": "tasks {count}",
     "supervisor.tooltipError": "Last error: {error}",
     "supervisor.scopeBlockedTitle": "Cross-repository call blocked",
     "supervisor.scopeBlocked": "{tool} asked for repository {repo}, but this Session only controls {cwd}. The call was rejected.",
@@ -2756,6 +2769,12 @@ export const messages = Object.freeze({
     "supervisor.lastTick": "最后 tick {seconds} 秒前",
     "supervisor.tooltipRunning": "运行中 {count} 个",
     "supervisor.tooltipQueued": "待办 {count} 个",
+    "supervisor.nodes": "{count} 节点",
+    "supervisor.nodeOnline": "在线",
+    "supervisor.nodeOffline": "离线",
+    "supervisor.nodeNoHeartbeat": "无心跳",
+    "supervisor.nodeHeartbeat": "最后心跳 {time}",
+    "supervisor.nodeTasks": "任务 {count}",
     "supervisor.tooltipError": "最近错误：{error}",
     "supervisor.scopeBlockedTitle": "跨仓库调用被拒绝",
     "supervisor.scopeBlocked": "{tool} 发起跨仓库请求：仓库 {repo}，但本会话只允许操作 {cwd}；该调用已被拒绝。",
@@ -3628,6 +3647,58 @@ function supervisorHeartbeatAt(rows) {
   return latest;
 }
 
+function normalizeSupervisorPeer(raw, fallbackName = "") {
+  if (typeof raw === "string") {
+    return { name: raw || fallbackName, online: false, lastHeartbeat: "", tasks: null };
+  }
+  if (!isRecord(raw)) return null;
+  const name = asString(raw.name || raw.id || raw.node || raw.host || raw.address || fallbackName);
+  if (!name) return null;
+  const explicit = raw.online ?? raw.connected ?? raw.healthy ?? raw.alive;
+  const rawStatus = asString(raw.status || raw.state).toLowerCase();
+  let online;
+  if (explicit === true) online = true;
+  else if (explicit === false) online = false;
+  else if (/offline|down|unreach|disconnect|dead|fail/.test(rawStatus)) online = false;
+  else online = /online|up|alive|healthy|connected|ok|ready/.test(rawStatus);
+  const lastHeartbeat = asString(
+    raw.lastHeartbeat || raw.last_heartbeat || raw.heartbeatAt || raw.heartbeat_at ||
+    raw.lastSeenAt || raw.last_seen_at || raw.heartbeat || raw.at,
+  );
+  const tasks = supervisorNumber(
+    raw.tasks ?? raw.taskCount ?? raw.task_count ?? raw.running ?? raw.active ?? raw.inflight ?? raw.inFlight,
+  );
+  return { name, online, lastHeartbeat, tasks };
+}
+
+function normalizeSupervisorPeers(payload) {
+  if (!isRecord(payload)) return [];
+  const raw = payload.peers;
+  const list = [];
+  if (Array.isArray(raw)) {
+    for (const entry of raw) {
+      const peer = normalizeSupervisorPeer(entry);
+      if (peer) list.push(peer);
+    }
+  } else if (isRecord(raw)) {
+    if (raw.name || raw.id || raw.online !== undefined || raw.status !== undefined) {
+      const peer = normalizeSupervisorPeer(raw);
+      if (peer) list.push(peer);
+    } else {
+      for (const [name, entry] of Object.entries(raw)) {
+        const peer = normalizeSupervisorPeer(entry, name);
+        if (peer) list.push(peer);
+      }
+    }
+  }
+  return list;
+}
+
+function normalizeSupervisorNode(payload) {
+  if (!isRecord(payload) || !isRecord(payload.node)) return null;
+  return normalizeSupervisorPeer(payload.node);
+}
+
 function normalizeSupervisorStatus(payload) {
   const rows = new Map();
   for (const raw of supervisorEntriesFrom(payload)) {
@@ -3688,6 +3759,8 @@ function normalizeSupervisorStatus(payload) {
   }
   const result = [...rows.values()].sort((left, right) => left.repo.localeCompare(right.repo));
   result.lastTickAt = supervisorTopTick(payload);
+  result.node = normalizeSupervisorNode(payload);
+  result.peers = normalizeSupervisorPeers(payload);
   return result;
 }
 
@@ -4274,6 +4347,7 @@ export function mount(root, options = {}) {
   let queenExitSignature = "";
   const queenDismissedFallback = new Set();
   let supervisorData = [];
+  let supervisorPeers = [];
   let supervisorMeta = { count: 0, last: null };
   let supervisorBusy = false;
   let supervisorScopeSignature = null;
@@ -4310,9 +4384,11 @@ export function mount(root, options = {}) {
   const supervisorInlineLabel = element(doc, "span", "hive-supervisor-inline-label", translate("supervisor.label"));
   const supervisorInlineSep = element(doc, "span", "hive-supervisor-inline-sep", "·");
   const supervisorInlineState = element(doc, "span", "hive-supervisor-inline-state", "");
+  const supervisorNodes = element(doc, "span", "hive-supervisor-nodes is-hidden", "");
   supervisorInline.appendChild(supervisorInlineLabel);
   supervisorInline.appendChild(supervisorInlineSep);
   supervisorInline.appendChild(supervisorInlineState);
+  supervisorInline.appendChild(supervisorNodes);
   bar.appendChild(supervisorInline);
 
   const statsNode = element(doc, "div", "hive-stats");
@@ -7367,6 +7443,7 @@ function renderMarkdownInto(doc, host, source) {
       renderSupervisorContent();
     } catch {
       supervisorData = [];
+      supervisorPeers = [];
       try {
         supervisorInline.className = "hive-supervisor-inline is-hidden";
       } catch {
@@ -7375,10 +7452,52 @@ function renderMarkdownInto(doc, host, source) {
     }
   }
 
+  function supervisorPeerLine(peer) {
+    const online = peer.online === true;
+    const heartbeatDate = parseDate(peer.lastHeartbeat);
+    const heartbeat = heartbeatDate
+      ? translate("supervisor.nodeHeartbeat").replace("{time}", formatRunStamp(peer.lastHeartbeat))
+      : translate("supervisor.nodeNoHeartbeat");
+    const tasks = translate("supervisor.nodeTasks").replace("{count}", String(peer.tasks === null || peer.tasks === undefined ? 0 : peer.tasks));
+    return [
+      peer.name,
+      translate(online ? "supervisor.nodeOnline" : "supervisor.nodeOffline"),
+      heartbeat,
+      tasks,
+    ].join(" · ");
+  }
+
+  function renderSupervisorNodes() {
+    clearNode(supervisorNodes);
+    supervisorNodes.className = "hive-supervisor-nodes is-hidden";
+    supervisorNodes.textContent = "";
+    setAttr(supervisorNodes, "title", "");
+    setAttr(supervisorNodes, "aria-label", "");
+    const peers = Array.isArray(supervisorPeers) ? supervisorPeers : [];
+    if (peers.length === 0) return [];
+    const lines = peers.map(supervisorPeerLine);
+    supervisorNodes.className = "hive-supervisor-nodes";
+    for (const peer of peers) {
+      const dot = element(doc, "span", "hive-supervisor-node-dot " + (peer.online === true ? "is-online" : "is-offline"), "");
+      setAttr(dot, "title", supervisorPeerLine(peer));
+      setAttr(dot, "aria-label", supervisorPeerLine(peer));
+      supervisorNodes.appendChild(dot);
+    }
+    supervisorNodes.appendChild(
+      element(doc, "span", "hive-supervisor-nodes-count", translate("supervisor.nodes").replace("{count}", String(peers.length))),
+    );
+    const nodeTooltip = lines.join(String.fromCharCode(10));
+    setAttr(supervisorNodes, "title", nodeTooltip);
+    setAttr(supervisorNodes, "aria-label", nodeTooltip);
+    return lines;
+  }
+
   function renderSupervisorContent() {
     supervisorInline.className = "hive-supervisor-inline is-hidden";
     supervisorInlineState.className = "hive-supervisor-inline-state";
     supervisorInlineState.textContent = "";
+    clearNode(supervisorNodes);
+    supervisorNodes.className = "hive-supervisor-nodes is-hidden";
     supervisorInlineLabel.textContent = translate("supervisor.label");
     supervisorInlineSep.textContent = "·";
     if (!lastModel) return;
@@ -7423,6 +7542,8 @@ function renderMarkdownInto(doc, host, source) {
     if (supervisorMeta.last && supervisorMeta.last.cwd !== "") {
       details.push(translate("supervisor.scopeBlockedTitle") + ": " + formatScopeBlocked(supervisorMeta, translate));
     }
+    const peerLines = renderSupervisorNodes();
+    details.push(...peerLines);
     const tooltip = details.join(" · ");
     setAttr(supervisorInline, "title", tooltip);
     setAttr(supervisorInline, "aria-label", tooltip);
@@ -7430,6 +7551,7 @@ function renderMarkdownInto(doc, host, source) {
   }
   function setSupervisorData(rows) {
     supervisorData = Array.isArray(rows) ? rows : [];
+    supervisorPeers = Array.isArray(rows) && Array.isArray(rows.peers) ? rows.peers : [];
     renderSupervisor();
     if (lastModel) renderActions(lastModel);
   }

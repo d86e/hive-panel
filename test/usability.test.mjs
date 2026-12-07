@@ -785,6 +785,75 @@ test("the supervisor status text has no pause or resume control", async () => {
   panel.destroy();
 });
 
+test("supervisor peers render a node count, tooltip details and offline dots", async () => {
+  const harness = createHarness();
+  const snapshot = createSnapshot();
+  snapshot.repo = "/repo/nodes";
+  const fresh = new Date().toISOString();
+  const status = {
+    repos: [{ repo: "/repo/nodes", state: "running", running: 1, lastCheckAt: fresh }],
+    node: { name: "self", online: true },
+    peers: [
+      { name: "alpha", online: true, lastHeartbeat: fresh, tasks: 3 },
+      { name: "beta", online: false, lastHeartbeat: fresh, tasks: 0 },
+    ],
+  };
+  const panel = mount(harness.root, {
+    fetch: async (url) => {
+      const textUrl = String(url);
+      if (textUrl.includes("/api/hive-runner")) return response(status);
+      if (textUrl.endsWith("/snapshot")) return response(snapshot);
+      throw new Error("unexpected url: " + textUrl);
+    },
+    supervisorUrl: "/api/hive-runner",
+    intervalMs: 60000,
+  });
+  await settle();
+  const inline = byClass(harness.root, "hive-supervisor-inline")[0];
+  const nodes = byClass(inline, "hive-supervisor-nodes")[0];
+  assert.ok(nodes);
+  assert.equal(nodes.className.includes("is-hidden"), false);
+  assert.ok(collectText(nodes).includes("2 nodes"), "the peer count is visible");
+  assert.equal(nodes.attributes.title.split(String.fromCharCode(10)).length, 2, "the tooltip lists every peer on its own line");
+  assert.ok(nodes.attributes.title.includes("alpha"));
+  assert.ok(nodes.attributes.title.includes("beta"));
+  assert.ok(nodes.attributes.title.includes("online"));
+  assert.ok(nodes.attributes.title.includes("offline"));
+  assert.ok(nodes.attributes.title.includes("last heartbeat"));
+  assert.ok(nodes.attributes.title.includes("tasks 3"));
+  const dots = byClass(nodes, "hive-supervisor-node-dot");
+  assert.equal(dots.length, 2);
+  assert.ok(dots[0].className.includes("is-online"));
+  assert.ok(dots[1].className.includes("is-offline"), "offline peers use the offline dot style");
+  panel.destroy();
+});
+
+test("supervisor peers stay hidden when the status has no peer data", async () => {
+  const harness = createHarness();
+  const snapshot = createSnapshot();
+  snapshot.repo = "/repo/none";
+  const status = {
+    repos: [{ repo: "/repo/none", state: "running", lastCheckAt: new Date().toISOString() }],
+  };
+  const panel = mount(harness.root, {
+    fetch: async (url) => {
+      const textUrl = String(url);
+      if (textUrl.includes("/api/hive-runner")) return response(status);
+      if (textUrl.endsWith("/snapshot")) return response(snapshot);
+      throw new Error("unexpected url: " + textUrl);
+    },
+    supervisorUrl: "/api/hive-runner",
+    intervalMs: 60000,
+  });
+  await settle();
+  const inline = byClass(harness.root, "hive-supervisor-inline")[0];
+  const nodes = byClass(inline, "hive-supervisor-nodes")[0];
+  assert.ok(nodes);
+  assert.ok(nodes.className.includes("is-hidden"), "no peer data hides the node display");
+  assert.equal(collectText(nodes).includes("nodes"), false);
+  panel.destroy();
+});
+
 test("supervisor auto-pause shows Resume and calls op=resume with the repo", async () => {
   const harness = createHarness();
   const snapshot = createSnapshot();

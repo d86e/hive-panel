@@ -1342,3 +1342,10 @@ dialog.hive-dialog .hive-dialog-body { flex: 1 1 auto; min-height: 0; overflow: 
   color: var(--hive-fg-faint);
   white-space: nowrap;
 }
+
+.hive-supervisor-nodes { display: inline-flex; align-items: center; gap: 4px; color: var(--hive-fg-soft); font-size: 11px; white-space: nowrap; }
+.hive-supervisor-nodes.is-hidden { display: none; }
+.hive-supervisor-node-dot { width: 6px; height: 6px; flex: 0 0 6px; border-radius: 50%; background: var(--hive-fg-faint); }
+.hive-supervisor-node-dot.is-online { background: var(--hive-ok); }
+.hive-supervisor-node-dot.is-offline { background: var(--hive-fg-faint); }
+.hive-supervisor-nodes-count { line-height: 1; }
