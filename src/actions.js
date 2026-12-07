@@ -10,7 +10,7 @@ const list = (value) => (Array.isArray(value) ? value : value ? [value] : []);
 
 /** One action name -> argv builder. Every write goes through here; nothing else is callable. */
 const ACTIONS = {
-  init: (p) => ["init", ...(p.force ? ["--force"] : [])],
+  init: (p) => ["init", ...(p.mode === "stealth" || p.stealth === true ? ["stealth"] : []), ...(p.force ? ["--force"] : [])],
   add: (p) => {
     const args = ["add", "--title", String(p.title || "")];
     if (p.role) args.push("--role", p.role);

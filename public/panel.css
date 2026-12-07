@@ -1292,6 +1292,12 @@ dialog.hive-dialog .hive-dialog-body { flex: 1 1 auto; min-height: 0; overflow: 
 .hive-event.is-expanded .hive-event-raw { flex-basis: 100%; }
 
 .hive-limits-source { color: var(--hive-fg-faint); font-size: 11px; line-height: 1.4; overflow-wrap: anywhere; }
+.hive-settings-stealth { margin-top: 8px; }
+.hive-stealth-result { margin-top: 8px; }
+.hive-stealth-result.is-hidden { display: none; }
+.hive-stealth-result.is-error { color: var(--hive-danger); }
+.hive-stealth-row { overflow-wrap: anywhere; }
+
 /* First-paint list skeletons: real chrome, grey rows only inside lists. */
 .hive-lane-initial { display: flex; flex-direction: column; gap: 6px; padding: 0; }
 .hive-lane-initial.is-hidden { display: none; }

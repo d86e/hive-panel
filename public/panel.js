@@ -2109,6 +2109,12 @@ dialog.hive-dialog .hive-dialog-body { flex: 1 1 auto; min-height: 0; overflow: 
 .hive-event.is-expanded .hive-event-sentence { flex-basis: 100%; white-space: normal; }
 .hive-event.is-expanded .hive-event-raw { flex-basis: 100%; }
 .hive-limits-source { color: var(--hive-fg-faint); font-size: 11px; line-height: 1.4; overflow-wrap: anywhere; }
+.hive-settings-stealth { margin-top: 8px; }
+.hive-stealth-result { margin-top: 8px; }
+.hive-stealth-result.is-hidden { display: none; }
+.hive-stealth-result.is-error { color: var(--hive-danger); }
+.hive-stealth-row { overflow-wrap: anywhere; }
+
 /* First-paint list skeletons: real chrome, grey rows only inside lists. */
 .hive-lane-initial { display: flex; flex-direction: column; gap: 6px; padding: 0; }
 .hive-lane-initial.is-hidden { display: none; }
@@ -2388,6 +2394,18 @@ export const messages = Object.freeze({
     "settings.openAria": "Open settings for this repository",
     "dialog.closeAria": "Close",
     "settings.title": "Settings",
+    "settings.tabOther": "Other",
+    "settings.otherTitle": "Other",
+    "settings.stealthDesc": "Run locally in someone else's repository without touching upstream; writes .git/info/exclude and skips tracked files.",
+    "settings.stealthButton": "One-click stealth mode",
+    "settings.stealthConfirm": "Enable stealth mode for this repository? This writes .git/info/exclude and skips tracked files.",
+    "settings.stealthRunning": "Enabling…",
+    "settings.stealthDone": "Stealth mode enabled.",
+    "settings.stealthFailed": "Could not enable stealth mode.",
+    "settings.stealthExcluded": "Excluded ({count}): {items}",
+    "settings.stealthSkipped": "Skipped tracked ({count}): {items}",
+    "settings.stealthEmpty": "No excluded or skipped files.",
+    "settings.stealthResultAria": "Stealth mode result",
     "settings.tabLimits": "Concurrency limit",
     "settings.tabRole": "Add role",
     "settings.tabsAria": "Settings sections",
@@ -2772,6 +2790,18 @@ export const messages = Object.freeze({
     "settings.openAria": "打开这个仓库的设置",
     "dialog.closeAria": "关闭",
     "settings.title": "设置",
+    "settings.tabOther": "其他",
+    "settings.otherTitle": "其他",
+    "settings.stealthDesc": "在别人仓库本地运行、不污染上游；写 .git/info/exclude、跳过已跟踪文件",
+    "settings.stealthButton": "一键无痕模式",
+    "settings.stealthConfirm": "在当前仓库启用一键无痕模式？将写入 .git/info/exclude，并跳过已跟踪文件。",
+    "settings.stealthRunning": "启用中…",
+    "settings.stealthDone": "无痕模式已启用。",
+    "settings.stealthFailed": "无痕模式启用失败。",
+    "settings.stealthExcluded": "已排除（{count}）：{items}",
+    "settings.stealthSkipped": "已跳过已跟踪文件（{count}）：{items}",
+    "settings.stealthEmpty": "没有需要排除或跳过的文件。",
+    "settings.stealthResultAria": "无痕模式结果",
     "settings.tabLimits": "并发上限",
     "settings.tabRole": "添加角色",
     "settings.tabsAria": "设置分区",
@@ -5518,6 +5548,113 @@ export function mount(root, options = {}) {
     const queenDescription = element(doc, "div", "hive-help-desc hive-help-queen");
     appendCodeText(queenDescription, translate("help.queenDesc"), "/queen off");
     queenSection.appendChild(queenDescription);
+    const otherSection = element(doc, "section", "hive-settings-section hive-settings-other");
+    otherSection.appendChild(element(doc, "div", "hive-settings-section-title", translate("settings.otherTitle")));
+    otherSection.appendChild(element(doc, "div", "hive-settings-note", translate("settings.stealthDesc")));
+    const stealthButton = element(doc, "button", "hive-btn hive-settings-stealth", translate("settings.stealthButton"));
+    setAttr(stealthButton, "type", "button");
+    setAttr(stealthButton, "title", translate("settings.stealthButton"));
+    setAttr(stealthButton, "aria-label", translate("settings.stealthButton"));
+    stealthButton.disabled = !writable;
+    const stealthResult = element(doc, "div", "hive-settings-note hive-stealth-result is-hidden", "");
+    setAttr(stealthResult, "role", "status");
+    setAttr(stealthResult, "aria-live", "polite");
+    setAttr(stealthResult, "aria-label", translate("settings.stealthResultAria"));
+    otherSection.appendChild(stealthButton);
+    otherSection.appendChild(stealthResult);
+
+    function stealthValueList(value) {
+      if (Array.isArray(value)) {
+        return value.map((entry) => {
+          if (entry && typeof entry === "object") return String(entry.path || entry.file || entry.name || JSON.stringify(entry));
+          return String(entry);
+        });
+      }
+      if (value && typeof value === "object") {
+        const nested = value.paths ?? value.files ?? value.items;
+        if (Array.isArray(nested)) return stealthValueList(nested);
+        return null;
+      }
+      if (typeof value === "number" && Number.isFinite(value) && value >= 0) return value;
+      if (typeof value === "string" && value.trim() !== "") {
+        return value.split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
+      }
+      return null;
+    }
+
+    function parseStealthPayload(payload) {
+      const data = payload && typeof payload === "object" && !Array.isArray(payload) ? { ...payload } : {};
+      let text = typeof data.stdout === "string" ? data.stdout.trim() : "";
+      if (text !== "") {
+        try {
+          const parsed = JSON.parse(text);
+          if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
+            Object.assign(data, parsed);
+            text = "";
+          }
+        } catch {
+          // Keep non-JSON stdout as the human-readable result.
+        }
+      }
+      return {
+        excluded: stealthValueList(data.excluded),
+        skipped: stealthValueList(data.skipped),
+        text,
+      };
+    }
+
+    function stealthLine(labelKey, value) {
+      let count;
+      let items = "";
+      if (Array.isArray(value)) {
+        count = value.length;
+        items = value.slice(0, 20).join(", ");
+        if (value.length > 20) items += ", …";
+      } else {
+        count = value;
+      }
+      return translate(labelKey).replace("{count}", String(count)).replace("{items}", items);
+    }
+
+    function renderStealthResult(parsed) {
+      stealthResult.textContent = "";
+      stealthResult.className = "hive-settings-note hive-stealth-result";
+      const rows = [];
+      if (parsed.excluded !== null) rows.push(stealthLine("settings.stealthExcluded", parsed.excluded));
+      if (parsed.skipped !== null) rows.push(stealthLine("settings.stealthSkipped", parsed.skipped));
+      if (rows.length === 0) rows.push(parsed.text || translate("settings.stealthEmpty"));
+      for (const row of rows) stealthResult.appendChild(element(doc, "div", "hive-stealth-row", row));
+    }
+
+    async function runStealthMode() {
+      if (stealthButton.disabled) return;
+      if (!askConfirm(translate("settings.stealthConfirm"))) return;
+      const label = stealthButton.textContent;
+      stealthButton.disabled = true;
+      stealthButton.textContent = translate("settings.stealthRunning");
+      stealthResult.className = "hive-settings-note hive-stealth-result is-hidden";
+      try {
+        const result = await requestAction("init", { mode: "stealth" });
+        if (!result.ok) {
+          const detail = actionErrorDetail(result.error) || translate("settings.stealthFailed");
+          stealthResult.textContent = translate("settings.stealthFailed") + ": " + detail;
+          stealthResult.className = "hive-settings-note hive-stealth-result is-error";
+          showToast("error", translate("settings.stealthFailed"), detail);
+          return;
+        }
+        const parsed = parseStealthPayload(result.payload);
+        renderStealthResult(parsed);
+        showToast("success", translate("settings.stealthDone"), "");
+      } finally {
+        stealthButton.disabled = !writable;
+        stealthButton.textContent = label;
+      }
+    }
+
+    stealthButton.addEventListener("click", () => {
+      void runStealthMode();
+    });
+
     const tabs = element(doc, "div", "hive-settings-tabs");
     setAttr(tabs, "role", "tablist");
     setAttr(tabs, "aria-label", translate("settings.tabsAria"));
@@ -5525,12 +5662,13 @@ export function mount(root, options = {}) {
     const tabEntries = [
       { id: "limits", labelKey: "settings.tabLimits", section: limitsSection },
       { id: "role", labelKey: "settings.tabRole", section: roleSection },
+      { id: "other", labelKey: "settings.tabOther", section: otherSection },
     ];
     const tabNodes = new Map();
     const panelNodes = new Map();
 
     function selectSettingsTab(name, focusTab) {
-      const active = name === "role" ? "role" : "limits";
+      const active = name === "role" || name === "other" ? name : "limits";
       settingsActiveTab = active;
       for (const entry of tabEntries) {
         const selected = entry.id === active;

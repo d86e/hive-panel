@@ -103,6 +103,18 @@ test("the tasks API truncates a lane page to the requested limit", async () => {
   }
 });
 
+test("the init action forwards the stealth mode as a subcommand", async () => {
+  const { dir, env } = fixture();
+  const log = path.join(dir, "init-args.txt");
+  const shim = path.join(dir, "init.sh");
+  fs.writeFileSync(shim, "#!/bin/sh\nprintf '%s ' \"$@\" > " + JSON.stringify(log) + "\necho '{\"excluded\":[],\"skipped\":[]}'\n");
+  fs.chmodSync(shim, 0o755);
+  const { runAction } = await import("../src/actions.js");
+  const result = await runAction("init", { mode: "stealth" }, { cwd: dir, env: { ...env, HIVE_BIN: shim } });
+  assert.equal(result.ok, true);
+  assert.equal(fs.readFileSync(log, "utf8").trim(), "init stealth");
+});
+
 test("the action API is closed until --write", async () => {
   const { dir, env } = fixture();
   const { createServer } = await import("../src/server.js");

@@ -2136,18 +2136,22 @@ test("settings tabs switch with arrows and remember the active tab", async () =>
   const tablist = byClass(dialog, "hive-settings-tabs")[0];
   assert.equal(tablist.attributes.role, "tablist");
   const tabs = byClass(dialog, "hive-settings-tab");
-  assert.equal(tabs.length, 2);
+  assert.equal(tabs.length, 3);
   assert.equal(tabs[0].attributes.role, "tab");
   assert.equal(tabs[1].attributes.role, "tab");
+  assert.equal(tabs[2].attributes.role, "tab");
   assert.equal(tabs[0].textContent, messages.en["settings.tabLimits"]);
   assert.equal(tabs[1].textContent, messages.en["settings.tabRole"]);
+  assert.equal(tabs[2].textContent, messages.en["settings.tabOther"]);
   assert.equal(tabs[0].attributes["aria-selected"], "true");
   assert.equal(tabs[1].attributes["aria-selected"], "false");
+  assert.equal(tabs[2].attributes["aria-selected"], "false");
   const panels = byClass(dialog, "hive-settings-tabpanel");
-  assert.equal(panels.length, 2);
+  assert.equal(panels.length, 3);
   assert.equal(panels[0].attributes.role, "tabpanel");
   assert.equal(panels[0].attributes.hidden, undefined);
   assert.equal(panels[1].attributes.hidden, "");
+  assert.equal(panels[2].attributes.hidden, "");
 
   tabs[0].dispatch("keydown", {
     key: "ArrowRight",
@@ -2161,13 +2165,18 @@ test("settings tabs switch with arrows and remember the active tab", async () =>
   assert.equal(harness.doc.activeElement, tabs[1], "focus follows the selected tab");
   assert.ok(byClass(panels[1], "hive-settings-add-role")[0], "Add role button lives in its panel");
   assert.ok(byClass(panels[0], "hive-settings-save")[0], "Save limits button lives in its panel");
+  tabs[1].dispatch("keydown", { key: "ArrowRight", preventDefault() {} });
+  await settle();
+  assert.equal(tabs[2].attributes["aria-selected"], "true");
+  assert.equal(panels[2].attributes.hidden, undefined);
+  assert.ok(byClass(panels[2], "hive-settings-stealth")[0], "the stealth action lives in the other panel");
 
   byClass(dialog, "hive-dialog-close")[0].dispatch("click");
   byClass(harness.root, "hive-settings-trigger")[0].dispatch("click");
   dialog = byClass(harness.root, "hive-dialog")[0];
   const reopenedTabs = byClass(dialog, "hive-settings-tab");
-  assert.equal(reopenedTabs[1].attributes["aria-selected"], "true", "the dialog remembers the last tab");
-  assert.equal(byClass(dialog, "hive-settings-tabpanel")[1].attributes.hidden, undefined);
+  assert.equal(reopenedTabs[2].attributes["aria-selected"], "true", "the dialog remembers the last tab");
+  assert.equal(byClass(dialog, "hive-settings-tabpanel")[2].attributes.hidden, undefined);
 
   panel.destroy();
 });
@@ -4123,6 +4132,87 @@ test("event details whitelist human fields and unknown kinds render three lines"
   for (const text of [taskText, commitText, reviewText, failText, serviceText, unknownText]) {
     assert.ok(!text.includes("{") && !text.includes('"kind"'), "no raw JSON keys are shown");
   }
+  panel.destroy();
+});
+
+test("the other settings tab enables stealth mode after confirmation and shows its result", async () => {
+  const harness = createHarness();
+  const snapshot = createSnapshot();
+  let confirmation = "";
+  const actionBodies = [];
+  const actionUrls = [];
+  const panel = mount(harness.root, {
+    fetch: async (url, init = {}) => {
+      const textUrl = String(url);
+      if (textUrl.endsWith("/snapshot")) return response(snapshot);
+      if (textUrl.includes("/api/actions/init")) {
+        actionUrls.push(textUrl);
+        actionBodies.push(JSON.parse(init.body || "{}"));
+        return response({
+          ok: true,
+          code: 0,
+          stdout: JSON.stringify({ excluded: ["vendor/generated.js", "dist/out.js"], skipped: ["tracked/keep.js"] }),
+          stderr: "",
+        });
+      }
+      if (textUrl.includes("/api/hive-runner")) throw new Error("no supervisor");
+      throw new Error("unexpected url: " + textUrl);
+    },
+    confirm: (message) => { confirmation = message; return true; },
+    intervalMs: 60000,
+  });
+  await settle();
+  byClass(harness.root, "hive-settings-trigger")[0].dispatch("click");
+  const dialog = byClass(harness.root, "hive-dialog")[0];
+  const tabLabels = byClass(dialog, "hive-settings-tab").map((tab) => tab.textContent);
+  assert.deepEqual(tabLabels, ["Concurrency limit", "Add role", "Other"], "the other tab follows roles and concurrency");
+  buttonByText(dialog, "Other").dispatch("click");
+  buttonByText(dialog, "One-click stealth mode").dispatch("click");
+  await settle();
+  assert.equal(confirmation, "Enable stealth mode for this repository? This writes .git/info/exclude and skips tracked files.");
+  assert.deepEqual(actionUrls, ["/api/actions/init"]);
+  assert.deepEqual(actionBodies, [{ mode: "stealth" }]);
+  const result = byClass(dialog, "hive-stealth-result")[0];
+  assert.ok(result && !result.className.includes("is-hidden"));
+  const text = collectText(result);
+  assert.ok(text.includes("Excluded (2)"));
+  assert.ok(text.includes("vendor/generated.js"));
+  assert.ok(text.includes("Skipped tracked (1)"));
+  assert.ok(text.includes("tracked/keep.js"));
+  panel.destroy();
+});
+
+test("stealth mode failures stay in the other tab and surface the reason", async () => {
+  const harness = createHarness();
+  const snapshot = createSnapshot();
+  let calls = 0;
+  const panel = mount(harness.root, {
+    fetch: async (url) => {
+      const textUrl = String(url);
+      if (textUrl.endsWith("/snapshot")) return response(snapshot);
+      if (textUrl.includes("/api/actions/init")) {
+        calls += 1;
+        return response({ ok: false, code: 1, stdout: "", stderr: "git exclude is not writable" }, 400);
+      }
+      if (textUrl.includes("/api/hive-runner")) throw new Error("no supervisor");
+      throw new Error("unexpected url: " + textUrl);
+    },
+    confirm: () => true,
+    intervalMs: 60000,
+  });
+  await settle();
+  byClass(harness.root, "hive-settings-trigger")[0].dispatch("click");
+  const dialog = byClass(harness.root, "hive-dialog")[0];
+  buttonByText(dialog, "Other").dispatch("click");
+  buttonByText(dialog, "One-click stealth mode").dispatch("click");
+  await settle();
+  assert.equal(calls, 1);
+  const result = byClass(dialog, "hive-stealth-result")[0];
+  assert.ok(result.className.includes("is-error"));
+  const text = collectText(result);
+  assert.ok(text.includes("Could not enable stealth mode"));
+  assert.ok(text.includes("git exclude is not writable"));
+  assert.ok(collectText(byClass(harness.root, "hive-toast")[0]).includes("Could not enable stealth mode"));
   panel.destroy();
 });
 
