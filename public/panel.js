@@ -2106,6 +2106,7 @@ dialog.hive-dialog .hive-dialog-body { flex: 1 1 auto; min-height: 0; overflow: 
 /* Human-readable event rows with collapsed raw details. */
 .hive-event { display: flex; flex: 0 0 auto; flex-direction: row; align-items: center; gap: 8px; height: 28px; min-height: 28px; padding: 0 7px; overflow: hidden; font-size: 11px; line-height: 1.5; }
 .hive-event-sentence { flex: 1 1 auto; min-width: 0; overflow: hidden; color: var(--hive-fg-soft); text-overflow: ellipsis; white-space: nowrap; }
+
 .hive-event-raw { position: static; flex: 0 0 auto; }
 .hive-event-summary { width: fit-content; color: var(--hive-fg-faint); font-size: 10px; line-height: 1.5; cursor: pointer; white-space: nowrap; }
 .hive-event-details { display: flex; flex-direction: column; gap: 3px; width: 100%; margin: 6px 0 2px; padding: 7px 10px 7px 20px; border-left: 3px solid color-mix(in srgb, var(--hive-accent) 68%, transparent); border-radius: 0 var(--hive-radius-sm) var(--hive-radius-sm) 0; background: var(--hive-bg-layer-1); font-size: 10px; }
@@ -2340,6 +2341,8 @@ export const messages = Object.freeze({
     "events.actor.queen": "Queen",
     "events.actor.supervisor": "Supervisor",
     "events.unknown": "Other event: {kind}",
+    "events.taskUnknown": "Unknown task",
+    "events.taskArchived": "Archived task",
     "events.say.task_add": "created task \"{title}\"",
     "events.say.task_claim": "claimed task \"{title}\"",
     "events.say.task_done": "completed task \"{title}\"",
@@ -2772,6 +2775,8 @@ export const messages = Object.freeze({
     "events.actor.queen": "女王",
     "events.actor.supervisor": "监督器",
     "events.unknown": "其它事件：{kind}",
+    "events.taskUnknown": "未知任务",
+    "events.taskArchived": "已归档任务",
     "events.say.task_add": "创建了任务《{title}》",
     "events.say.task_claim": "认领了任务《{title}》",
     "events.say.task_done": "完成了任务《{title}》",
@@ -9060,13 +9065,34 @@ function renderMarkdownInto(doc, host, source) {
     eventsFilter.value = eventState.filter;
   }
 
-  function eventTaskTitle(event) {
+  function eventTaskRef(event) {
     const raw = event.raw || event;
-    const id = asString(raw.task || raw.card || raw.cardId || raw.id || event.task);
-    if (!id) return "";
-    const tasks = lastModel && Array.isArray(lastModel.taskList) ? lastModel.taskList : [];
-    const task = tasks.find((entry) => entry.id === id);
-    return task && task.title ? task.title : id;
+    const rawTask = isRecord(raw.task) ? raw.task : null;
+    const id = asString(raw.task || raw.card || raw.cardId || raw.id || event.task || (rawTask && rawTask.id));
+    const candidates = [];
+    if (lastModel && Array.isArray(lastModel.taskList)) candidates.push(...lastModel.taskList);
+    if (lastModel && lastModel.lanes) for (const lane of LANE_ORDER) candidates.push(...(lastModel.lanes[lane] || []));
+    for (const lane of LANE_ORDER) candidates.push(...(taskSlices[lane] || []));
+    const task = id ? candidates.find((entry) => entry && String(entry.id) === id) : null;
+    const boardTitle = task && asString(task.title).trim() ? asString(task.title).trim() : "";
+    const rawTitle = asString(
+      raw.title || raw.taskTitle || raw.task_title || event.title || (rawTask && rawTask.title),
+    ).trim();
+    const archived = raw.archived === true || raw.taskArchived === true || event.archived === true ||
+      (raw.archivedAt !== undefined && raw.archivedAt !== null) ||
+      raw.status === "archived" || /archive/i.test(asString(event.kind || raw.kind));
+    const title = boardTitle || rawTitle;
+    if (archived) {
+      return {
+        archived: true,
+        display: title ? translate("events.taskArchived") + " · " + title : translate("events.taskArchived"),
+      };
+    }
+    return { archived: false, display: title || translate("events.taskUnknown") };
+  }
+
+  function eventTaskTitle(event) {
+    return eventTaskRef(event).display;
   }
 
   function eventActor(event) {

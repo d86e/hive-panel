@@ -3916,7 +3916,7 @@ test("events are rendered as human sentences with collapsed raw details", async 
   assert.ok(all.includes("提交了 3 个文件（apps/web/a.ts…）"));
   assert.ok(all.includes("驳回了任务《实现背景音乐生成》的评审"));
   assert.ok(all.includes("要求修改 x.ts 需要修改"));
-  assert.ok(all.includes("创建了任务《missing-id》"));
+  assert.ok(all.includes("创建了任务《未知任务》"), "an unknown task never exposes its id");
   assert.ok(all.includes("服务启动：web"));
   assert.ok(all.includes("其它事件：mystery_kind"));
   for (const row of rows) {
@@ -3929,6 +3929,54 @@ test("events are rendered as human sentences with collapsed raw details", async 
   }
   panel.destroy();
 });
+
+test("task events show board titles without exposing task ids", async () => {
+  const harness = createHarness();
+  const snapshot = createSnapshot();
+  snapshot.tasks = [{ id: "t-1", title: "Named task", state: "pending", role: "coder" }];
+  snapshot.stats = { total: 1, byState: { pending: 1 }, byRole: { coder: 1 }, oldestPending: null };
+  snapshot.lanePages = {
+    pending: { total: 1, cursor: "1", hasMore: false },
+    claimed: { total: 0, cursor: "", hasMore: false },
+    done: { total: 0, cursor: "", hasMore: false },
+    failed: { total: 0, cursor: "", hasMore: false },
+  };
+  snapshot.events = [
+    { ts: "2026-12-04T06:04:00.000Z", kind: "task_add", actor: "queen", task: "t-1" },
+    { ts: "2026-12-04T06:03:00.000Z", kind: "task_done", actor: "dsh", task: "gone-unknown" },
+    { ts: "2026-12-04T06:02:00.000Z", kind: "task_done", actor: "dsh", task: "gone-archived", archived: true },
+    { ts: "2026-12-04T06:01:00.000Z", kind: "task_done", actor: "dsh", task: "gone-archived-named", archived: true, title: "Archived name" },
+  ];
+  snapshot.eventTotal = 4;
+  snapshot.eventKinds = [];
+  const panel = mount(harness.root, {
+    fetch: snapshotFetch(snapshot, async () => response({ ok: true, stdout: "", stderr: "" })),
+    intervalMs: 60000,
+  });
+  await settle();
+  const rows = byClass(harness.root, "hive-event");
+  const sentenceOf = (row) => collectText(byClass(row, "hive-event-sentence")[0]);
+  const named = rows.find((row) => sentenceOf(row).includes("created task"));
+  assert.ok(named);
+  assert.ok(sentenceOf(named).includes("Named task"), "the board title is primary");
+  assert.equal(byClass(named, "hive-event-task-id").length, 0, "no separate task id is rendered");
+  assert.equal(collectText(named).includes("t-1"), false, "the id never appears anywhere in the row");
+
+  const unknown = rows.find((row) => sentenceOf(row).includes("Unknown task"));
+  assert.ok(unknown, "a missing title shows the unknown-task label");
+  assert.equal(collectText(unknown).includes("gone-unknown"), false, "the fallback id is never shown");
+
+  const archived = rows.find((row) => sentenceOf(row).includes("Archived task") && !sentenceOf(row).includes("Archived name"));
+  assert.ok(archived, "an archived task without a title still has a label");
+  assert.equal(collectText(archived).includes("gone-archived"), false, "the archived id is never shown");
+
+  const archivedNamed = rows.find((row) => sentenceOf(row).includes("Archived task") && sentenceOf(row).includes("Archived name"));
+  assert.ok(archivedNamed, "an archived task keeps its title when known");
+  assert.equal(collectText(archivedNamed).includes("gone-archived-named"), false, "the archived id is never shown");
+  panel.destroy();
+});
+
+
 
 test("event actors render roles verbatim and translate system components", async () => {
   function actorsSnapshot() {
