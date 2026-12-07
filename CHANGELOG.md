@@ -6,6 +6,16 @@
 
 - README (en + zh): the write-mode section now documents the Settings → Other **Archive completed tasks** action (90-day default, event log compacted to the latest 4 MB, claimed/running tasks untouched, delegates to `hive gc`), with a link to the hive-tasks archiving section.
 
+## [2.0.8] - 2026-12-08
+
+### Changed
+
+- The events list shows the task name only (no task id), marks unknown tasks and
+  archived tasks explicitly instead of printing a raw identifier.
+
+### Tests
+
+- 162 tests pass, including the title-only labels and the unknown/archived markers.
 ## [2.0.7] - 2026-12-08
 
 ### Changed
