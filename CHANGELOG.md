@@ -1,5 +1,20 @@
 # Changelog
 
+## [2.0.0] - 2026-12-07
+
+### Added
+
+- **Distributed supervisor peers.** The board shows the peers reported by the node
+  sync: node name, role, online state, current task, last activity and running count.
+- **Settings third tab "Other" with one-click stealth mode**, which initialises a
+  repository you do not own via `hive init --stealth` (local-only, nothing upstream).
+- Concurrency settings edit only the persisted cap and show the supervisor runtime next
+  to it ("上限 N · 当前 M"); retry/paging actions stay scoped to the failed lane.
+
+### Tests
+
+- All panel tests pass, including the peers view, the Other tab, stealth argv and the
+  cap/runtime display.
 ## [1.0.40] - 2026-12-07
 
 ### Added

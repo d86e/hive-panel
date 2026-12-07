@@ -2409,7 +2409,7 @@ export const messages = Object.freeze({
     "settings.title": "Settings",
     "settings.tabOther": "Other",
     "settings.otherTitle": "Other",
-    "settings.stealthDesc": "Run locally in someone else's repository without touching upstream; writes .git/info/exclude and skips tracked files.",
+    "settings.stealthDesc": "参与别人的仓库时，在本地启用 Hive，不污染上游：用 .git/info/exclude 让 .hive/、AGENTS.md、.claude/settings.local.json 等本地文件不被提交，已跟踪的文件不做修改。",
     "settings.stealthButton": "One-click stealth mode",
     "settings.stealthConfirm": "Enable stealth mode for this repository? This writes .git/info/exclude and skips tracked files.",
     "settings.stealthRunning": "Enabling…",
