@@ -19,6 +19,10 @@
 ### Tests
 
 - All panel tests pass, including the archive action and the settings copy.
+### Published
+
+- npm: `@d86e/hive-panel@2.0.5` on 2026-12-08.
+
 ## [2.0.4] - 2026-12-07
 
 ### Documentation
