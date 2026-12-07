@@ -10,6 +10,10 @@
 ### Tests
 
 - 154 tests pass, including the Other tab and the stealth action argv.
+### Published
+
+- npm: `@d86e/hive-panel@1.0.40` on 2026-12-07.
+
 ## [1.0.39] - 2026-12-06
 
 ### Fixed
