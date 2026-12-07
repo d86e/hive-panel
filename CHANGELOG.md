@@ -1,5 +1,15 @@
 # Changelog
 
+## [1.0.40] - 2026-12-07
+
+### Added
+
+- The settings dialog has a third "Other" tab with a one-click stealth mode, which
+  sends `init --stealth` so a repository you do not own is initialised locally only.
+
+### Tests
+
+- 154 tests pass, including the Other tab and the stealth action argv.
 ## [1.0.39] - 2026-12-06
 
 ### Fixed
