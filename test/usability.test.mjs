@@ -4239,6 +4239,8 @@ test("the other settings tab enables stealth mode after confirmation and shows i
   assert.ok(collectText(dialog).includes(messages.en["settings.stealthDesc"]), "the stealth description is shown verbatim");
   assert.ok(messages.en["settings.stealthDesc"].includes("AGENTS.md"));
   assert.equal(messages.en["settings.stealthDesc"].includes(".AGENT.md"), false, "the copy must not use .AGENT.md");
+  assert.ok(messages.en["settings.stealthDesc"].includes("without touching the upstream .gitignore"), "the copy states that upstream .gitignore is untouched");
+  assert.ok(messages.zh["settings.stealthDesc"].includes("不修改上游 .gitignore"), "the Chinese copy states that upstream .gitignore is untouched");
   buttonByText(dialog, "One-click stealth mode").dispatch("click");
   await settle();
   assert.equal(confirmation, "Enable stealth mode for this repository? This writes .git/info/exclude and skips tracked files.");
