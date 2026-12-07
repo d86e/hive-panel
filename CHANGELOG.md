@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.0.1] - 2026-12-07
+
+### Fixed
+
+- Clarified the stealth mode copy: the "Other" tab explains that stealth installs
+  everything locally for a repository you do not own, and the action is shown with its
+  exact scope (local-only, nothing upstream).
 ## [2.0.0] - 2026-12-07
 
 ### Added
