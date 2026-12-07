@@ -5262,6 +5262,55 @@ test("a non-JSON action response reports an unavailable API instead of crashing"
   panel.destroy();
 });
 
+test("the event list keeps bottom clearance while loading older rows", async () => {
+  const harness = createHarness();
+  const snapshot = createSnapshot();
+  snapshot.events = Array.from({ length: 80 }, (_, index) => ({
+    ts: new Date(Date.UTC(2026, 11, 4, 2, 0, index)).toISOString(),
+    kind: "task_run", task: "old-" + index, actor: "w2",
+  }));
+  snapshot.eventTotal = 5000;
+  snapshot.eventKinds = [];
+  let eventCalls = 0;
+  const panel = mount(harness.root, {
+    fetch: async (url) => {
+      const textUrl = String(url);
+      if (textUrl.endsWith("/snapshot")) return response(snapshot);
+      if (textUrl.includes("/api/events?")) {
+        eventCalls += 1;
+        return response({
+          ok: true,
+          items: Array.from({ length: 80 }, (_, index) => ({
+            ts: new Date(Date.UTC(2026, 11, 3, 2, 0, index)).toISOString(),
+            kind: "task_run", task: "older-" + index, actor: "w2",
+          })),
+          total: 5000,
+          cursor: 160,
+          hasMore: true,
+        });
+      }
+      throw new Error("unexpected url: " + textUrl);
+    },
+    intervalMs: 60000,
+  });
+  await settle();
+  const list = byClass(harness.root, "hive-event-list")[0];
+  const style = harness.doc.querySelector("style[data-hive-panel-overlays]");
+  const rules = [...style.textContent.matchAll(/\.hive-event-list\s*\{([^}]*)\}/g)].map((match) => match[1]);
+  assert.ok(rules.some((rule) => /overflow-y:\s*auto/.test(rule) && /min-height:\s*0/.test(rule)), "the event list scrolls itself");
+  assert.ok(rules.some((rule) => /padding-bottom:\s*56px/.test(rule) || /padding:\s*8px 10px 56px/.test(rule)), "the list reserves at least 56px below the last row");
+  list.clientHeight = 300;
+  list.scrollHeight = 1000;
+  list.scrollTop = 700;
+  list.dispatch("scroll");
+  await settle();
+  assert.equal(eventCalls, 1);
+  assert.equal(list.scrollTop, 700, "loading older events does not jump the scroll position");
+  const afterRules = [...style.textContent.matchAll(/\.hive-event-list\s*\{([^}]*)\}/g)].map((match) => match[1]);
+  assert.ok(afterRules.some((rule) => /padding-bottom:\s*56px/.test(rule) || /padding:\s*8px 10px 56px/.test(rule)), "the bottom clearance survives appending rows");
+  panel.destroy();
+});
+
 test("event pagination failures keep loaded rows and retry at the bottom", async () => {
   const harness = createHarness();
   const snapshot = createSnapshot();

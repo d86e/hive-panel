@@ -2101,7 +2101,7 @@ dialog.hive-dialog .hive-dialog-body { flex: 1 1 auto; min-height: 0; overflow: 
 .hive-events-filter { max-width: 180px; margin-left: auto; padding: 2px 4px; border: 1px solid var(--hive-line-2); border-radius: var(--hive-radius-sm); background: var(--hive-bg-layer-1); color: var(--hive-fg-soft); font: inherit; font-size: 11px; }
 .hive-events-recycle { color: var(--hive-warn); font-size: 10.5px; line-height: 1.4; overflow-wrap: anywhere; }
 .hive-events-recycle.is-hidden { display: none; }
-.hive-event-list { flex: 1 1 auto; min-height: 0; max-height: none; padding: 8px 10px; overflow-x: hidden; overflow-y: auto; overscroll-behavior: auto; }
+.hive-event-list { flex: 1 1 auto; min-height: 0; max-height: none; padding: 8px 10px 56px; overflow-x: hidden; overflow-y: auto; overscroll-behavior: auto; }
 .hive-event-error { color: var(--hive-danger); font-size: 11px; line-height: 1.5; }
 /* Human-readable event rows with collapsed raw details. */
 .hive-event { display: flex; flex: 0 0 auto; flex-direction: row; align-items: center; gap: 8px; height: 28px; min-height: 28px; padding: 0 7px; overflow: hidden; font-size: 11px; line-height: 1.5; }
