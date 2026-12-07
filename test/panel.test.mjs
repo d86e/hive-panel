@@ -103,7 +103,7 @@ test("the tasks API truncates a lane page to the requested limit", async () => {
   }
 });
 
-test("the init action forwards the stealth mode as a subcommand", async () => {
+test("the init action forwards stealth as the --stealth option", async () => {
   const { dir, env } = fixture();
   const log = path.join(dir, "init-args.txt");
   const shim = path.join(dir, "init.sh");
@@ -112,7 +112,10 @@ test("the init action forwards the stealth mode as a subcommand", async () => {
   const { runAction } = await import("../src/actions.js");
   const result = await runAction("init", { mode: "stealth" }, { cwd: dir, env: { ...env, HIVE_BIN: shim } });
   assert.equal(result.ok, true);
-  assert.equal(fs.readFileSync(log, "utf8").trim(), "init stealth");
+  assert.equal(fs.readFileSync(log, "utf8").trim(), "init --stealth");
+  const forced = await runAction("init", { mode: "stealth", force: true }, { cwd: dir, env: { ...env, HIVE_BIN: shim } });
+  assert.equal(forced.ok, true);
+  assert.equal(fs.readFileSync(log, "utf8").trim(), "init --stealth --force");
 });
 
 test("the action API is closed until --write", async () => {
