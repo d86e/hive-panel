@@ -1,5 +1,14 @@
 # Changelog
 
+## [2.0.4] - 2026-12-07
+
+### Documentation
+
+- Clarified the stealth copy: only `.git/info/exclude` is written and the upstream
+  `.gitignore` is never modified; the distributed peer view and node mode are described
+  as capabilities.
+- Removed meta narration from the panel docs; no code or behavior change in this
+  release.
 ## [2.0.3] - 2026-12-07
 
 ### Added
