@@ -1,5 +1,22 @@
 # Changelog
 
+## [2.0.3] - 2026-12-07
+
+### Added
+
+- **Distributed supervisor peers** are shown on the board: node name, role, online
+  state, current task, last activity and running count.
+- **Settings "Other" tab with one-click stealth mode**, mapped to `hive init
+  --stealth`; the copy states that only `.git/info/exclude` is written and the
+  upstream `.gitignore` is never touched.
+- Concurrency settings edit only the persisted cap and show the supervisor runtime next
+  to it ("上限 N · 当前 M"); retry and paging stay scoped to the failed lane, with
+  50-row pages and a fixed lane viewport.
+
+### Tests
+
+- All panel tests pass, including the peers view, stealth copy, cap/runtime display
+  and lane paging.
 ## [2.0.1] - 2026-12-07
 
 ### Fixed
