@@ -12,6 +12,7 @@ function createHarness() {
   const intervals = [];
   const cleared = [];
   const docListeners = new Map();
+  const viewListeners = new Map();
 
   const view = {
     setInterval(handler, delay) {
@@ -22,8 +23,19 @@ function createHarness() {
     clearInterval(id) {
       cleared.push(id);
     },
-    addEventListener() {},
-    removeEventListener() {},
+    addEventListener(type, handler) {
+      if (!viewListeners.has(type)) viewListeners.set(type, []);
+      viewListeners.get(type).push(handler);
+    },
+    removeEventListener(type, handler) {
+      const list = viewListeners.get(type);
+      if (!list) return;
+      const index = list.indexOf(handler);
+      if (index >= 0) list.splice(index, 1);
+    },
+    dispatch(type, event = {}) {
+      for (const handler of viewListeners.get(type) || []) handler(event);
+    },
   };
 
   function makeNode(tag) {
@@ -138,7 +150,7 @@ function createHarness() {
     },
   };
   const root = makeNode("div");
-  return { doc, root, view, intervals, cleared };
+  return { doc, root, view, intervals, cleared, viewListeners };
 }
 
 function collectText(node) {
@@ -3767,6 +3779,149 @@ test("event data is capped at 5000 with a recycle notice", async () => {
   assert.ok(collectText(byClass(harness.root, "hive-events-count")[0]).includes("5000 / 5040"));
   assert.ok(collectText(byClass(harness.root, "hive-events-recycle")[0]).includes("Recycled 40 older events"));
   assert.equal(list.scrollTop, 99900, "event appends keep scrollTop fixed");
+  panel.destroy();
+});
+
+test("focus and visibility refresh immediately without a full snapshot reload", async () => {
+  const harness = createHarness();
+  const snapshot = createSnapshot();
+  let statusCalls = 0;
+  let snapshotCalls = 0;
+  const panel = mount(harness.root, {
+    fetch: async (url) => {
+      const textUrl = String(url);
+      if (textUrl.includes("/api/status")) { statusCalls += 1; return response(snapshot); }
+      if (textUrl.endsWith("/snapshot")) { snapshotCalls += 1; return actionStarted ? heldSnapshot.promise : response(snapshot); }
+      if (textUrl.includes("/api/hive-runner")) return response({ repos: [] });
+      throw new Error("unexpected url: " + textUrl);
+    },
+    supervisorUrl: "/api/hive-runner",
+    intervalMs: 60000,
+  });
+  await settle();
+  const statusBefore = statusCalls;
+  const snapshotBefore = snapshotCalls;
+  harness.view.dispatch("focus");
+  await settle();
+  assert.ok(statusCalls > statusBefore, "focus refreshes the status immediately");
+  assert.equal(snapshotCalls, snapshotBefore, "focus does not force a full snapshot reload");
+
+  harness.doc.hidden = true;
+  dispatchDocument(harness.doc, "visibilitychange", {});
+  const visibleStatus = statusCalls;
+  harness.doc.hidden = false;
+  dispatchDocument(harness.doc, "visibilitychange", {});
+  await settle();
+  assert.ok(statusCalls > visibleStatus, "returning to visible refreshes immediately");
+  assert.equal(snapshotCalls, snapshotBefore, "returning to visible does not force a full snapshot reload");
+  panel.destroy();
+});
+
+test("visible polling keeps a fixed five-second interval and pauses while hidden", async () => {
+  const harness = createHarness();
+  let statusCalls = 0;
+  const panel = mount(harness.root, {
+    fetch: async (url) => {
+      const textUrl = String(url);
+      if (textUrl.includes("/api/status")) { statusCalls += 1; return response(createSnapshot()); }
+      if (textUrl.endsWith("/snapshot")) return response(createSnapshot());
+      throw new Error("unexpected url: " + textUrl);
+    },
+  });
+  await settle();
+  assert.equal(harness.intervals.length, 1);
+  assert.equal(harness.intervals[0].delay, 5000);
+  const before = statusCalls;
+  harness.intervals[0].handler();
+  await settle();
+  assert.ok(statusCalls > before, "the visible poll refreshes status");
+  harness.doc.hidden = true;
+  dispatchDocument(harness.doc, "visibilitychange", {});
+  const visibleTimer = harness.intervals.length;
+  assert.ok(harness.cleared.length > 0, "hiding the page stops the timer");
+  assert.equal(harness.intervals.length, visibleTimer, "hiding does not schedule a new poll");
+  panel.destroy();
+});
+
+test("a stale status response cannot overwrite a newer one", async () => {
+  const harness = createHarness();
+  const snapshot = createSnapshot();
+  let statusCalls = 0;
+  const pending = [];
+  const panel = mount(harness.root, {
+    fetch: async (url) => {
+      const textUrl = String(url);
+      if (textUrl.includes("/api/status")) {
+        statusCalls += 1;
+        if (statusCalls === 1) return response(snapshot);
+        const wait = deferred();
+        pending.push(wait);
+        return wait.promise;
+      }
+      if (textUrl.endsWith("/snapshot")) return response(snapshot);
+      throw new Error("unexpected url: " + textUrl);
+    },
+    intervalMs: 60000,
+  });
+  await settle();
+  harness.view.dispatch("focus");
+  await settle();
+  harness.view.dispatch("focus");
+  await settle();
+  assert.equal(pending.length, 2, "both focus polls issued a status request");
+  const newer = { ...snapshot, stats: { ...snapshot.stats, total: 7 } };
+  const older = { ...snapshot, stats: { ...snapshot.stats, total: 1 } };
+  pending[1].resolve(response(newer));
+  await settle();
+  const totalNode = () => byClass(harness.root, "hive-stat").find((node) => node.className.includes("is-total"));
+  assert.ok(collectText(totalNode()).includes("7"));
+  pending[0].resolve(response(older));
+  await settle();
+  assert.ok(collectText(totalNode()).includes("7"), "the older response is discarded");
+  panel.destroy();
+});
+
+test("a successful task action moves the card before the server refresh lands", async () => {
+  const harness = createHarness();
+  const snapshot = createSnapshot();
+  snapshot.tasks = [{ id: "f-1", title: "Failed task", state: "failed", role: "coder" }];
+  snapshot.stats = { total: 1, byState: { failed: 1 }, byRole: { coder: 1 }, oldestPending: null };
+  snapshot.lanePages = {
+    pending: { total: 0, cursor: "", hasMore: false },
+    claimed: { total: 0, cursor: "", hasMore: false },
+    done: { total: 0, cursor: "", hasMore: false },
+    failed: { total: 1, cursor: "1", hasMore: false },
+  };
+  const action = deferred();
+  const heldSnapshot = deferred();
+  let actionStarted = false;
+  let snapshotCalls = 0;
+  let statusCalls = 0;
+  const panel = mount(harness.root, {
+    fetch: async (url) => {
+      const textUrl = String(url);
+      if (textUrl.includes("/api/actions/retry")) { actionStarted = true; return action.promise; }
+      if (textUrl.includes("/api/status")) { statusCalls += 1; return response(snapshot); }
+      if (textUrl.endsWith("/snapshot")) { snapshotCalls += 1; return actionStarted ? heldSnapshot.promise : response(snapshot); }
+      if (textUrl.includes("/api/hive-runner")) return response({ repos: [] });
+      throw new Error("unexpected url: " + textUrl);
+    },
+    supervisorUrl: "/api/hive-runner",
+    intervalMs: 60000,
+  });
+  await settle();
+  byClass(byClass(harness.root, "hive-lane-failed")[0], "hive-card")[0].dispatch("click");
+  const drawer = byClass(harness.root, "hive-drawer")[0];
+  buttonByText(drawer, "retry").dispatch("click");
+  action.resolve(response({ ok: true, code: 0, stdout: "", stderr: "" }));
+  await settle();
+  const pendingLane = byClass(harness.root, "hive-lane-pending")[0];
+  const failedLane = byClass(harness.root, "hive-lane-failed")[0];
+  assert.ok(collectText(pendingLane).includes("Failed task"), "the card moves to pending immediately");
+  assert.equal(collectText(failedLane).includes("Failed task"), false, "the old lane drops it immediately");
+  assert.ok(snapshotCalls > 0, "the server refresh is already in flight");
+  heldSnapshot.resolve(response(snapshot));
+  await settle();
   panel.destroy();
 });
 

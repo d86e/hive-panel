@@ -15,7 +15,7 @@ const DEFAULT_TASKS_URL = "/api/tasks";
 const DEFAULT_TASK_URL = "/api/tasks/{id}";
 const DEFAULT_EVENTS_URL = "/api/events";
 const QUEEN_DISMISS_KEY = "hive.queenNoticeDismissed";
-const DEFAULT_INTERVAL_MS = 3000;
+const DEFAULT_INTERVAL_MS = 5000;
 
 const CARD_ACTIONS = Object.freeze({
   // remove is available in every stored state; the drawer renders it as a
@@ -4399,6 +4399,7 @@ export function mount(root, options = {}) {
   let destroyed = false;
   let timer = null;
   let refreshPromise = null;
+  let dataRequestSeq = 0;
   let lastSnapshot = null;
   let lastModel = null;
   let loadingActive = false;
@@ -7603,6 +7604,8 @@ function renderMarkdownInto(doc, host, source) {
         return;
       }
       if (destroyed) return;
+      const optimisticState = name === "claim" ? "claimed" : name === "done" ? "done" : name === "fail" ? "failed" : name === "retry" ? "pending" : name === "remove" ? null : undefined;
+      if (optimisticState !== undefined) moveTaskOptimistically(card.id, optimisticState);
       closeDrawer();
       await forceRefresh();
       if (destroyed) return;
@@ -8246,7 +8249,10 @@ function renderMarkdownInto(doc, host, source) {
       let okCount = 0;
       for (const id of failedIds) {
         const result = await requestAction("retry", { id });
-        if (result.ok) okCount += 1;
+        if (result.ok) {
+          okCount += 1;
+          moveTaskOptimistically(id, "pending");
+        }
         else failures.push({ id, error: actionErrorDetail(result.error) || translate("retrySelected.empty") });
       }
       const detail = failures.map((entry) => entry.id + ": " + entry.error).join("; ");
@@ -9772,6 +9778,55 @@ function renderMarkdownInto(doc, host, source) {
     };
   }
 
+  function optimisticTaskState(id, nextState) {
+    if (!lastSnapshot || !lastModel) return;
+    const wanted = String(id);
+    let task = null;
+    let previous = "";
+    for (const lane of LANE_ORDER) {
+      const index = (taskSlices[lane] || []).findIndex((entry) => entry && String(entry.id) === wanted);
+      if (index >= 0) {
+        task = taskSlices[lane][index];
+        previous = lane;
+        taskSlices[lane] = taskSlices[lane].filter((entry) => entry !== task);
+        break;
+      }
+    }
+    if (!task && Array.isArray(lastModel.taskList)) {
+      const found = lastModel.taskList.find((entry) => entry && String(entry.id) === wanted);
+      if (found) task = { ...found };
+    }
+    if (!task) return;
+    return task;
+  }
+
+  function moveTaskOptimistically(id, nextState) {
+    const task = optimisticTaskState(id, nextState);
+    if (!task) return;
+    const wanted = String(id);
+    const previous = asString(task.state || "pending");
+    if (previous === nextState) return;
+    task.state = nextState;
+    if (nextState !== null) taskSlices[nextState] = [task, ...(taskSlices[nextState] || [])];
+    const stats = lastSnapshot && isRecord(lastSnapshot.stats) ? { ...lastSnapshot.stats, byState: { ...(lastSnapshot.stats.byState || {}) } } : null;
+    if (stats) {
+      stats.byState[previous] = Math.max(0, Number(stats.byState[previous] || 0) - 1);
+      if (nextState !== null) stats.byState[nextState] = Number(stats.byState[nextState] || 0) + 1;
+      lastSnapshot = { ...lastSnapshot, stats };
+      statusData = { ...statusData, stats };
+    }
+    for (const lane of LANE_ORDER) {
+      const page = taskSlicePages[lane];
+      if (!page) continue;
+      if (lane === previous) page.total = Math.max(0, asCount(page.total, 0) - 1);
+      if (lane === nextState) page.total = asCount(page.total, 0) + 1;
+    }
+    lastSnapshot = buildStatusSnapshot();
+    lastModel = renderModel(lastSnapshot);
+    renderLanes(lastModel);
+    renderChrome(lastModel);
+  }
+
   function refreshStatusChrome() {
     if (!statusData) return;
     lastSnapshot = buildStatusSnapshot();
@@ -9923,6 +9978,7 @@ function renderMarkdownInto(doc, host, source) {
   }
 
   async function doRefresh() {
+    const requestSeq = ++dataRequestSeq;
     if (!fetchImpl) {
       const missing = new Error("hive: fetch is not available");
       if (!destroyed) {
@@ -9939,7 +9995,7 @@ function renderMarkdownInto(doc, host, source) {
         });
         if (response && response.ok !== false) {
           const data = await response.json();
-          if (!destroyed) {
+          if (!destroyed && requestSeq === dataRequestSeq) {
             const hasPageData = Boolean(
               (Array.isArray(data.tasks) && data.tasks.length > 0) ||
               (Array.isArray(data.events) && data.events.length > 0) ||
@@ -9969,7 +10025,7 @@ function renderMarkdownInto(doc, host, source) {
         throw new Error("hive snapshot failed with status " + (response ? response.status : "none"));
       }
       const data = await response.json();
-      if (!destroyed) setSnapshot(data);
+      if (!destroyed && requestSeq === dataRequestSeq) setSnapshot(data);
     } catch (error) {
       if (!destroyed) {
         setStatus("status.disconnected", "error");
@@ -10030,6 +10086,7 @@ function renderMarkdownInto(doc, host, source) {
       await refresh();
       return;
     }
+    const requestSeq = ++dataRequestSeq;
     try {
       const response = await fetchImpl(statusUrl, {
         cache: "no-store",
@@ -10037,7 +10094,7 @@ function renderMarkdownInto(doc, host, source) {
       });
       if (response && response.ok !== false) {
         const data = await response.json();
-        if (!destroyed && data) {
+        if (!destroyed && requestSeq === dataRequestSeq && data) {
           const normalized = normalizeStatusPayload(data);
           statusData = { ...statusData, ...(normalized && normalized.partial === true ? normalized : data) };
           refreshStatusChrome();
@@ -10049,7 +10106,7 @@ function renderMarkdownInto(doc, host, source) {
     } catch (error) {
       reportError(error);
     }
-    await pollEventsIncremental();
+    if (!destroyed && requestSeq === dataRequestSeq) await pollEventsIncremental();
   }
 
   function refresh() {
@@ -10094,6 +10151,9 @@ function renderMarkdownInto(doc, host, source) {
     stopLoadingTimer();
     if (typeof doc.removeEventListener === "function") {
       doc.removeEventListener("visibilitychange", onVisibilityChange);
+    }
+    if (view && typeof view.removeEventListener === "function") {
+      view.removeEventListener("focus", onWindowFocus);
     }
     closeHelp(false);
     closePlanDialog(false);
@@ -10285,8 +10345,18 @@ function renderMarkdownInto(doc, host, source) {
     }
   }
 
+  function onWindowFocus() {
+    if (destroyed || doc.hidden) return;
+    startPolling();
+    if (initialDataLoaded) void pollVisibleData();
+    else void refresh();
+  }
+
   if (typeof doc.addEventListener === "function") {
     doc.addEventListener("visibilitychange", onVisibilityChange);
+  }
+  if (view && typeof view.addEventListener === "function") {
+    view.addEventListener("focus", onWindowFocus);
   }
   primeInitialUI();
   beginLoading();
